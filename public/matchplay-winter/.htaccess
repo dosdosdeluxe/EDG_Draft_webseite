@@ -1,0 +1,15 @@
+# Interne Dateien des Matchplay-Tools nicht ausliefern.
+# data.json bleibt abrufbar, index.html und editor.html laden sie direkt.
+#   data.bak.json  Sicherung vor jedem Speichern (api.php)
+#   *.tmp          Zwischenstand beim Schreiben, z. B. users.php.tmp. Endet
+#                  nicht auf .php, würde also als Text mit Hashes ausgeliefert.
+#   sperre.lock    Sperrdatei
+<FilesMatch "^(data\.bak\.json|sperre\.lock)$|\.tmp$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>

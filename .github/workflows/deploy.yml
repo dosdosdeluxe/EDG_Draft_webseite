@@ -35,25 +35,36 @@ jobs:
       - name: Website bauen
         run: npm run build
 
-      # Hochladen per SFTP mit lftp. Bewusst ohne fremde Action:
-      # die Zugangsdaten bleiben so in diesem Arbeitsablauf.
+      # Hochladen per FTP mit TLS (FTPS, Port 21) mit lftp. Der Tarif hat kein
+      # SFTP. ssl-force bricht ab, statt unverschlüsselt zu übertragen.
+      # Bewusst ohne fremde Action: die Zugangsdaten bleiben so in diesem
+      # Arbeitsablauf.
       - name: lftp installieren
         run: sudo apt-get update && sudo apt-get install -y lftp
 
       - name: Auf Alfahosting hochladen
         env:
-          SFTP_HOST: ${{ secrets.SFTP_HOST }}
-          SFTP_USER: ${{ secrets.SFTP_USER }}
-          SFTP_PASS: ${{ secrets.SFTP_PASS }}
-          SFTP_PFAD: ${{ secrets.SFTP_PFAD }}
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          LFTP_PASSWORD: ${{ secrets.FTP_PASS }}
+          FTP_PFAD: ${{ secrets.FTP_PFAD }}
         run: |
+          # Ein leerer Wert darf nie zu einem Spiegeln mit --delete führen.
+          : "${FTP_HOST:?Secret FTP_HOST fehlt}"
+          : "${FTP_USER:?Secret FTP_USER fehlt}"
+          : "${LFTP_PASSWORD:?Secret FTP_PASS fehlt}"
+          : "${FTP_PFAD:?Secret FTP_PFAD fehlt}"
           lftp -c "
-            set sftp:auto-confirm yes;
-            open -u \"$SFTP_USER\",\"$SFTP_PASS\" sftp://$SFTP_HOST;
+            set cmd:fail-exit yes;
+            set ftp:ssl-force yes;
+            set ftp:ssl-protect-data yes;
+            set ftp:ssl-protect-list yes;
+            set ssl:verify-certificate yes;
+            open --env-password -u \"$FTP_USER\" ftp://$FTP_HOST;
             mirror --reverse --delete --verbose --parallel=4 \
                    --exclude-glob .git* \
                    --exclude '^matchplay-winter/(api\.php|data\.json|data\.bak\.json|users\.php|verlauf\.php|meldungen\.php|fotos\.php|terminspieler\.php|sperre\.lock|fotos/.*)$' \
-                   dist/ \"$SFTP_PFAD\";
+                   dist/ \"$FTP_PFAD\";
           "
 
 # ═══════════════════════════════════════════════════════════════
@@ -63,10 +74,12 @@ jobs:
 #     Settings -> Secrets and variables -> Actions -> New secret
 #  diese vier Werte anlegen:
 #
-#     SFTP_HOST   Servername von Alfahosting, z.B. ssh.alfahosting.de
-#     SFTP_USER   SSH-Benutzername aus dem Alfahosting-Kundenmenü
-#     SFTP_PASS   zugehöriges Passwort
-#     SFTP_PFAD   Zielverzeichnis, meist /htdocs oder /html
+#     FTP_HOST    FTP-Servername aus dem Alfahosting-Kundenmenü. Er muss zum
+#                 TLS-Zertifikat des Servers passen, sonst bricht lftp ab.
+#     FTP_USER    FTP-Benutzername
+#     FTP_PASS    zugehöriges Passwort
+#     FTP_PFAD    Zielverzeichnis. Vorher mit einem FTP-Programm prüfen:
+#                 alles dort, was nicht in dist/ liegt, wird gelöscht.
 #
 #  Die Werte sind danach nicht mehr einsehbar — auch nicht für
 #  Administratoren. Wer sie verliert, legt sie neu an.

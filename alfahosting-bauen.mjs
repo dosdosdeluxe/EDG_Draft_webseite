@@ -7,7 +7,7 @@
 //   ausgabe/UPLOAD-ANLEITUNG.txt   Schritte und Stand der Go-Live-Prüfung
 //
 // Der Ordner ausgabe/ steht in .gitignore. Nichts davon landet im Repository.
-// Hochgeladen wird hier nichts, das macht der Mensch per SFTP.
+// Hochgeladen wird hier nichts, das macht der Mensch per FTP mit TLS.
 
 import { execSync, execFileSync } from 'node:child_process';
 import { cpSync, rmSync, mkdirSync, writeFileSync, readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
@@ -156,11 +156,11 @@ sie nicht beurteilen.
 
 SO GEHT DER UPLOAD
 ------------------
-1. Zugangsdaten (SFTP oder FTP) stehen im Alfahosting-Kundenmenü.
+1. Die FTP-Zugangsdaten stehen im Alfahosting-Kundenmenü.
 2. Live: Zuerst die bisherige Seite sichern (alle Dateien und die Datenbank
    der alten Joomla-Seite herunterladen). Sonst gibt es kein Zurück.
-3. Mit einem SFTP-Programm (zum Beispiel FileZilla) verbinden und den
-   Zielordner der Domain öffnen.
+3. Mit einem FTP-Programm (zum Beispiel FileZilla) verschlüsselt verbinden
+   ("FTP über TLS") und den Zielordner der Domain öffnen.
 4. Den INHALT des Pakets hochladen, nicht den Ordner selbst. Im Programm
    "versteckte Dateien anzeigen" einschalten, sonst fehlt die .htaccess.
 5. Entwurf: In einen eigenen Unterordner (zum Beispiel entwurf/) oder auf eine

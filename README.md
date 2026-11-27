@@ -110,7 +110,8 @@ Mitgliederdaten gehören nicht dorthin.**
 
 ### Echtbetrieb auf Alfahosting
 
-Bei jedem Push auf `main` baut GitHub die Seite und lädt sie per SFTP hoch.
+Der Arbeitsablauf läuft nur von Hand (*Actions → Run workflow*). GitHub baut die
+Seite und lädt sie per FTP mit TLS hoch.
 Das dauert ungefähr zwei Minuten.
 
 Einmalig einzurichten sind vier Zugangsdaten im Repository unter
