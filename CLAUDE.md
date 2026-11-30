@@ -13,9 +13,16 @@ npm run dev            # localhost:4321
 npm run build          # -> dist/ (prebuild erzeugt public/termine.ics neu, danach
                        #    schreibt sitemap-und-robots.mjs sitemap.xml bzw. die Sperr-robots.txt)
 node fassungen-bauen.mjs   # erzeugt docs/ (GitHub Pages) + EGD-Website-Vorschau/ (file://)
+npm run app            # Mitglieder-Prototyp: http://127.0.0.1:8081/mitglieder/index.php
+npm run app:test       # PHP-Tests (app/tests/run.php, Filter als Argument)
+npm run app:e2e        # Prototyp im echten Browser
 node bilder-erzeugen.mjs   # Vorschaubild og-bild.jpg + App-Symbole neu rendern
 npm run alfahosting    # ausgabe/: Upload-Pakete live + entwurf (Ordner und ZIP) + UPLOAD-ANLEITUNG.txt
 ```
+
+Ohne installiertes PHP laufen die `app`-Befehle mit PHP WebAssembly (siehe README,
+`PHP_WASM_DIR`, Version über `PHP=8.0`). Die mitgelieferte CLI dieses Pakets meldet
+immer Exit-Code 0, deshalb gibt es `skripte/php-wasm-cli.mjs`.
 
 ## Wo was liegt
 
@@ -32,7 +39,7 @@ npm run alfahosting    # ausgabe/: Upload-Pakete live + entwurf (Ordner und ZIP)
 
 `src/data/mitglieder.json` enthält **ausschliesslich Platzhalter**. Echte
 Mitgliederdaten gehören nie ins Repository, sondern in eine Datenbank hinter
-einer Anmeldung mit Row Level Security.
+einer Anmeldung. Die Rechte prüft PHP an genau einer Stelle (siehe unten).
 
 `src/pages/vorschau/` sind Layout-Attrappen für noch nicht gebaute Funktionen.
 Jede dieser Seiten trägt `<VorschauHinweis>`, Formularfelder sind `disabled`.
@@ -76,6 +83,24 @@ Jede davon steht hier, weil sie schon einmal gebrochen wurde.
     Jeder neue Weg, die Entwurfsseite zu bauen, muss es ebenfalls setzen.
     Platzhalterdaten dürfen nicht in die Google-Suche.
 
+## Mitglieder-Prototyp (`app/`, PHP + SQLite, ohne JavaScript)
+
+Plan: `.planning/PLAN-PHASE2.md`. Fertig ist Etappe 1 (Anmeldung ohne Passwort,
+Testpostfach, Mitgliederverwaltung). **Nur erfundene Daten, nie Echtbetrieb** ohne
+die Punkte unter "Risiken" im Plan.
+
+- Rechte stehen je Route in `app/src/routes.php`, geprüft wird nur in
+  `Router`/`Permissions`. Eine neue Route gehört zusätzlich in die von Hand geführte
+  Tabelle in `app/tests/accessTest.php` und, bei GET, in `skripte/app-pages.mjs`.
+- Routen für eigene Daten nehmen keine Mitglieds-ID an. SQL nur in den Klassen mit
+  Datenzugriff, nicht in Vorlagen. In Vorlagen jede Ausgabe durch `e()`.
+- Jede PHP-Datei außer `public/index.php` beginnt mit `defined('EDG_APP') || exit;`.
+- PHP bleibt mit 8.0 lauffähig, bis die Server-Version bekannt ist.
+- In keine `.htaccess` der App gehört `Require all granted` oder `Satisfy Any`.
+- Die App landet nur im Entwurfspaket, nie in `dist/`, `docs/` oder im Livepaket.
+  `PROTOTYP=1` setzt nur `alfahosting-bauen.mjs` (Entwurf) und der lokale Start.
+- `app/tools/probe.php` ist der Servertest: hochladen, einmal aufrufen, löschen.
+
 ## Prüfen vor dem Abhaken
 
 ```bash
@@ -85,6 +110,13 @@ node skripte/breite-pruefen.mjs     # erwartet: keine Überbreite ab 320px
 ```
 
 Beide Skripte bauen vorher nicht selbst. Erst `npm run build`, dann prüfen.
+
+Für den Prototyp: `npm run app:test`, `npm run app:e2e`, `npm run pruefen:app`
+(axe hell und dunkel, 320 px; baut selbst).
+
+Bekannt offen: Im Dunkelmodus hat die öffentliche Seite auf mehreren Seiten zu
+schwache Überschriften (axe, Stand 2026-11-30: 15 Seiten). Das Prüfskript testet
+statisch nur das helle Schema.
 
 ## Veröffentlichen
 
@@ -102,7 +134,7 @@ und Go-Live-Prüfung in `UPLOAD-ANLEITUNG.txt`). Das Livepaket ist die echte
 Fassung, das Entwurfspaket läuft mit relativen Adressen in jedem Unterordner und
 ist `noindex`. Alfahosting kann PHP und MariaDB, aber **kein Node.js und kein
 PostgreSQL**. Astro braucht Node nur zum Bauen, das Ergebnis sind statische
-Dateien. Für ein späteres Backend ist der Hoster damit raus.
+Dateien. Ein Backend muss dort deshalb in PHP laufen.
 
 ## Winter-Matchplay (PHP-Tool in `public/matchplay-winter/`)
 
@@ -123,8 +155,10 @@ Entwurfsfassung testbar, auf GitHub Pages läuft kein PHP.
 ## Dev-Server (Alfahosting, /html/dev26)
 
 Passwortschutz per Basic Auth: `.htpasswd` und ein erweiterter `.htaccess` liegen nur
-auf dem Server. Beim Upload des Pakets `.htaccess`, `.htpasswd`, `matchplay-winter/api.php`
-und `matchplay-winter/data.json` überspringen, sonst fällt der Schutz weg. Zugangsdaten
+auf dem Server. Beim Upload des Pakets nur die `.htaccess` in der Paketwurzel, `.htpasswd`,
+`matchplay-winter/api.php` und `matchplay-winter/data.json` überspringen, sonst fällt der
+Schutz weg. Die `.htaccess` in `matchplay-winter/`, `mitglieder/` und `mitglieder/intern/`
+müssen mit hoch. Zugangsdaten
 lokal in `~/.matchplay-dev-zugang.txt`, nie ins Repo.
 
 ## Stand und offene Punkte
@@ -135,13 +169,15 @@ Teilen, App-Manifest, Sitemap, robots.txt. 23 Seiten, 0 axe-Verstösse, kein
 Querscrollen ab 320px.
 
 Offen:
-- **Impressum** besteht aus Platzhaltern. Ohne echte Daten (§ 5 DDG) darf die
-  Seite nicht unter der echten Vereinsadresse laufen.
+- **Impressum:** Angaben aus dem Archiv der alten Seite übernommen, vom Vorstand noch
+  nicht bestätigt; die Go-Live-Prüfung meldet weiter offene Angaben (§ 5 DDG).
 - **Datenschutzerklärung** ist ein Entwurf und braucht juristische Prüfung.
-- **Satzung fehlt.** Die Fristen in `organisatorisches.json` sind Platzhalter
-  und in der Tabelle als solche markiert.
+- **Satzung** steht als Entwurf auf der Seite (Wortlaut Stand 2021), gültige Fassung
+  vom Vorstand bestätigen lassen. Fristen in `organisatorisches.json` dagegen prüfen.
 - **`public/bilder/` ist leer**, die Galerie zeigt nichts.
-- **Mitgliederbereich und Backend** sind nur Attrappen. Die Daten werden
+- **Mitgliederbereich:** Prototyp Etappe 1 fertig und lokal geprüft, auf Alfahosting
+  **noch ungetestet** (Etappe 0). Profil (Etappe 2) und Turnier (Etappe 3) fehlen.
+  Die Vorschauseiten bleiben Attrappen. Die echten Daten werden
   derzeit in einer Eingabemaske ausserhalb des Repositories gepflegt und von
   Hand in die JSON-Dateien übernommen.
 - **Golf-Starterlisten-Tool** steht noch aus. Offene Frage: Eagles- oder

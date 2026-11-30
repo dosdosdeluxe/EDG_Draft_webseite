@@ -88,6 +88,35 @@ Der Zugang steht nur in der Fußzeile, nicht in der Hauptnavigation.
 
 ---
 
+## Mitglieder-Prototyp
+
+Unter `app/` liegt ein Prototyp mit **erfundenen Daten**: Anmeldung per E-Mail-Link
+(ohne Passwort), Testpostfach und Mitgliederverwaltung. Er ist in PHP mit SQLite
+geschrieben, kommt ohne JavaScript aus und gehört nur in den passwortgeschützten
+Dev-Bereich. Für den Echtbetrieb ist er nicht gedacht. Stand und Grenzen stehen in
+`.planning/PLAN-PHASE2.md`.
+
+```bash
+npm run app        # http://127.0.0.1:8081/mitglieder/index.php
+npm run app:test
+npm run app:e2e
+npm run pruefen:app
+```
+
+Testkonten: `h.wagner@example.org` (Admin), `k.petersen@example.org` (Vorstand),
+`a.berger@example.org` (Mitglied). Die E-Mails landen im Testpostfach der App.
+Zurücksetzen: Ordner `var/` löschen.
+
+Ist kein PHP installiert, genügt PHP WebAssembly in einem Ordner außerhalb des
+Projekts (rund 480 MB):
+
+```bash
+mkdir -p ~/.php-wasm && cd ~/.php-wasm && npm install --ignore-scripts @php-wasm/cli@3.1.66
+export PHP_WASM_DIR=~/.php-wasm
+```
+
+---
+
 ## Veröffentlichen
 
 Es gibt zwei Wege, die sich nicht in die Quere kommen.
@@ -143,7 +172,7 @@ npm run build   # erzeugt den Ordner dist/
 ## Wie die Seite gebaut ist
 
 Astro erzeugt beim Bauen fertige HTML-Dateien. Auf dem Webserver läuft
-**kein Node.js und keine Datenbank** — er liefert nur Dateien aus. Genau
+**kein Node.js und für die öffentlichen Seiten keine Datenbank** — er liefert nur Dateien aus. Genau
 deshalb passt die Seite auf das bestehende Alfahosting-Paket.
 
 Die Ausgabe enthält **kein einziges Byte JavaScript**. Das Aufklappen der
@@ -173,8 +202,8 @@ Das helle Gold `#d4a820` erreicht auf Weiß nur 2,23:1 und darf deshalb
 ### Datenschutz
 
 Die Schriftart wird mitgeliefert und **nicht von Google geladen**. Beim
-Seitenaufruf entsteht damit keine Verbindung zu einem Drittanbieter. Es gibt
-keine Cookies, kein Tracking und kein Einwilligungsbanner — weil nichts da
+Seitenaufruf entsteht damit keine Verbindung zu einem Drittanbieter. Auf den
+öffentlichen Seiten gibt es keine Cookies, kein Tracking und kein Einwilligungsbanner — weil nichts da
 ist, wofür eingewilligt werden müsste.
 
 ---

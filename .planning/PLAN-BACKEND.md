@@ -1,5 +1,8 @@
 # Plan: Verwaltung (Backend) auf Alfahosting
 
+> Für den Mitgliederbereich (Anmeldung, Mitglieder, Turniere) gilt `PLAN-PHASE2.md`.
+> Dort ist "Phase 2" anders gezählt als hier.
+
 Stand 2026-11-24. Entwurf, nicht freigegeben. Zeitangaben sind grobe Schätzungen und nicht auf Alfahosting getestet.
 
 ## Ziel
