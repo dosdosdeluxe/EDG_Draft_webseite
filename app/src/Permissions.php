@@ -13,6 +13,7 @@ final class Permissions {
         'members.manage' => ['vorstand', 'admin'],
         'roles.assign' => ['admin'],
         'sessions.revoke' => ['admin'],
+        'members.export_data' => ['admin'],
     ];
 
     public static function allows(?array $member, string $right): bool {

@@ -5,7 +5,7 @@
   <?php if (Permissions::allows($me, 'members.manage')): ?>
     <p class="app-knoepfe"><a class="btn btn--primary" href="?r=members">Mitglieder verwalten</a></p>
   <?php endif ?>
-  <p>Die Ansicht Ihrer eigenen Daten folgt in der nächsten Ausbaustufe.</p>
+  <p class="app-knoepfe"><a class="btn btn--ghost" href="?r=profile">Meine Daten und Einwilligungen</a></p>
   <h2 class="app-zwischen">Anmeldungen beenden</h2>
   <p>Haben Sie sich auf einem fremden Gerät angemeldet, beenden Sie hier alle Anmeldungen.</p>
   <form method="post" action="?r=logout-all" class="app-knoepfe">

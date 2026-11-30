@@ -86,6 +86,66 @@ final class Auth {
         });
     }
 
+    /**
+     * Mails a confirmation link to the wished address. Nothing changes until it is confirmed there.
+     * A taken address behaves like a free one. Returns the id of the mail to deliver, if there is one.
+     */
+    public function requestEmailChange(array $member, string $newEmail, string $ip): ?int {
+        $db = $this->app->db;
+        return $db->transaction(function () use ($db, $member, $newEmail, $ip) {
+            $rate = $this->app->rateLimit;
+            $limits = [
+                [$rate->bucket('change', (string) $member['id']), 3, 900],
+                [$rate->bucket('mail15', $newEmail), 3, 900],
+                [$rate->bucket('mailday', $newEmail), 10, 86400],
+                [$rate->bucket('ip', $ip), 20, 3600],
+                [$rate->bucket('all', ''), 200, 3600],
+            ];
+            if (!$rate->isFree($limits)) return null;
+            $rate->record($limits);
+            $now = $this->app->now();
+            // only the newest wish counts
+            $db->exec("UPDATE login_requests SET used_at = ? WHERE member_id = ? AND purpose = 'email_change' AND used_at IS NULL", [$now, $member['id']]);
+            if ($this->app->members->emailTaken($newEmail, (int) $member['id'])) return null;
+
+            $token = App::randomToken();
+            $db->exec("INSERT INTO login_requests (member_id, email_key, purpose, new_email, token_hash, code_mac, browser_hash, created_at, expires_at)
+                VALUES (?, ?, 'email_change', ?, ?, '', '', ?, ?)",
+                [$member['id'], $this->emailKey($newEmail), $newEmail, hash('sha256', $token), $now, $now + self::VALID]);
+            return $this->app->mailer->queue('email_confirm', (int) $member['id'], $newEmail, 'Bitte bestätigen Sie Ihre neue E-Mail-Adresse',
+                "Guten Tag,\n\ndiese Adresse soll der neue Zugang für den Mitgliederbereich werden. Zum Bestätigen:\n"
+                . $this->app->config->baseUrl() . "?r=email-confirm&t=$token\n\n"
+                . "Der Link gilt 30 Minuten.\nWenn Sie nichts angefordert haben, müssen Sie nichts tun.\n");
+        });
+    }
+
+    private function openChange(string $token): ?array {
+        return $this->app->db->one("SELECT r.id, r.member_id, r.new_email, m.email FROM login_requests r JOIN members m ON m.id = r.member_id
+            WHERE r.token_hash = ? AND r.purpose = 'email_change' AND r.used_at IS NULL AND r.expires_at > ? AND m.status <> 'ausgetreten'",
+            [hash('sha256', $token), $this->app->now()]);
+    }
+
+    public function addressForChangeLink(string $token): ?string { return $this->openChange($token)['new_email'] ?? null; }
+
+    /** @return array{member:int,mail:int|null}|null null if the link cannot be used */
+    public function confirmEmailChange(string $token): ?array {
+        $db = $this->app->db;
+        return $db->transaction(function () use ($db, $token) {
+            $r = $this->openChange($token);
+            if (!$r) return null;
+            $id = (int) $r['member_id'];
+            $now = $this->app->now();
+            if ($db->exec('UPDATE login_requests SET used_at = ? WHERE id = ? AND used_at IS NULL AND expires_at > ?', [$now, $r['id'], $now]) !== 1) return null;
+            // checked again: the address may have been given away since the wish
+            if (!$this->app->config->isAllowedMemberEmail($r['new_email']) || $this->app->members->emailTaken($r['new_email'], $id)) return null;
+            $this->app->members->setEmail($id, $r['new_email']);
+            $this->app->sessions->endAll($id);
+            $this->closeRequests($id);
+            $this->app->audit->log('email_change', $id, $id);
+            return ['member' => $id, 'mail' => $this->app->mailer->queueAddressChanged($id, $r['email'])];
+        });
+    }
+
     private function consume(array $request, string $device): ?string {
         $db = $this->app->db;
         $now = $this->app->now();

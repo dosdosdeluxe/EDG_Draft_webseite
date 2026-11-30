@@ -5,13 +5,13 @@ defined('EDG_APP') || exit;
 final class AuthPages {
     public static function loginForm(Context $c): Response {
         if ($c->member) return Response::redirect('?r=home');
-        return $c->page('login', 'Anmeldung', ['error' => '', 'loggedOut' => $c->request->param('abgemeldet') === '1']);
+        return $c->page('login', 'Anmeldung', ['error' => '', 'loggedOut' => $c->request->param('abgemeldet') === '1', 'changed' => $c->request->param('geaendert') === '1']);
     }
 
     public static function requestLogin(Context $c): Response {
         $email = Config::email($c->request->input('email'));
         if (!Config::isValidEmail($email)) {
-            return $c->page('login', 'Anmeldung', ['error' => 'Bitte geben Sie eine gültige E-Mail-Adresse ein.', 'loggedOut' => false], 422);
+            return $c->page('login', 'Anmeldung', ['error' => 'Bitte geben Sie eine gültige E-Mail-Adresse ein.', 'loggedOut' => false, 'changed' => false], 422);
         }
         $mail = $c->app->auth->request($email, hash('sha256', $c->preToken()), $c->ip());
         $response = Response::redirect('?r=login-code');
@@ -68,6 +68,8 @@ final class AuthPages {
 
     public static function logoutAll(Context $c): Response {
         $c->app->sessions->endAll((int) $c->member['id']);
+        // also open links, e.g. an address change started from a stolen session
+        $c->app->auth->closeRequests((int) $c->member['id']);
         return self::loggedOut($c, 'logout_all');
     }
 

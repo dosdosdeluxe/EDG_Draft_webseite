@@ -85,8 +85,9 @@ Jede davon steht hier, weil sie schon einmal gebrochen wurde.
 
 ## Mitglieder-Prototyp (`app/`, PHP + SQLite, ohne JavaScript)
 
-Plan: `.planning/PLAN-PHASE2.md`. Fertig ist Etappe 1 (Anmeldung ohne Passwort,
-Testpostfach, Mitgliederverwaltung). **Nur erfundene Daten, nie Echtbetrieb** ohne
+Plan: `.planning/PLAN-PHASE2.md`. Fertig sind Etappe 1 (Anmeldung ohne Passwort,
+Testpostfach, Mitgliederverwaltung) und Etappe 2 (Profil, Adressänderung,
+Einwilligungen, Datenexport). **Nur erfundene Daten, nie Echtbetrieb** ohne
 die Punkte unter "Risiken" im Plan.
 
 - Rechte stehen je Route in `app/src/routes.php`, geprüft wird nur in
@@ -94,6 +95,9 @@ die Punkte unter "Risiken" im Plan.
   Tabelle in `app/tests/accessTest.php` und, bei GET, in `skripte/app-pages.mjs`.
 - Routen für eigene Daten nehmen keine Mitglieds-ID an. SQL nur in den Klassen mit
   Datenzugriff, nicht in Vorlagen. In Vorlagen jede Ausgabe durch `e()`.
+- Neue Tabelle oder Spalte: in `app/src/DataExport.php` aufnehmen oder mit Grund
+  ausschließen, sonst wird `exportTest.php` rot. Neue Migrationen als `002.sql` usw.,
+  `001.sql` nicht mehr ändern, sobald die App auf dem Server lief.
 - Jede PHP-Datei außer `public/index.php` beginnt mit `defined('EDG_APP') || exit;`.
 - PHP bleibt mit 8.0 lauffähig, bis die Server-Version bekannt ist.
 - In keine `.htaccess` der App gehört `Require all granted` oder `Satisfy Any`.
@@ -175,8 +179,8 @@ Offen:
 - **Satzung** steht als Entwurf auf der Seite (Wortlaut Stand 2021), gültige Fassung
   vom Vorstand bestätigen lassen. Fristen in `organisatorisches.json` dagegen prüfen.
 - **`public/bilder/` ist leer**, die Galerie zeigt nichts.
-- **Mitgliederbereich:** Prototyp Etappe 1 fertig und lokal geprüft, auf Alfahosting
-  **noch ungetestet** (Etappe 0). Profil (Etappe 2) und Turnier (Etappe 3) fehlen.
+- **Mitgliederbereich:** Prototyp Etappe 1 und 2 fertig und lokal geprüft, auf
+  Alfahosting **noch ungetestet** (Etappe 0). Turnier (Etappe 3) fehlt.
   Die Vorschauseiten bleiben Attrappen. Die echten Daten werden
   derzeit in einer Eingabemaske ausserhalb des Repositories gepflegt und von
   Hand in die JSON-Dateien übernommen.

@@ -91,7 +91,8 @@ Der Zugang steht nur in der Fußzeile, nicht in der Hauptnavigation.
 ## Mitglieder-Prototyp
 
 Unter `app/` liegt ein Prototyp mit **erfundenen Daten**: Anmeldung per E-Mail-Link
-(ohne Passwort), Testpostfach und Mitgliederverwaltung. Er ist in PHP mit SQLite
+(ohne Passwort), Testpostfach, Mitgliederprofil mit Einwilligungen und Datenexport sowie
+Mitgliederverwaltung. Er ist in PHP mit SQLite
 geschrieben, kommt ohne JavaScript aus und gehört nur in den passwortgeschützten
 Dev-Bereich. Für den Echtbetrieb ist er nicht gedacht. Stand und Grenzen stehen in
 `.planning/PLAN-PHASE2.md`.

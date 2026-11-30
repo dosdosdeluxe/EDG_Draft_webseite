@@ -10,6 +10,16 @@ final class MemberRepo {
         'fotos' => 'Fotos veröffentlichen',
         'name_ergebnisliste' => 'Name in Ergebnislisten',
     ];
+    /** Wording shown to members. A draft until somebody with legal knowledge has checked it. */
+    public const CONSENT_TEXT_VERSION = 'entwurf-1';
+    private const AT_ONCE = ' Ein Widerruf wirkt sofort: Danach bekommen Sie diese E-Mails nicht mehr.';
+    private const BY_HAND = ' Das geschieht nicht automatisch: Der Verein sieht Ihre Wahl und muss sie bei Veröffentlichungen beachten.';
+    public const CONSENT_TEXTS = [
+        'rundmail' => 'Einladungen, Absagen, Mitgliederversammlung.' . self::AT_ONCE,
+        'turnierergebnisse' => 'Nachricht, sobald eine Wertung fertig ist.' . self::AT_ONCE,
+        'fotos' => 'Bilder, auf denen Sie erkennbar sind.' . self::BY_HAND,
+        'name_ergebnisliste' => 'Ihr Name erscheint öffentlich in den Wertungen.' . self::BY_HAND,
+    ];
     public const BANDS = ['bis18' => 'bis 18,0', '18bis26' => '18,1 bis 26,0', 'ueber26' => 'über 26,0'];
     private const CURRENT = '(SELECT hcpi_tenths FROM handicap_entries h WHERE h.member_id = m.id ORDER BY valid_from DESC, id DESC LIMIT 1)';
 
@@ -74,6 +84,22 @@ final class MemberRepo {
             $latest[$event['kind']] = $event;
         }
         return $latest;
+    }
+
+    /** The member's own name and phone. False if the record was saved in the meantime. */
+    public function updateContact(int $id, int $version, string $first, string $last, string $phone): bool {
+        return $this->app->db->exec('UPDATE members SET first_name = ?, last_name = ?, phone = ?, version = version + 1 WHERE id = ? AND version = ?',
+            [$first, $last, $phone === '' ? null : $phone, $id, $version]) === 1;
+    }
+
+    public function setEmail(int $id, string $email): void {
+        $this->app->db->exec('UPDATE members SET email = ?, version = version + 1 WHERE id = ?', [$email, $id]);
+    }
+
+    /** Only for the member's own decision, so there is one id for "who" and "about whom". */
+    public function recordOwnConsent(int $id, string $kind, string $action): void {
+        $this->app->db->exec("INSERT INTO consent_events (member_id, kind, action, at, source, recorded_by, text_version) VALUES (?, ?, ?, ?, 'mitglied', ?, ?)",
+            [$id, $kind, $action, $this->app->now(), $id, self::CONSENT_TEXT_VERSION]);
     }
 
     /** Staff can only ever record a withdrawal, so this class offers nothing else for others. */

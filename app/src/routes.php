@@ -9,6 +9,7 @@ defined('EDG_APP') || exit;
 function routes(): array {
     $auth = AuthPages::class;
     $members = MemberPages::class;
+    $profile = ProfilePages::class;
     return [
         'GET login' => ['public', [$auth, 'loginForm']],
         'POST login' => ['public', [$auth, 'requestLogin']],
@@ -17,7 +18,15 @@ function routes(): array {
         'GET login-link' => ['public', [$auth, 'linkPage']],
         'POST login-link' => ['public', [$auth, 'useLink']],
         'GET postfach' => ['public', [$auth, 'mailbox']],
+        'GET email-confirm' => ['public', [$profile, 'confirmPage']],
+        'POST email-confirm' => ['public', [$profile, 'confirmEmail']],
         'GET home' => ['self', [$auth, 'home']],
+        'GET profile' => ['self', [$profile, 'show']],
+        'POST profile-save' => ['self', [$profile, 'save']],
+        'POST profile-email' => ['self', [$profile, 'requestEmail']],
+        'POST profile-consent' => ['self', [$profile, 'consent']],
+        'POST profile-export' => ['self', [$profile, 'export']],
+        'POST member-export' => ['members.export_data', [$members, 'exportData']],
         'POST logout' => ['self', [$auth, 'logout']],
         'POST logout-all' => ['self', [$auth, 'logoutAll']],
         'GET members' => ['members.manage', [$members, 'list']],

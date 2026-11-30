@@ -1,7 +1,7 @@
 # Plan: Phase 2 als Prototyp (ohne Matchplay-Auslosung)
 
-Stand 2026-11-30. **Etappe 1 umgesetzt und lokal geprüft** (PHP WebAssembly 8.0 und 8.5).
-Etappe 0 (Servertest) ist noch offen und wurde auf Anweisung übersprungen. Etappe 2 und 3 offen.
+Stand 2026-11-30. **Etappe 1 und 2 umgesetzt und lokal geprüft** (PHP WebAssembly 8.0 und 8.5).
+Etappe 0 (Servertest) ist noch offen und wurde auf Anweisung übersprungen. Etappe 3 offen.
 Die Zählung kommt aus `src/pages/vorschau/index.astro`. `PLAN-BACKEND.md` zählt anders (dort ist Phase 2 = Bilder).
 
 ## 1. Ziel

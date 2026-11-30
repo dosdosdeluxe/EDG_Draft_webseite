@@ -55,6 +55,23 @@ async function ansichten(neueSeite, url, besuche) {
   }
   await s.click('.app-nav button'); await besuche(s, 'abgemeldet');
 
+  // Profil; die Adressänderung zuletzt, sie beendet die Anmeldung
+  s = await neueSeite();
+  await anmelden(s, url, 'r.neumann@example.org');
+  await s.goto(`${url}?r=profile`); await besuche(s, 'profil: Übersicht');
+  await s.getByRole('button', { name: /^Zurücknehmen/ }).first().click(); await besuche(s, 'profil: Einwilligung geändert');
+  await s.fill('#first_name', '');
+  await ungeprueftSenden(s, s.getByRole('button', { name: 'Änderungen speichern' }));
+  await besuche(s, 'profil: Fehler');
+  await s.goto(`${url}?r=profile`);
+  await s.fill('#email', 'neu.neumann@example.org');
+  await s.getByRole('button', { name: 'Bestätigungslink anfordern' }).click(); await besuche(s, 'profil: Link angefordert');
+  await s.goto(`${url}?r=postfach`);
+  await s.locator('.app-mail', { hasText: 'neu.neumann@example.org' }).first().locator('a').click();
+  await besuche(s, 'adresse: Bestätigungsseite');
+  await s.getByRole('button', { name: 'Adresse bestätigen' }).click(); await besuche(s, 'adresse: geändert');
+  await s.goto(`${url}?r=email-confirm&t=falsch`); await besuche(s, 'adresse: ungültiger Link');
+
   s = await neueSeite();
   await anmelden(s, url, KONTEN.vorstand); await besuche(s, 'vorstand: Mein Bereich');
   await s.goto(`${url}?r=members`); await besuche(s, 'vorstand: Mitgliederliste');

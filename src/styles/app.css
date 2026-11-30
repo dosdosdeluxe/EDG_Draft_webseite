@@ -52,6 +52,8 @@
   background: var(--bg2); border-radius: 8px; padding: 12px 14px;
 }
 
+.app-einwilligungen__text { flex: 1 1 260px; min-width: 0; font-size: var(--fs-sm); }
+
 .app-mail h2 { font-size: var(--fs-lg); margin-bottom: 4px; }
 .app-mail__meta { font-size: var(--fs-sm); color: var(--text3); overflow-wrap: anywhere; }
 .app-mail__text { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 14px; }

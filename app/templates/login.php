@@ -1,6 +1,7 @@
 <?php namespace Edg; defined('EDG_APP') || exit; ?>
 <section class="section"><div class="wrap wrap--schmal">
   <h1>Mitglieder-Anmeldung</h1>
+  <?php if ($changed): ?><p class="meldung meldung--ok" role="status"><span aria-hidden="true">&#10003;</span> Ihre E-Mail-Adresse ist geändert. Melden Sie sich mit der neuen Adresse an.</p><?php endif ?>
   <?php if ($loggedOut): ?><p class="meldung meldung--ok" role="status"><span aria-hidden="true">&#10003;</span> Sie sind abgemeldet.</p><?php endif ?>
   <p class="app-einleitung">Sie brauchen kein Passwort. Geben Sie Ihre E-Mail-Adresse ein, wir schicken Ihnen einen Link zum Anmelden.</p>
   <form class="app-karte" method="post" action="?r=login">

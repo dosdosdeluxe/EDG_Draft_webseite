@@ -35,6 +35,7 @@ final class MemberPages {
             'identityEditable' => Permissions::mayChangeIdentity($c->member, $m),
             'mayAssignRoles' => Permissions::allows($c->member, 'roles.assign'),
             'mayEndSessions' => Permissions::allows($c->member, 'sessions.revoke'),
+            'mayExportData' => Permissions::allows($c->member, 'members.export_data'),
             'saved' => $c->request->param('ok') === '1',
             'today' => $c->app->today(),
         ], $status);
@@ -58,6 +59,20 @@ final class MemberPages {
         return $length >= $min && $length <= $max;
     }
 
+    /** Name and phone, checked the same way for the board and for the member. */
+    public static function contactErrors(array $f): array {
+        $errors = [];
+        if (!self::isLine($f['first_name'], 1, 60)) $errors[] = 'Bitte einen Vornamen angeben (höchstens 60 Zeichen).';
+        if (!self::isLine($f['last_name'], 1, 60)) $errors[] = 'Bitte einen Nachnamen angeben (höchstens 60 Zeichen).';
+        if (!self::isLine($f['phone'], 0, 40)) $errors[] = 'Die Telefonnummer ist zu lang oder enthält ungültige Zeichen.';
+        return $errors;
+    }
+
+    public static function exportData(Context $c): Response {
+        $m = self::target($c);
+        return $m ? DataExport::download($c, (int) $m['id']) : self::notFound($c);
+    }
+
     public static function save(Context $c): Response {
         $m = self::target($c);
         if (!$m) return self::notFound($c);
@@ -65,10 +80,7 @@ final class MemberPages {
         foreach (['first_name', 'last_name', 'phone', 'joined_on', 'status'] as $name) $f[$name] = trim($c->request->input($name));
         $f['email'] = Config::email($c->request->input('email'));
 
-        $errors = [];
-        if (!self::isLine($f['first_name'], 1, 60)) $errors[] = 'Bitte einen Vornamen angeben (höchstens 60 Zeichen).';
-        if (!self::isLine($f['last_name'], 1, 60)) $errors[] = 'Bitte einen Nachnamen angeben (höchstens 60 Zeichen).';
-        if (!self::isLine($f['phone'], 0, 40)) $errors[] = 'Die Telefonnummer ist zu lang oder enthält ungültige Zeichen.';
+        $errors = self::contactErrors($f);
         if (!self::isDate($f['joined_on'])) $errors[] = 'Bitte ein gültiges Eintrittsdatum angeben.';
         if (!isset(MemberRepo::STATUS[$f['status']])) $errors[] = 'Bitte einen Status wählen.';
         $emailChanged = $f['email'] !== $m['email'];
@@ -98,9 +110,7 @@ final class MemberPages {
             $mail = null;
             if ($emailChanged) {
                 $c->app->audit->log('email_change', $by, $id);
-                $mail = $c->app->mailer->queue('email_changed', $id, $m['email'], 'Ihre E-Mail-Adresse beim Verein wurde geändert',
-                    "Guten Tag,\n\ndie E-Mail-Adresse für Ihren Zugang wurde in der Mitgliederverwaltung geändert.\n"
-                    . "Wenn Sie davon nichts wissen, melden Sie sich bitte beim Vorstand.\n");
+                $mail = $c->app->mailer->queueAddressChanged($id, $m['email']);
             }
             if ($emailChanged || ($statusChanged && $f['status'] === 'ausgetreten')) {
                 $c->app->sessions->endAll($id);

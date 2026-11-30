@@ -104,6 +104,31 @@ test('the board filters members, records a handicap and downloads the CSV', asyn
   assert.deepEqual(probleme, []);
 });
 
+test('a member changes a consent, downloads the data and moves to a new address', async () => {
+  const { kontext, seite, probleme } = await neueSeite();
+  await anmelden(seite, app.url, 'u.fischer@example.org');
+  await seite.getByRole('link', { name: 'Meine Daten', exact: true }).click();
+  const rundmail = seite.locator('li[data-consent="rundmail"]');
+  await rundmail.getByRole('button').click();
+  assert.match(await rundmail.innerText(), /Zurückgenommen am/);
+
+  const [download] = await Promise.all([seite.waitForEvent('download'), seite.getByRole('button', { name: 'Datei herunterladen' }).click()]);
+  const datei = readFileSync(await download.path(), 'utf8');
+  assert.match(datei, /u\.fischer@example\.org/);
+  assert.doesNotMatch(datei, /<script/i);
+
+  await seite.fill('#email', 'ulla.fischer@example.org');
+  await seite.getByRole('button', { name: 'Bestätigungslink anfordern' }).click();
+  await seite.goto(`${app.url}?r=postfach`);
+  const link = await seite.locator('.app-mail', { hasText: 'ulla.fischer@example.org' }).first().locator('a').getAttribute('href');
+  await seite.goto(link);
+  await seite.getByRole('button', { name: 'Adresse bestätigen' }).click();
+  await seite.waitForURL(/geaendert=1/);
+  assert.equal((await kontext.cookies()).find((c) => c.name.endsWith('edg_session')), undefined);
+  await anmelden(seite, app.url, 'ulla.fischer@example.org');
+  assert.deepEqual(probleme, []);
+});
+
 test('with mail switched off there is no mailbox', async () => {
   const aus = mkdtempSync(join(PROJECT, 'build', 'daten-'));
   await app.close();

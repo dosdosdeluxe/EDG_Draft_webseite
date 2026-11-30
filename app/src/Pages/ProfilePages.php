@@ -1,0 +1,90 @@
+<?php
+namespace Edg;
+defined('EDG_APP') || exit;
+
+/** The own account. Nothing here takes a member id: it is always the one of the session. */
+final class ProfilePages {
+    private static function page(Context $c, array $errors = [], int $status = 200, array $form = []): Response {
+        // read again, a save in this request may have changed it
+        $me = $c->app->members->find((int) $c->member['id']);
+        return $c->page('profile', 'Meine Daten', [
+            'm' => $me,
+            'form' => $form + $me,
+            'errors' => $errors,
+            'history' => $c->app->members->handicapHistory((int) $me['id']),
+            'consents' => $c->app->members->consents((int) $me['id']),
+            'saved' => $c->request->param('ok') === '1',
+            'mailSent' => $c->request->param('mail') === '1',
+        ], $status);
+    }
+
+    public static function show(Context $c): Response { return self::page($c); }
+
+    public static function save(Context $c): Response {
+        $f = [];
+        foreach (['first_name', 'last_name', 'phone'] as $name) $f[$name] = trim($c->request->input($name));
+        $errors = MemberPages::contactErrors($f);
+        if ($errors) return self::page($c, $errors, 422, $f);
+        $id = (int) $c->member['id'];
+        $saved = $c->app->db->transaction(function () use ($c, $id, $f): bool {
+            if (!$c->app->members->updateContact($id, (int) $c->request->input('version'), $f['first_name'], $f['last_name'], $f['phone'])) return false;
+            $c->app->audit->log('profile_change', $id, $id);
+            return true;
+        });
+        return $saved ? Response::redirect('?r=profile&ok=1')
+            : self::page($c, ['Ihre Daten wurden inzwischen geändert. Bitte prüfen Sie den neuen Stand.'], 409);
+    }
+
+    public static function requestEmail(Context $c): Response {
+        $email = Config::email($c->request->input('email'));
+        $error = null;
+        if (!Config::isValidEmail($email)) $error = 'Bitte geben Sie eine gültige E-Mail-Adresse ein.';
+        elseif (!$c->app->config->isAllowedMemberEmail($email)) $error = 'Im Prototyp sind nur Adressen mit @example.org erlaubt.';
+        elseif ($email === $c->member['email']) $error = 'Das ist schon Ihre Adresse.';
+        if ($error !== null) return self::page($c, [$error], 422);
+        $mail = $c->app->auth->requestEmailChange($c->member, $email, $c->ip());
+        $response = Response::redirect('?r=profile&mail=1');
+        if ($mail !== null) $response->after[] = fn () => $c->app->mailer->deliver($mail);
+        return $response;
+    }
+
+    public static function consent(Context $c): Response {
+        $kind = $c->request->input('kind');
+        $action = $c->request->input('action');
+        if (!isset(MemberRepo::CONSENTS[$kind]) || !in_array($action, ['erteilt', 'widerrufen'], true)) {
+            return self::page($c, ['Diese Einwilligung gibt es nicht.'], 422);
+        }
+        $id = (int) $c->member['id'];
+        $c->app->db->transaction(function () use ($c, $id, $kind, $action) {
+            $given = (($c->app->members->consents($id)[$kind]['action'] ?? '') === 'erteilt');
+            // sending the same state again records nothing
+            if ($given === ($action === 'erteilt')) return;
+            $c->app->members->recordOwnConsent($id, $kind, $action);
+        });
+        return Response::redirect('?r=profile&ok=1');
+    }
+
+    public static function export(Context $c): Response { return DataExport::download($c, (int) $c->member['id']); }
+
+    private static function linkInvalid(Context $c): Response {
+        return $c->message(410, 'Link nicht mehr gültig',
+            'Dieser Link ist abgelaufen, wurde schon benutzt oder durch einen neueren ersetzt. Sie können die Änderung erneut anstoßen.');
+    }
+
+    /** Reading only, and shows nothing but the new address: whoever has the link need not be the member. */
+    public static function confirmPage(Context $c): Response {
+        $token = $c->request->param('t');
+        $address = $c->app->auth->addressForChangeLink($token);
+        return $address === null ? self::linkInvalid($c)
+            : $c->page('email-confirm', 'Neue Adresse bestätigen', ['address' => $address, 'token' => $token]);
+    }
+
+    public static function confirmEmail(Context $c): Response {
+        $result = $c->app->auth->confirmEmailChange($c->request->input('t'));
+        if ($result === null) return self::linkInvalid($c);
+        if ($c->member && (int) $c->member['id'] === $result['member']) $c->setCookie('session', '', 0);
+        $response = Response::redirect('?r=login&geaendert=1');
+        if ($result['mail'] !== null) $response->after[] = fn () => $c->app->mailer->deliver($result['mail']);
+        return $response;
+    }
+}

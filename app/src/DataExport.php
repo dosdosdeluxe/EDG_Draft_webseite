@@ -1,0 +1,126 @@
+<?php
+namespace Edg;
+defined('EDG_APP') || exit;
+
+/**
+ * Everything stored about one member, as a readable HTML file.
+ * Every table and column must appear in SECTIONS or be excluded with a reason;
+ * a test compares this with the real database schema.
+ */
+final class DataExport {
+    public const SECTIONS = [
+        'members' => ['title' => 'Stammdaten', 'columns' => [
+            'id' => 'Mitgliedsnummer', 'first_name' => 'Vorname', 'last_name' => 'Nachname', 'email' => 'E-Mail-Adresse',
+            'phone' => 'Telefon', 'joined_on' => 'Eintrittsdatum', 'status' => 'Status', 'role' => 'Rolle',
+        ], 'hidden' => ['version' => 'technical counter against overwriting']],
+        'handicap_entries' => ['title' => 'Vorgabenverlauf', 'columns' => [
+            'valid_from' => 'Gültig ab', 'hcpi_tenths' => 'Vorgabe', 'occasion' => 'Anlass',
+            'recorded_by' => 'Eingetragen von', 'recorded_at' => 'Eingetragen am',
+        ], 'hidden' => ['id' => 'row number', 'member_id' => 'the member']],
+        'consent_events' => ['title' => 'Einwilligungen', 'columns' => [
+            'kind' => 'Wofür', 'action' => 'Entscheidung', 'at' => 'Zeitpunkt', 'source' => 'Weg',
+            'recorded_by' => 'Erfasst von', 'text_version' => 'Textfassung',
+        ], 'hidden' => ['id' => 'row number', 'member_id' => 'the member']],
+        'sessions' => ['title' => 'Angemeldete Geräte', 'columns' => [
+            'created_at' => 'Angemeldet am', 'last_seen_at' => 'Zuletzt genutzt', 'expires_at' => 'Anmeldung läuft ab', 'device' => 'Gerät (Browserkennung)',
+        ], 'hidden' => ['id' => 'row number', 'member_id' => 'the member', 'token_hash' => 'secret']],
+        'login_requests' => ['title' => 'Angeforderte Links', 'columns' => [
+            'purpose' => 'Zweck', 'new_email' => 'Gewünschte neue Adresse', 'created_at' => 'Angefordert am',
+            'expires_at' => 'Gültig bis', 'used_at' => 'Erledigt am', 'failed_tries' => 'Falsche Codes',
+        ], 'hidden' => ['id' => 'row number', 'member_id' => 'the member', 'email_key' => 'keyed hash of the address',
+            'token_hash' => 'secret', 'code_mac' => 'secret', 'browser_hash' => 'secret']],
+        'outbox' => ['title' => 'E-Mails an Sie', 'columns' => [
+            'kind' => 'Art', 'recipient' => 'Empfänger', 'subject' => 'Betreff', 'body' => 'Text',
+            'created_at' => 'Erstellt am', 'sent_at' => 'Abgelegt oder verschickt am', 'channel' => 'Versandweg',
+        ], 'hidden' => ['id' => 'row number', 'member_id' => 'the member', 'dedupe_key' => 'technical']],
+        'audit_log' => ['title' => 'Protokoll', 'columns' => [
+            'at' => 'Wann', 'actor_id' => 'Wer', 'action' => 'Vorgang', 'subject_member_id' => 'Betrifft', 'details' => 'Einzelheiten',
+        ], 'hidden' => ['id' => 'row number']],
+    ];
+    public const EXCLUDED_TABLES = [
+        'rate_events' => 'counters against abuse, only keyed hashes, kept for at most a day',
+    ];
+
+    private const ACTIONS = [
+        'login' => 'Anmeldung', 'logout' => 'Abmeldung', 'logout_all' => 'Überall abgemeldet', 'member_change' => 'Stammdaten geändert (Verwaltung)',
+        'profile_change' => 'Eigene Daten geändert', 'email_change' => 'E-Mail-Adresse geändert', 'role_change' => 'Rolle geändert',
+        'handicap_add' => 'Vorgabe eingetragen', 'consent_withdraw' => 'Widerruf eingetragen', 'sessions_end' => 'Anmeldungen beendet',
+        'members_export' => 'Mitgliederliste exportiert', 'data_export' => 'Datenexport',
+    ];
+
+    /** Stored codes in words, per column. */
+    private const WORDS = [
+        'purpose' => ['login' => 'Anmeldung', 'email_change' => 'Neue Adresse bestätigen'],
+        'source' => ['testdaten' => 'Beispieldaten', 'mitglied' => 'Ihr Profil', 'verwaltung' => 'Verwaltung'],
+        'channel' => ['mailbox' => 'Testpostfach', 'real' => 'per E-Mail verschickt', 'failed' => 'Versand fehlgeschlagen'],
+    ];
+    private const MAIL_KINDS = ['login' => 'Anmeldung', 'email_confirm' => 'Neue Adresse bestätigen', 'email_changed' => 'Hinweis auf geänderte Adresse'];
+
+    public static function download(Context $c, int $memberId): Response {
+        // logged first, so that the file names its own creation
+        $c->app->audit->log('data_export', (int) $c->member['id'], $memberId);
+        $body = View::partial('export', ['sections' => self::collect($c->app, $memberId), 'date' => localDate($c->app->now())]);
+        return new Response(200, $body, [
+            'Content-Type' => 'text/html; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="meine-daten-' . $c->app->today() . '.html"',
+        ]);
+    }
+
+    private static function rows(App $app, string $table, int $id): array {
+        if ($table === 'members') return $app->db->all('SELECT * FROM members WHERE id = ?', [$id]);
+        if ($table === 'audit_log') {
+            return $app->db->all('SELECT * FROM audit_log WHERE actor_id = ? OR subject_member_id = ? ORDER BY id', [$id, $id]);
+        }
+        // table names come from SECTIONS only
+        return $app->db->all("SELECT * FROM $table WHERE member_id = ? ORDER BY id", [$id]);
+    }
+
+    /** @return array<int,array{title:string,labels:string[],rows:string[][]}> */
+    private static function collect(App $app, int $id): array {
+        $sections = [];
+        foreach (self::SECTIONS as $table => $section) {
+            $rows = [];
+            foreach (self::rows($app, $table, $id) as $row) {
+                $line = [];
+                foreach (array_keys($section['columns']) as $column) {
+                    // "kind" means something else for mails than for consents
+                    $line[] = $table === 'outbox' && $column === 'kind'
+                        ? (self::MAIL_KINDS[$row[$column]] ?? (string) $row[$column])
+                        : self::readable($column, $row[$column], $row, $id);
+                }
+                $rows[] = $line;
+            }
+            $sections[] = ['title' => $section['title'], 'labels' => array_values($section['columns']), 'rows' => $rows];
+        }
+        return $sections;
+    }
+
+    private static function readable(string $column, $value, array $row, int $id): string {
+        // other people are never named
+        if ($column === 'recorded_by' || $column === 'actor_id') {
+            if ($value === null) return $column === 'actor_id' ? '–' : 'Testdaten';
+            return (int) $value === $id ? 'Sie selbst' : 'Verwaltung';
+        }
+        if ($column === 'subject_member_id') {
+            if ($value === null) return '–';
+            return (int) $value === $id ? 'Sie' : 'anderes Mitglied';
+        }
+        if ($column === 'details' && (int) ($row['subject_member_id'] ?? 0) !== $id) return '–';
+        if ($value === null || $value === '') return '–';
+        if (isset(self::WORDS[$column])) return self::WORDS[$column][$value] ?? (string) $value;
+        switch ($column) {
+            case 'at': case 'created_at': case 'expires_at': case 'used_at': case 'sent_at': case 'last_seen_at': case 'recorded_at':
+                return localDate((int) $value, 'd.m.Y, H:i');
+            case 'joined_on': case 'valid_from': return germanDate((string) $value);
+            case 'hcpi_tenths': return hcpi($value);
+            case 'status': return MemberRepo::STATUS[$value];
+            case 'role': return Permissions::ROLES[$value];
+            case 'action': return self::ACTIONS[$value] ?? (string) $value;
+            case 'kind': return MemberRepo::CONSENTS[$value] ?? (string) $value;
+            case 'body':
+                // a stored mail may still hold a working link or code
+                return preg_replace(['/([?&]t=)[A-Za-z0-9_-]+/', '/^(\s*)\d{6}[ \t]*$/m'], ['$1[entfernt]', '$1[Code entfernt]'], (string) $value);
+        }
+        return (string) $value;
+    }
+}

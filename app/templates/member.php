@@ -89,6 +89,15 @@ $locked = $identityEditable ? '' : ' readonly aria-describedby="rang-hinweis"';
     </ul>
   </div>
 
+  <?php if ($mayExportData): ?>
+  <form method="post" action="?r=member-export&amp;id=<?= $id ?>" class="app-karte">
+    <?= $csrfField ?>
+    <h2>Datenauskunft</h2>
+    <p>Lädt alles herunter, was zu diesem Mitglied gespeichert ist.</p>
+    <button class="btn btn--ghost" type="submit">Daten exportieren</button>
+  </form>
+  <?php endif ?>
+
   <?php if ($mayEndSessions): ?>
   <form method="post" action="?r=member-sessions-end&amp;id=<?= $id ?>" class="app-karte">
     <?= $csrfField ?>

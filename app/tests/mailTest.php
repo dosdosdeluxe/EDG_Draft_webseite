@@ -78,3 +78,10 @@ test('the test mailbox needs no app login, links work and mails vanish after 7 d
     $w->browser()->requestLogin(MEMBER2);
     same(0, count($w->mailsTo(MEMBER)), 'deleted on the next write');
 });
+
+test('the mailbox also links the address confirmation', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(MEMBER);
+    $b->post('profile-email', ['email' => 'neu@example.org']);
+    contains('href="' . BASE_URL . '?r=email-confirm&amp;t=', $w->browser()->get('postfach')->body);
+});

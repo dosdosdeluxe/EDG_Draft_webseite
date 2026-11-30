@@ -4,8 +4,8 @@
   <p class="app-einleitung">Im Prototyp werden E-Mails hier abgelegt, statt sie zu verschicken. Sie bleiben 7 Tage.</p>
   <?php if (!$mails): ?><p class="app-karte">Das Postfach ist leer.</p><?php endif ?>
   <?php
-  // only our own login links become clickable, everything else stays text
-  $linkStart = preg_quote(e($baseUrl . '?r=login-link&t='), '~');
+  // only our own links become clickable, everything else stays text
+  $linkStart = preg_quote(e($baseUrl . '?r='), '~') . '(?:login-link|email-confirm)' . preg_quote(e('&t='), '~');
   foreach ($mails as $mail): ?>
     <article class="app-karte app-mail">
       <h2><?= e($mail['subject']) ?></h2>

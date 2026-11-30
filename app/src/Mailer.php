@@ -22,6 +22,13 @@ final class Mailer {
         return $this->app->db->lastId();
     }
 
+    /** The old address learns about the change, but not the new address. */
+    public function queueAddressChanged(int $memberId, string $oldAddress): ?int {
+        return $this->queue('email_changed', $memberId, $oldAddress, 'Ihre E-Mail-Adresse beim Verein wurde geändert',
+            "Guten Tag,\n\ndie E-Mail-Adresse für Ihren Zugang zum Mitgliederbereich wurde geändert.\n"
+            . "Wenn Sie davon nichts wissen, melden Sie sich bitte beim Vorstand.\n");
+    }
+
     public function deliver(int $id): void {
         $mail = $this->app->db->one('SELECT * FROM outbox WHERE id = ? AND sent_at IS NULL', [$id]);
         if (!$mail) return;
