@@ -2,10 +2,21 @@
 // Kennzeichnet jede Seite, die nur ein Layout zeigt und nichts tut.
 // Ohne diesen Hinweis hält jemand die Anmeldemaske für echt und
 // tippt dort ein Passwort ein.
-const { phase, was } = Astro.props;
+// gebaut: Die Funktion gibt es inzwischen im Mitglieder-Prototyp. Diese Seite
+// bleibt trotzdem eine Attrappe. Der Link dorthin erscheint nur in der Fassung,
+// die den Prototyp enthält (PROTOTYP=1, siehe alfahosting-bauen.mjs).
+import { pfad } from '../utils/url.js';
+
+const { phase, was, gebaut = false } = Astro.props;
+const mitPrototyp = process.env.PROTOTYP === '1';
 ---
 
 <p class="vorschau-band">
   <strong>Vorschau &mdash; Phase {phase}:</strong> {was}
-  Noch nicht gebaut &mdash; Eingaben werden nicht verarbeitet.
+  {gebaut
+    ? <Fragment>Diese Seite ist eine Attrappe &mdash; Eingaben werden nicht verarbeitet.</Fragment>
+    : <Fragment>Noch nicht gebaut &mdash; Eingaben werden nicht verarbeitet.</Fragment>}
+  {gebaut && mitPrototyp && (
+    <a class="vorschau-band__link" href={pfad('/mitglieder/index.php')}>Zum Prototyp mit erfundenen Daten</a>
+  )}
 </p>

@@ -1,0 +1,10 @@
+---
+// Keine echte Seite: app-rahmen.mjs macht daraus die PHP-Vorlage des
+// Mitglieder-Prototyps und entfernt sie aus dist/.
+import Base from '../../layouts/Base.astro';
+import '../../styles/app.css';
+---
+
+<Base titel="{{TITLE}}" rahmen>
+  <Fragment set:html={'{{CONTENT}}'} />
+</Base>

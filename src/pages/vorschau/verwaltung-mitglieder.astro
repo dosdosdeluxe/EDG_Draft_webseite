@@ -4,21 +4,26 @@ import VorschauHinweis from '../../components/VorschauHinweis.astro';
 import { pfad } from '../../utils/url.js';
 import daten from '../../data/mitglieder.json';
 
-const { mitglieder, begegnungen2026 } = daten;
+const { mitglieder } = daten;
 
 const aktiv  = mitglieder.filter((m) => m.status === 'aktiv').length;
 const ruhend = mitglieder.filter((m) => m.status === 'ruhend').length;
 const ohneTurnier = mitglieder.filter((m) => m.turniere2026 === 0).length;
 
-const rollenName = { spielfuehrer: 'Spielführer', vorstand: 'Vorstand', mitglied: 'Mitglied' };
+const rollenName = {
+  mitglied: 'Mitglied', redakteur: 'Redakteur', spielfuehrer: 'Spielführer',
+  vorstand: 'Vorstand', admin: 'Admin',
+};
 
-// Begegnungen je Mitglied zählen — Grundlage der späteren Paarungsprüfung
-const begegnungenVon = (id) =>
-  begegnungen2026.filter((b) => b.a === id || b.b === id).length;
+const statusAnzeige = {
+  aktiv: { klasse: 'badge--done', zeichen: '\u2713', text: 'Aktiv' },
+  ruhend: { klasse: 'badge--open', zeichen: '\u25CF', text: 'Ruhend' },
+  ausgetreten: { klasse: 'badge--running', zeichen: '\u2717', text: 'Ausgetreten' },
+};
 ---
 
 <Base titel="Mitgliederverwaltung (Vorschau)">
-  <VorschauHinweis phase="2" was="So soll die Mitgliederverwaltung aussehen." />
+  <VorschauHinweis phase="2" was="So soll die Mitgliederverwaltung aussehen." gebaut />
 
   <section class="section">
     <div class="wrap">
@@ -73,7 +78,6 @@ const begegnungenVon = (id) =>
               <th scope="col">E-Mail</th>
               <th scope="col">Mitglied seit</th>
               <th scope="col">Turniere 2026</th>
-              <th scope="col">Begegnungen</th>
               <th scope="col">Status</th>
             </tr>
           </thead>
@@ -90,30 +94,16 @@ const begegnungenVon = (id) =>
                 <td class="mail">{m.email}</td>
                 <td class="zahl">{m.eintritt}</td>
                 <td class="zahl">{m.turniere2026}</td>
-                <td class="zahl">{begegnungenVon(m.id)}</td>
                 <td>
-                  {m.status === 'aktiv' ? (
-                    <span class="badge badge--done">
-                      <span aria-hidden="true">&#10003;</span> Aktiv
-                    </span>
-                  ) : (
-                    <span class="badge badge--open">
-                      <span aria-hidden="true">&#9679;</span> Ruhend
-                    </span>
-                  )}
+                  <span class={`badge ${statusAnzeige[m.status].klasse}`}>
+                    <span aria-hidden="true">{statusAnzeige[m.status].zeichen}</span> {statusAnzeige[m.status].text}
+                  </span>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-
-      <p class="tabellen-hinweis">
-        Die Spalte <strong>Begegnungen</strong> zählt, mit wie vielen
-        verschiedenen Mitgliedern jemand 2026 bereits in einem Flight oder
-        einer Matchplay-Partie zusammengekommen ist. Daraus speist sich die
-        Prüfung, ob eine Paarung sich wiederholt.
-      </p>
     </div>
   </section>
 
@@ -195,10 +185,10 @@ const begegnungenVon = (id) =>
             Die Namen auf dieser Seite sind erfunden.
           </p>
           <p>
-            Wer welche Kontaktdaten sehen darf, regeln die Zugriffsregeln in
-            der Datenbank &mdash; nicht die Oberfläche. Ein Mitglied kommt
-            auch dann nicht an fremde Adressen, wenn es die Schnittstelle
-            direkt anspricht.
+            Wer welche Kontaktdaten sehen darf, prüft der Server an einer
+            zentralen Stelle &mdash; nicht die Oberfläche. Ein Mitglied kommt
+            auch dann nicht an fremde Adressen, wenn es eine Adresse der
+            Verwaltung direkt aufruft.
           </p>
         </div>
       </div>
@@ -250,11 +240,6 @@ const begegnungenVon = (id) =>
     font-size: var(--fs-xs); font-weight: 600;
     color: var(--gold-text);
   }
-  .tabellen-hinweis {
-    margin-top: 18px; font-size: var(--fs-sm); color: var(--text3);
-    max-width: 70ch;
-  }
-
   .detail {
     background: var(--bg); border: 1px solid var(--border);
     border-radius: var(--radius); padding: 30px; box-shadow: var(--shadow);

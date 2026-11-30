@@ -1,5 +1,6 @@
 import { defineConfig } from 'astro/config';
 import { suchmaschinenHinweise } from './sitemap-und-robots.mjs';
+import { appRahmen } from './app-rahmen.mjs';
 
 export default defineConfig({
   // Später auf die echte Domain ändern, sobald die Seite live geht.
@@ -32,5 +33,7 @@ export default defineConfig({
 
   // Schreibt nach jedem Build die sitemap.xml (echte Fassung) oder eine
   // sperrende robots.txt (Entwurfsfassung, NOINDEX=1).
-  integrations: [suchmaschinenHinweise()],
+  // appRahmen muss vorn stehen: es nimmt die Rahmenseite aus dist/, bevor die
+  // Sitemap die Seiten einsammelt.
+  integrations: [appRahmen(), suchmaschinenHinweise()],
 });

@@ -35,6 +35,13 @@ jobs:
       - name: Website bauen
         run: npm run build
 
+      - name: Prototyp darf nicht im Paket sein
+        run: |
+          if [ -e dist/mitglieder ] || [ -e dist/app-rahmen ]; then
+            echo "dist/ enthält den Mitglieder-Prototyp, Abbruch." >&2
+            exit 1
+          fi
+
       # Hochladen per FTP mit TLS (FTPS, Port 21) mit lftp. Der Tarif hat kein
       # SFTP. ssl-force bricht ab, statt unverschlüsselt zu übertragen.
       # Bewusst ohne fremde Action: die Zugangsdaten bleiben so in diesem
@@ -63,6 +70,10 @@ jobs:
             open --env-password -u \"$FTP_USER\" ftp://$FTP_HOST;
             mirror --reverse --delete --verbose --parallel=4 \
                    --exclude-glob .git* \
+                   --exclude '^mitglieder/' \
+                   --exclude '(^|/)edg-privat/' \
+                   --exclude '(^|/)dev26/' \
+                   --exclude '\.htpasswd$' \
                    --exclude '^matchplay-winter/(api\.php|data\.json|data\.bak\.json|users\.php|verlauf\.php|meldungen\.php|fotos\.php|terminspieler\.php|sperre\.lock|fotos/.*)$' \
                    dist/ \"$FTP_PFAD\";
           "

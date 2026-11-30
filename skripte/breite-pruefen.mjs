@@ -3,6 +3,7 @@
 //
 //   npm run build
 //   node skripte/breite-pruefen.mjs
+//   node skripte/breite-pruefen.mjs --app    der Mitglieder-Prototyp (baut selbst)
 
 import { chromium } from 'playwright';
 import { createServer } from 'node:http';
@@ -14,6 +15,19 @@ import { fileURLToPath } from 'node:url';
 const PROJEKT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const WURZEL = join(PROJEKT, 'dist');
 const BREITE = 320;
+
+if (process.argv.includes('--app')) {
+  const { appPruefen } = await import('./app-pages.mjs');
+  const { funde, anzahl } = await appPruefen(
+    [{ name: `${BREITE}px`, viewport: { width: BREITE, height: 800 } }],
+    async (seite) => {
+      const ueber = await seite.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      return ueber > 0 ? [`Überbreite ${ueber}px`] : [];
+    }
+  );
+  console.log(`\n${anzahl} Ansichten geprüft, ${funde.length} Fundstellen.`);
+  process.exit(funde.length ? 1 : 0);
+}
 
 const typen = {
   '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript',

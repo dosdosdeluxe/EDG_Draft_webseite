@@ -240,6 +240,14 @@ a.card:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); }
 .btn--primary:hover { background: var(--green-dk); color: #fff; }
 .btn--ghost { background: transparent; color: var(--blue); border-color: var(--blue); }
 .btn--ghost:hover { background: var(--bg2); }
+/* Grün und Blau stammen aus dem hellen Schema; auf dunklem Grund reichte der
+   Kontrast nicht (mit axe gemessen). */
+:root[data-theme="dark"] .btn--primary { background: #2a5c2e; }
+:root[data-theme="dark"] .btn--ghost { color: var(--gold-lt); border-color: var(--gold-lt); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .btn--primary { background: #2a5c2e; }
+  :root:not([data-theme="light"]) .btn--ghost { color: var(--gold-lt); border-color: var(--gold-lt); }
+}
 
 /* ═══ TABELLEN ═══════════════════════════════════════════════
    Jede Tabelle steht in einem .table-scroll, weil Tabellen auf dem
@@ -344,6 +352,9 @@ tbody tr:nth-child(even) { background: var(--bg2); }
 .feld input[type="text"],
 .feld input[type="email"],
 .feld input[type="date"],
+.feld input[type="tel"],
+.feld input[type="search"],
+.feld input[type="number"],
 .feld select,
 .feld textarea {
   width: 100%;
@@ -401,3 +412,5 @@ tbody tr:nth-child(even) { background: var(--bg2); }
   text-wrap: balance;
 }
 .vorschau-band strong { color: #fff; }
+.vorschau-band__link,
+.vorschau-band__link:hover { display: block; color: #fff; }

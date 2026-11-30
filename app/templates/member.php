@@ -1,0 +1,100 @@
+<?php namespace Edg; defined('EDG_APP') || exit;
+$id = (int) $m['id'];
+$locked = $identityEditable ? '' : ' readonly aria-describedby="rang-hinweis"';
+?>
+<section class="section"><div class="wrap wrap--schmal">
+  <p><a href="?r=members">Zurück zur Mitgliederliste</a></p>
+  <h1><?= e(trim($m['first_name'] . ' ' . $m['last_name'])) ?></h1>
+  <p><?= self::partial('status', ['status' => $m['status']]) ?> Rolle: <?= e(Permissions::ROLES[$m['role']]) ?> &middot; Vorgabe <?= e(hcpi($m['hcpi_tenths'])) ?></p>
+  <?php if ($saved): ?><p class="meldung meldung--ok" role="status"><span aria-hidden="true">&#10003;</span> Gespeichert.</p><?php endif ?>
+  <?php if ($errors): ?>
+    <div class="meldung meldung--fehler" role="alert"><p><span aria-hidden="true">&#9888;</span> Nicht gespeichert:</p><ul>
+      <?php foreach ($errors as $error): ?><li><?= e($error) ?></li><?php endforeach ?>
+    </ul></div>
+  <?php endif ?>
+
+  <form class="app-karte" method="post" action="?r=member-save&amp;id=<?= $id ?>">
+    <?= $csrfField ?>
+    <input type="hidden" name="version" value="<?= (int) $m['version'] ?>">
+    <h2>Stammdaten</h2>
+    <?php if (!$identityEditable): ?><p class="hilfe" id="rang-hinweis">E-Mail-Adresse und Status ändert hier nur, wer in der Rangfolge höher steht als dieses Mitglied.</p><?php endif ?>
+    <div class="feld"><label for="first_name">Vorname</label><input type="text" id="first_name" name="first_name" required maxlength="60" value="<?= e($form['first_name']) ?>"></div>
+    <div class="feld"><label for="last_name">Nachname</label><input type="text" id="last_name" name="last_name" required maxlength="60" value="<?= e($form['last_name']) ?>"></div>
+    <div class="feld"><label for="email">E-Mail-Adresse (Zugang)</label><input type="email" id="email" name="email" required value="<?= e($form['email']) ?>"<?= $locked ?>></div>
+    <div class="feld"><label for="phone">Telefon</label><input type="tel" id="phone" name="phone" maxlength="40" value="<?= e($form['phone']) ?>"></div>
+    <div class="feld"><label for="joined_on">Eintrittsdatum</label><input type="date" id="joined_on" name="joined_on" required value="<?= e($form['joined_on']) ?>"></div>
+    <div class="feld"><label for="m-status">Status</label>
+      <?php if ($identityEditable): ?>
+        <select id="m-status" name="status">
+          <?php foreach (MemberRepo::STATUS as $key => $label): ?><option value="<?= e($key) ?>"<?= $form['status'] === $key ? ' selected' : '' ?>><?= e($label) ?></option><?php endforeach ?>
+        </select>
+      <?php else: ?>
+        <input type="hidden" name="status" value="<?= e($m['status']) ?>">
+        <input type="text" id="m-status" value="<?= e(MemberRepo::STATUS[$m['status']]) ?>" readonly aria-describedby="rang-hinweis">
+      <?php endif ?>
+    </div>
+    <button class="btn btn--primary" type="submit">Speichern</button>
+  </form>
+
+  <?php if ($mayAssignRoles): ?>
+  <form class="app-karte" method="post" action="?r=member-role&amp;id=<?= $id ?>">
+    <?= $csrfField ?>
+    <input type="hidden" name="version" value="<?= (int) $m['version'] ?>">
+    <h2>Rolle</h2>
+    <div class="feld"><label for="role">Rolle</label><select id="role" name="role">
+      <?php foreach (Permissions::ROLES as $key => $label): ?><option value="<?= e($key) ?>"<?= $m['role'] === $key ? ' selected' : '' ?>><?= e($label) ?></option><?php endforeach ?>
+    </select></div>
+    <button class="btn btn--primary" type="submit">Rolle ändern</button>
+  </form>
+  <?php endif ?>
+
+  <div class="app-karte">
+    <h2>Vorgabe</h2>
+    <?php if ($history): ?>
+    <div class="table-scroll" role="region" tabindex="0" aria-label="Vorgabenverlauf, seitlich scrollbar">
+      <table class="app-verlauf">
+        <thead><tr><th scope="col">Gültig ab</th><th scope="col">Vorgabe</th><th scope="col">Anlass</th></tr></thead>
+        <tbody><?php foreach ($history as $h): ?><tr><td><?= e(germanDate($h['valid_from'])) ?></td><td><?= e(hcpi($h['hcpi_tenths'])) ?></td><td><?= e($h['occasion']) ?></td></tr><?php endforeach ?></tbody>
+      </table>
+    </div>
+    <?php else: ?><p>Noch keine Vorgabe eingetragen.</p><?php endif ?>
+    <form method="post" action="?r=member-handicap&amp;id=<?= $id ?>" class="app-unterformular">
+      <?= $csrfField ?>
+      <h3>Neue Vorgabe eintragen</h3>
+      <div class="feld"><label for="hcpi">Vorgabe</label><input type="text" id="hcpi" name="hcpi" required inputmode="decimal" maxlength="5"></div>
+      <div class="feld"><label for="valid_from">Gültig ab</label><input type="date" id="valid_from" name="valid_from" required max="<?= e($today) ?>" value="<?= e($today) ?>"></div>
+      <div class="feld"><label for="occasion">Anlass</label><input type="text" id="occasion" name="occasion" required maxlength="100"></div>
+      <button class="btn btn--primary" type="submit">Eintragen</button>
+    </form>
+  </div>
+
+  <div class="app-karte">
+    <h2>Einwilligungen</h2>
+    <p class="hilfe">Zustimmen kann nur das Mitglied selbst. Hier lässt sich ein Widerruf eintragen.</p>
+    <ul class="app-einwilligungen">
+    <?php foreach (MemberRepo::CONSENTS as $kind => $label): $event = $consents[$kind] ?? null; ?>
+      <li>
+        <span><strong><?= e($label) ?></strong><br>
+        <?php if (!$event): ?><span aria-hidden="true">&#8211;</span> nie erteilt
+        <?php elseif ($event['action'] === 'erteilt'): ?><span aria-hidden="true">&#10003;</span> erteilt am <?= e(localDate((int) $event['at'])) ?>
+        <?php else: ?><span aria-hidden="true">&#10007;</span> widerrufen am <?= e(localDate((int) $event['at'])) ?><?php endif ?></span>
+        <?php if ($event && $event['action'] === 'erteilt'): ?>
+          <form method="post" action="?r=member-consent-revoke&amp;id=<?= $id ?>">
+            <?= $csrfField ?><input type="hidden" name="kind" value="<?= e($kind) ?>">
+            <button class="btn btn--ghost" type="submit">Widerruf eintragen<span class="sr-only">: <?= e($label) ?></span></button>
+          </form>
+        <?php endif ?>
+      </li>
+    <?php endforeach ?>
+    </ul>
+  </div>
+
+  <?php if ($mayEndSessions): ?>
+  <form method="post" action="?r=member-sessions-end&amp;id=<?= $id ?>" class="app-karte">
+    <?= $csrfField ?>
+    <h2>Anmeldungen</h2>
+    <p>Meldet dieses Mitglied auf allen Geräten ab und macht offene Anmeldelinks ungültig.</p>
+    <button class="btn btn--ghost" type="submit">Alle Anmeldungen beenden</button>
+  </form>
+  <?php endif ?>
+</div></section>

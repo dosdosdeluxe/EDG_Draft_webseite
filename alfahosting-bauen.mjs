@@ -15,6 +15,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { kalenderSchreiben } from './kalender-erzeugen.mjs';
 import { relativeAdressen } from './relative-pfade.mjs';
+import { appPacken, verbotenes } from './app-package.mjs';
 
 const PROJEKT = dirname(fileURLToPath(import.meta.url));
 const AUSGABE = join(PROJEKT, 'ausgabe');
@@ -46,10 +47,10 @@ function pruefen(bedingung, meldung) {
 }
 
 function bauen(zusatz) {
-  // Die Fassung entscheidet sich nur an diesen drei Variablen. Was in der
+  // Die Fassung entscheidet sich nur an diesen vier Variablen. Was in der
   // Umgebung der Aufrufer steht, darf nicht hineinspielen.
   const env = { ...process.env };
-  for (const k of ['NOINDEX', 'SITE_URL', 'BASE_PATH']) delete env[k];
+  for (const k of ['NOINDEX', 'SITE_URL', 'BASE_PATH', 'PROTOTYP']) delete env[k];
   execSync('npx astro build', { cwd: PROJEKT, env: { ...env, ...zusatz }, stdio: ['ignore', 'ignore', 'inherit'] });
 }
 
@@ -103,7 +104,7 @@ mkdirSync(AUSGABE, { recursive: true });
 
 // ── 1. Entwurf: relative Adressen, noindex ────────────────────────
 // Zuerst bauen, damit dist/ am Ende die echte Fassung enthält.
-bauen({ BASE_PATH: '/', SITE_URL: SEITE_ECHT, NOINDEX: '1' });
+bauen({ BASE_PATH: '/', SITE_URL: SEITE_ECHT, NOINDEX: '1', PROTOTYP: '1' });
 const entwurf = paketAnlegen('alfahosting-entwurf');
 const umgestellt = relativeAdressen(entwurf);
 writeFileSync(join(entwurf, '.htaccess'), HTACCESS_ENTWURF);
@@ -112,7 +113,11 @@ pruefen(readFileSync(join(entwurf, 'index.html'), 'utf8').includes('noindex'), '
 pruefen(!existsSync(join(entwurf, 'sitemap.xml')), 'Entwurf enthält eine sitemap.xml');
 const absolut = alleDateien(entwurf).filter((f) => f.endsWith('.html') && /(href|src)="\/[^/]/.test(readFileSync(f, 'utf8')));
 pruefen(absolut.length === 0, `Entwurf hat noch Adressen mit führendem Schrägstrich in ${absolut.length} Dateien`);
-console.log(`alfahosting-entwurf/: ${alleDateien(entwurf).length} Dateien, ${umgestellt} Adressen relativ, noindex`);
+// Der Mitglieder-Prototyp kommt erst nach dem Umschreiben dazu (er ist schon relativ)
+// und nur hierher. Vor dem Live-Build, weil der den App-Rahmen neu erzeugt.
+const appDateien = appPacken(join(entwurf, 'mitglieder'));
+pruefen(verbotenes(entwurf).length === 0, `Entwurf enthält Geheimnisse, Tests oder eine Datenbank: ${verbotenes(entwurf)}`);
+console.log(`alfahosting-entwurf/: ${alleDateien(entwurf).length} Dateien (davon ${appDateien} im Prototyp mitglieder/), ${umgestellt} Adressen relativ, noindex`);
 
 // ── 2. Live: echte Adresse, Wurzel ────────────────────────────────
 bauen({});
@@ -121,6 +126,9 @@ pruefen(existsSync(join(live, 'sitemap.xml')), 'Live: sitemap.xml fehlt');
 pruefen(existsSync(join(live, '.htaccess')), 'Live: .htaccess fehlt');
 pruefen(readFileSync(join(live, 'robots.txt'), 'utf8').includes('Allow: /'), 'Live: robots.txt erlaubt nicht');
 pruefen(!readFileSync(join(live, 'index.html'), 'utf8').includes('noindex'), 'Live: index.html trägt noindex');
+pruefen(!existsSync(join(live, 'mitglieder')) && !existsSync(join(live, 'app-rahmen')), 'Live enthält den Prototyp');
+pruefen(!alleDateien(live).some((f) => f.endsWith('.html') && readFileSync(f, 'utf8').includes('mitglieder/index.php')), 'Live verlinkt den Prototyp');
+pruefen(verbotenes(live).length === 0, `Live enthält Geheimnisse, Tests oder eine Datenbank: ${verbotenes(live)}`);
 console.log(`alfahosting-live/: ${alleDateien(live).length} Dateien, mit sitemap.xml und .htaccess`);
 
 // ── 3. Go-Live-Prüfung (nur Hinweis, bricht nichts ab) ────────────
@@ -169,6 +177,33 @@ SO GEHT DER UPLOAD
 6. Prüfen: Startseite öffnen, eine Unterseite öffnen, eine falsche Adresse
    aufrufen (zeigt die eigene 404-Seite), bei Live http:// aufrufen (muss auf
    https:// umleiten).
+
+MITGLIEDER-PROTOTYP (nur im Entwurfspaket, Ordner mitglieder/)
+-------------------------------------------------------------
+Nur erfundene Daten. Nur hochladen in den Dev-Bereich MIT Passwortschutz:
+ohne den Schutz sperrt sich die App selbst.
+
+Beim Hochladen auf dev26 nur die .htaccess ganz oben im Paket und .htpasswd
+auslassen, ebenso matchplay-winter/api.php und matchplay-winter/data.json.
+Die anderen .htaccess-Dateien (matchplay-winter/, mitglieder/,
+mitglieder/intern/) MÜSSEN mit hoch.
+
+Einmalig einrichten:
+1. Einen Ordner außerhalb aller Webordner anlegen, z. B. edg-privat/.
+2. app/config.example.php als config.php dorthin kopieren und ausfüllen
+   (base_url, secret aus "openssl rand -base64 48", bootstrap_admin_email).
+3. Auf dem Server mitglieder/private-path.php anlegen, eine Zeile:
+   <?php return '/voller/Pfad/zu/edg-privat';
+   Fehlt sie, meldet die App "noch nicht eingerichtet" (503).
+4. Geht kein Ordner außerhalb: einen Ordner mit Zufallsnamen in mitglieder/
+   anlegen und darin eine .htaccess mit "Require all denied".
+
+Nach dem Upload prüfen, und zwar NACH der Dev-Anmeldung im Browser:
+- .../mitglieder/index.php zeigt die Anmeldung
+- .../mitglieder/intern/src/Auth.php und .../mitglieder/intern/seed/mitglieder.json
+  werden abgelehnt (403), ebenso .../mitglieder/private-path.php
+- liegt die Datenbank in mitglieder/: auch sie wird abgelehnt
+- in einem privaten Fenster OHNE Dev-Anmeldung kommt die Passwortabfrage
 
 FEHLER 500 NACH DEM UPLOAD
 --------------------------

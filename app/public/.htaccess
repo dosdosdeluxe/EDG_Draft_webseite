@@ -1,0 +1,15 @@
+# Mitglieder-Prototyp. Der Passwortschutz kommt vom Dev-Bereich darüber.
+# Hier NIE "Require all granted" oder "Satisfy Any": das würde ihn aufheben.
+DirectoryIndex index.php
+Options -Indexes
+
+# private-path.php nennt den Ordner mit Konfiguration und Datenbank.
+<FilesMatch "^private-path\.php$|\.sqlite|^\.ht">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>

@@ -1,0 +1,166 @@
+<?php
+// Written by hand, independent of src/routes.php. A route missing here fails the test.
+// login = sent to the login page, no = 403, ok = handler reached
+function expectedAccess(): array {
+    $public = ['anon' => 'ok', 'mitglied' => 'ok', 'redakteur' => 'ok', 'spielfuehrer' => 'ok', 'vorstand' => 'ok', 'admin' => 'ok'];
+    $self = ['anon' => 'login'] + $public;
+    $board = ['anon' => 'login', 'mitglied' => 'no', 'redakteur' => 'no', 'spielfuehrer' => 'no', 'vorstand' => 'ok', 'admin' => 'ok'];
+    $admin = ['vorstand' => 'no'] + $board;
+    return [
+        'GET login' => $public, 'POST login' => $public,
+        'GET login-code' => $public, 'POST login-code' => $public,
+        'GET login-link' => $public, 'POST login-link' => $public,
+        'GET postfach' => $public,
+        'GET home' => $self, 'POST logout' => $self, 'POST logout-all' => $self,
+        'GET members' => $board, 'GET member' => $board,
+        'POST member-save' => $board, 'POST member-handicap' => $board,
+        'POST member-consent-revoke' => $board, 'POST members-csv' => $board,
+        'POST member-role' => $admin, 'POST member-sessions-end' => $admin,
+    ];
+}
+
+test('every route is listed in the expectation table and vice versa', function () {
+    $actual = array_keys(Edg\routes());
+    $expected = array_keys(expectedAccess());
+    sort($actual); sort($expected);
+    same($expected, $actual);
+});
+
+test('every route enforces its right for anonymous and all five roles', function () {
+    $accounts = ['anon' => null, 'mitglied' => MEMBER, 'redakteur' => EDITOR, 'spielfuehrer' => CAPTAIN, 'vorstand' => BOARD, 'admin' => ADMIN];
+    $wrong = [];
+    $w = new World();
+    $target = $w->member(MEMBER2)['id'];
+    foreach ($accounts as $role => $email) {
+        foreach (expectedAccess() as $key => $row) {
+            [$method, $route] = explode(' ', $key);
+            // fresh session per call, logout routes end it
+            $w->app->db->exec('DELETE FROM rate_events');
+            $b = $w->browser();
+            if ($email) $b->loginAs($email); else $b->get('login');
+            $res = $method === 'GET' ? $b->get($route, ['id' => $target]) : $b->post($route, [], ['id' => $target]);
+            $got = $res->status === 302 && location($res) === '?r=login' ? 'login' : ($res->status === 403 ? 'no' : ($res->status === 404 ? '404' : 'ok'));
+            if ($got !== $row[$role]) $wrong[] = "$role $key: expected {$row[$role]}, got $got ({$res->status})";
+        }
+    }
+    same([], $wrong);
+});
+
+test('a route without a right is an error, not an open door', function () {
+    $threw = false;
+    try { Edg\Permissions::allows(['role' => 'admin'], ''); } catch (LogicException $e) { $threw = true; }
+    yes($threw, 'empty right must throw');
+    $threw = false;
+    try { Edg\Permissions::allows(['role' => 'admin'], 'tippfehler'); } catch (LogicException $e) { $threw = true; }
+    yes($threw, 'unknown right must throw');
+});
+
+test('unknown route and wrong method are 404', function () {
+    $b = (new World())->browser();
+    same(404, $b->get('gibtsnicht')->status);
+    same(404, $b->get('member-save')->status);
+});
+
+test('the role is read again on every request', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(BOARD);
+    same(200, $b->get('members')->status);
+    $w->app->db->exec("UPDATE members SET role = 'mitglied' WHERE email = ?", [BOARD]);
+    same(403, $b->get('members')->status);
+});
+
+test('POST without, with a wrong or with a foreign CSRF token is refused', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(MEMBER);
+    same(403, $b->post('logout', [], [], '')->status);
+    same(403, $b->post('logout', [], [], 'falsch')->status);
+    $other = $w->browser()->loginAs(MEMBER2);
+    same(403, $b->post('logout', [], [], $other->csrf)->status);
+    same(200, $b->get('home')->status, 'still logged in');
+});
+
+test('POST with a foreign or missing Origin is refused', function () {
+    foreach (['https://evil.example', null] as $origin) {
+        $w = new World();
+        $b = $w->browser(['HTTP_ORIGIN' => $origin]);
+        $b->get('login');
+        same(403, $b->post('login', ['email' => MEMBER])->status);
+        same(0, count($w->mailsTo(MEMBER)));
+    }
+});
+
+test('no GET route changes the database', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(ADMIN);
+    $anon = $w->browser();
+    $anon->requestLogin(MEMBER);
+    $id = $w->member(MEMBER)['id'];
+    $before = $w->dump();
+    $w->wait(7200);
+    foreach (array_keys(expectedAccess()) as $key) {
+        [$method, $route] = explode(' ', $key);
+        if ($method !== 'GET') continue;
+        $b->get($route, ['id' => $id, 't' => $w->token(MEMBER)]);
+        $anon->get($route, ['id' => $id, 't' => $w->token(MEMBER)]);
+    }
+    same($before, $w->dump());
+});
+
+test('a GET route that tries to write fails, and POST can write afterwards', function () {
+    $w = new World();
+    $routes = Edg\routes() + ['GET boese' => ['public', fn ($ctx) => $ctx->app->db->exec('DELETE FROM members')]];
+    $b = $w->browser();
+    $threw = false;
+    try { (new Edg\Router($w->app, $routes))->handle(new Edg\Request('GET', 'boese', [], [], [], ['REMOTE_USER' => 'd'])); }
+    catch (PDOException $e) { $threw = true; }
+    yes($threw, 'write during GET went through');
+    same(30, (int) $w->value('SELECT COUNT(*) FROM members'));
+    same(302, $b->requestLogin(MEMBER)->status);
+});
+
+test('the app is locked without the dev password protection', function () {
+    $w = new World();
+    foreach (['login', 'postfach', 'home'] as $route) {
+        same(403, $w->browser(['REMOTE_USER' => null])->get($route)->status, $route);
+    }
+    same(403, $w->browser(['REMOTE_USER' => null, 'PHP_AUTH_USER' => 'angreifer'])->get('postfach')->status, 'PHP_AUTH_USER');
+    same(403, $w->browser(['REMOTE_USER' => ''])->get('postfach')->status, 'empty');
+    same(200, $w->browser(['REMOTE_USER' => null, 'REDIRECT_REMOTE_USER' => 'dev'])->get('postfach')->status);
+});
+
+test('php -S counts as protected only over loopback', function () {
+    $w = new World();
+    $local = ['REMOTE_USER' => null, 'SAPI' => 'cli-server'];
+    same(200, $w->browser($local + ['REMOTE_ADDR' => '127.0.0.1'])->get('postfach')->status);
+    same(403, $w->browser($local + ['REMOTE_ADDR' => '192.168.1.20'])->get('postfach')->status);
+});
+
+test('the app is locked unless environment is exactly prototype', function () {
+    foreach (['live', '', 'Prototype'] as $env) {
+        $w = new World(['environment' => $env]);
+        same(403, $w->browser()->get('login')->status, "env '$env'");
+    }
+});
+
+test('the app refuses to start with a placeholder or short secret', function () {
+    $example = require __DIR__ . '/../config.example.php';
+    foreach ([$example['secret'], 'kurz', ''] as $secret) {
+        $threw = false;
+        try { new World(['secret' => $secret]); } catch (RuntimeException $e) { $threw = true; }
+        yes($threw, "secret '$secret' accepted");
+    }
+});
+
+test('every response carries the security headers', function () {
+    $w = new World();
+    foreach ([$w->browser()->get('login'), $w->browser()->get('nix'), $w->browser(['REMOTE_USER' => null])->get('login')] as $res) {
+        contains("default-src 'none'", $res->headers['Content-Security-Policy']);
+        contains("frame-ancestors 'none'", $res->headers['Content-Security-Policy']);
+        contains("form-action 'self'", $res->headers['Content-Security-Policy']);
+        lacks('script-src', $res->headers['Content-Security-Policy']);
+        contains('no-store', $res->headers['Cache-Control']);
+        contains('noindex', $res->headers['X-Robots-Tag']);
+        same('same-origin', $res->headers['Referrer-Policy']);
+        same('nosniff', $res->headers['X-Content-Type-Options']);
+    }
+});

@@ -5,3 +5,10 @@ ausgabe/
 EGD-Website-Vorschau/
 .DS_Store
 *.log
+build/
+var/
+*.sqlite*
+.ht-edg*
+config.php
+private-path.php
+material/

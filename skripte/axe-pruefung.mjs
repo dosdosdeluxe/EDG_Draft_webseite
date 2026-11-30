@@ -1,7 +1,8 @@
 // Prüft alle gebauten Seiten mit axe-core auf WCAG-Verstösse.
 //
 //   npm run build
-//   node skripte/axe-pruefung.mjs
+//   node skripte/axe-pruefung.mjs          die gebaute Website
+//   node skripte/axe-pruefung.mjs --app    der Mitglieder-Prototyp, hell und dunkel (baut selbst)
 //
 // Einmalig vorher:  npx playwright install chromium
 
@@ -15,6 +16,23 @@ import { fileURLToPath } from 'node:url';
 const PROJEKT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const WURZEL = join(PROJEKT, 'dist');
 const AXE = await readFile(join(PROJEKT, 'node_modules/axe-core/axe.min.js'), 'utf8');
+
+const REGELN = { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'] } };
+const beschreiben = (v) => `[${v.impact}] ${v.id}: ${v.help}` + v.nodes.slice(0, 3).map((k) => `\n           ${k.target.join(' ')} — ${k.html.slice(0, 120)} ${(k.any[0]?.message || '').slice(0, 160)}`).join('');
+
+if (process.argv.includes('--app')) {
+  const { appPruefen } = await import('./app-pages.mjs');
+  const { funde, anzahl } = await appPruefen(
+    [{ name: 'hell', colorScheme: 'light' }, { name: 'dunkel', colorScheme: 'dark' }],
+    async (seite) => {
+      await seite.evaluate(AXE); // ohne <script>-Element, damit die CSP nichts blockiert
+      const ergebnis = await seite.evaluate((regeln) => axe.run(document, regeln), REGELN);
+      return ergebnis.violations.map(beschreiben);
+    }
+  );
+  console.log(`\n${anzahl} Ansichten geprüft, ${funde.length} Verstösse.`);
+  process.exit(funde.length ? 1 : 0);
+}
 
 const typen = {
   '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript',

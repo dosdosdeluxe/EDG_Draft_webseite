@@ -1,0 +1,44 @@
+<?php
+namespace Edg;
+defined('EDG_APP') || exit;
+
+final class Request {
+    public string $method;
+    public string $route;
+    public array $query;
+    public array $post;
+    public array $cookies;
+    public array $server;
+
+    public function __construct(string $method, string $route, array $query = [], array $post = [], array $cookies = [], array $server = []) {
+        $this->method = $method;
+        $this->route = $route;
+        $this->query = $query;
+        $this->post = $post;
+        $this->cookies = $cookies;
+        $this->server = $server;
+    }
+    /** Form field or query value as a string; arrays count as empty. */
+    public function input(string $name): string { return self::text($this->post[$name] ?? ''); }
+    public function param(string $name): string { return self::text($this->query[$name] ?? ''); }
+    public function cookie(string $name): string { return self::text($this->cookies[$name] ?? ''); }
+    public function serverValue(string $name): string { return self::text($this->server[$name] ?? ''); }
+    private static function text($value): string { return is_string($value) || is_int($value) ? (string) $value : ''; }
+}
+
+final class Response {
+    public int $status;
+    public string $body;
+    public array $headers;
+    /** @var array<int,array{name:string,value:string,expires:int,path:string,secure:bool,httponly:bool,samesite:string}> */
+    public array $cookies = [];
+    /** @var callable[] run after the response has been sent */
+    public array $after = [];
+
+    public function __construct(int $status = 200, string $body = '', array $headers = []) {
+        $this->status = $status;
+        $this->body = $body;
+        $this->headers = $headers + ['Content-Type' => 'text/html; charset=UTF-8'];
+    }
+    public static function redirect(string $to): self { return new self(302, '', ['Location' => $to]); }
+}

@@ -1,0 +1,14 @@
+<?php namespace Edg; defined('EDG_APP') || exit; ?>
+<section class="section"><div class="wrap wrap--schmal">
+  <h1>Guten Tag, <?= e(trim($me['first_name'] . ' ' . $me['last_name'])) ?></h1>
+  <p class="app-einleitung">Sie sind angemeldet als <strong><?= e($me['email']) ?></strong>. Ihre Rolle: <?= e(Permissions::ROLES[$me['role']]) ?>.</p>
+  <?php if (Permissions::allows($me, 'members.manage')): ?>
+    <p class="app-knoepfe"><a class="btn btn--primary" href="?r=members">Mitglieder verwalten</a></p>
+  <?php endif ?>
+  <p>Die Ansicht Ihrer eigenen Daten folgt in der nächsten Ausbaustufe.</p>
+  <h2 class="app-zwischen">Anmeldungen beenden</h2>
+  <p>Haben Sie sich auf einem fremden Gerät angemeldet, beenden Sie hier alle Anmeldungen.</p>
+  <form method="post" action="?r=logout-all" class="app-knoepfe">
+    <?= $csrfField ?><button class="btn btn--ghost" type="submit">Überall abmelden</button>
+  </form>
+</div></section>

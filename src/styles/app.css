@@ -1,0 +1,69 @@
+/* Zusätze für den Mitglieder-Prototyp (app/). Grundlage ist design-system.css. */
+.wrap--schmal { max-width: 760px; }
+.app-einleitung { font-size: var(--fs-lg); color: var(--text2); margin-block: 16px 24px; }
+.app-zwischen { margin-top: 48px; margin-bottom: 12px; }
+.app-konto { font-size: var(--fs-lg); margin-block: 8px 12px; overflow-wrap: anywhere; }
+.app-einleitung strong { overflow-wrap: anywhere; }
+
+.app-nav { background: var(--bg2); border-bottom: 1px solid var(--border); padding-block: 10px; }
+.app-nav__zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
+.app-nav a { display: inline-flex; align-items: center; min-height: var(--touch); font-weight: 600; }
+.app-nav form { margin-left: auto; }
+
+.app-karte {
+  display: block; background: var(--bg); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow); padding: 26px; margin-top: 24px;
+}
+@media (max-width: 480px) { .app-karte { padding: 18px 14px; } }
+.app-karte h2 { font-size: var(--fs-h3); margin-bottom: 16px; }
+.app-karte h3 { font-size: var(--fs-lg); margin-block: 24px 14px; }
+.app-karte > .btn { margin-top: 4px; }
+.app-breit { width: 100%; }
+.app-knoepfe { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 24px; }
+
+.fehler { color: #8a1f11; font-weight: 600; font-size: var(--fs-sm); }
+.feld input[aria-invalid="true"] { border-color: #8a1f11; }
+
+.meldung { border: 2px solid; border-radius: var(--radius); padding: 14px 18px; margin-top: 18px; max-width: none; }
+.meldung ul { padding-left: 22px; }
+.meldung--ok       { background: #e8f3e9; color: #1f5424; border-color: #2a5c2e; }
+.meldung--warnung  { background: #fdf4dd; color: #4a3a0c; border-color: #8A6D25; }
+.meldung--fehler   { background: #fdecea; color: #6e170c; border-color: #8a1f11; }
+
+.app-zahlen {
+  list-style: none; display: grid; gap: 12px; margin-block: 24px;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+}
+.app-zahlen li { border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 18px; }
+.app-zahlen strong { display: block; font-size: 2rem; line-height: 1.1; color: var(--gold-text); }
+
+.app-filter {
+  display: grid; gap: 0 16px; align-items: end; margin-bottom: 18px;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+}
+.app-filter .btn { margin-bottom: 22px; }
+.app-tabelle { min-width: 860px; }
+.app-tabelle td a { display: inline-flex; align-items: center; min-height: var(--touch); font-weight: 700; }
+.app-verlauf { min-width: 460px; }
+
+.app-einwilligungen { list-style: none; display: grid; gap: 10px; margin-top: 14px; }
+.app-einwilligungen li {
+  display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+  background: var(--bg2); border-radius: 8px; padding: 12px 14px;
+}
+
+.app-mail h2 { font-size: var(--fs-lg); margin-bottom: 4px; }
+.app-mail__meta { font-size: var(--fs-sm); color: var(--text3); overflow-wrap: anywhere; }
+.app-mail__text { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 14px; }
+
+/* ── Dunkles Schema ──────────────────────────────────────────────
+   Grün und Blau der Knöpfe stammen aus dem hellen Schema und haben auf
+   dunklem Grund zu wenig Kontrast. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .fehler { color: #ffb4a8; }
+  :root:not([data-theme="light"]) .feld input[aria-invalid="true"] { border-color: #ffb4a8; }
+  :root:not([data-theme="light"]) .vorschau-band strong { color: #fff; }
+  :root:not([data-theme="light"]) .meldung--ok      { background: #16301a; color: #c5efc9; }
+  :root:not([data-theme="light"]) .meldung--warnung { background: #2e2710; color: #f0dca0; }
+  :root:not([data-theme="light"]) .meldung--fehler  { background: #3a1712; color: #ffd0c8; border-color: #ffb4a8; }
+}

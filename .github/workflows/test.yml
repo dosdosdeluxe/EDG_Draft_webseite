@@ -1,0 +1,25 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  php:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Das auf dem Runner vorinstallierte PHP bringt pdo_sqlite mit.
+      - name: PHP-Tests
+        run: php app/tests/run.php
+
+      - name: Keine Geheimnisse oder Datenbanken im Repository
+        run: |
+          if git ls-files | grep -E '(^|/)(config\.php|private-path\.php|\.htpasswd|\.ht-edg[^/]*)$|\.sqlite'; then
+            echo "Diese Dateien gehören nie ins Repository." >&2
+            exit 1
+          fi

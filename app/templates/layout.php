@@ -1,0 +1,12 @@
+<?php namespace Edg; defined('EDG_APP') || exit; ?>
+<p class="vorschau-band"><strong>Prototyp: nur erfundene Daten.</strong> Bitte keine echten Namen, Adressen oder Telefonnummern eintragen.</p>
+<?php if ($me): ?>
+<nav class="app-nav" aria-label="Mitgliederbereich">
+  <div class="wrap app-nav__zeile">
+    <a href="?r=home">Mein Bereich</a>
+    <?php if (Permissions::allows($me, 'members.manage')): ?><a href="?r=members">Mitglieder</a><?php endif ?>
+    <form method="post" action="?r=logout"><?= $csrfField ?><button class="btn btn--ghost" type="submit">Abmelden</button></form>
+  </div>
+</nav>
+<?php endif ?>
+<?= $content ?>

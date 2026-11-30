@@ -2,6 +2,8 @@
 import Base from '../../layouts/Base.astro';
 import { pfad } from '../../utils/url.js';
 
+const mitPrototyp = process.env.PROTOTYP === '1';
+
 const seiten = [
   {
     phase: 2,
@@ -99,16 +101,25 @@ const seiten = [
       <h1>Vorschau kommender Funktionen</h1>
 
       <p class="einleitung">
-        Die öffentliche Website ist fertig. Was hier folgt, ist noch nicht
-        gebaut &mdash; es zeigt, wie der Mitgliederbereich aussehen soll,
-        damit der Vorstand entscheiden kann, bevor programmiert wird.
+        Die öffentliche Website ist fertig. Was hier folgt, zeigt, wie der
+        Mitgliederbereich aussehen soll, damit der Vorstand entscheiden kann.
+        Anmeldung und Mitgliederverwaltung gibt es zusätzlich als Prototyp,
+        alles andere ist noch nicht gebaut.
       </p>
 
       <p class="draft-note" style="margin-top:28px">
-        <strong>Nichts davon funktioniert.</strong> Die Formulare nehmen keine
-        Eingaben entgegen, die Namen und Zahlen sind erfunden. Es geht allein
+        <strong>Die Seiten hier sind Attrappen.</strong> Die Formulare nehmen
+        keine Eingaben entgegen, die Namen und Zahlen sind erfunden. Es geht
         um Aufbau, Beschriftung und Bedienbarkeit.
       </p>
+
+      {mitPrototyp && (
+        <p style="margin-top:24px">
+          <a class="btn btn--primary" href={pfad('/mitglieder/index.php')}>
+            Prototyp ausprobieren (erfundene Daten)
+          </a>
+        </p>
+      )}
     </div>
   </section>
 

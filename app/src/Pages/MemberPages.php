@@ -1,0 +1,206 @@
+<?php
+namespace Edg;
+defined('EDG_APP') || exit;
+
+final class MemberPages {
+    public static function list(Context $c): Response {
+        $filter = ['q' => trim($c->request->param('q')), 'status' => $c->request->param('status'), 'band' => $c->request->param('band')];
+        $all = $c->app->members->all();
+        return $c->page('members', 'Mitgliederverwaltung', [
+            'members' => $c->app->members->search($filter['q'], $filter['status'], $filter['band']),
+            'filter' => $filter,
+            'total' => count($all),
+            'counts' => array_count_values(array_column($all, 'status')),
+            'admins' => $c->app->members->adminCount(),
+        ]);
+    }
+
+    /** The member named in ?id=, or null. */
+    private static function target(Context $c): ?array {
+        $id = $c->request->param('id');
+        return preg_match('/^[1-9]\d{0,9}$/', $id) ? $c->app->members->find((int) $id) : null;
+    }
+
+    private static function notFound(Context $c): Response {
+        return $c->message(404, 'Nicht gefunden', 'Dieses Mitglied gibt es nicht.');
+    }
+
+    private static function show(Context $c, array $m, array $errors = [], int $status = 200, array $form = []): Response {
+        return $c->page('member', trim($m['first_name'] . ' ' . $m['last_name']), [
+            'm' => $m,
+            'form' => $form + $m,
+            'errors' => $errors,
+            'history' => $c->app->members->handicapHistory((int) $m['id']),
+            'consents' => $c->app->members->consents((int) $m['id']),
+            'identityEditable' => Permissions::mayChangeIdentity($c->member, $m),
+            'mayAssignRoles' => Permissions::allows($c->member, 'roles.assign'),
+            'mayEndSessions' => Permissions::allows($c->member, 'sessions.revoke'),
+            'saved' => $c->request->param('ok') === '1',
+            'today' => $c->app->today(),
+        ], $status);
+    }
+
+    private static function done(array $m): Response { return Response::redirect("?r=member&id={$m['id']}&ok=1"); }
+
+    public static function detail(Context $c): Response {
+        $m = self::target($c);
+        return $m ? self::show($c, $m) : self::notFound($c);
+    }
+
+    private static function isDate(string $value): bool {
+        return preg_match('/^(\d{4})-(\d\d)-(\d\d)$/', $value, $p) && checkdate((int) $p[2], (int) $p[3], (int) $p[1]);
+    }
+
+    /** Single line of valid UTF-8, no control characters. */
+    private static function isLine(string $value, int $min, int $max): bool {
+        if (!preg_match('/^[^\p{C}]*$/u', $value)) return false;
+        $length = mb_strlen($value, 'UTF-8');
+        return $length >= $min && $length <= $max;
+    }
+
+    public static function save(Context $c): Response {
+        $m = self::target($c);
+        if (!$m) return self::notFound($c);
+        $f = [];
+        foreach (['first_name', 'last_name', 'phone', 'joined_on', 'status'] as $name) $f[$name] = trim($c->request->input($name));
+        $f['email'] = Config::email($c->request->input('email'));
+
+        $errors = [];
+        if (!self::isLine($f['first_name'], 1, 60)) $errors[] = 'Bitte einen Vornamen angeben (höchstens 60 Zeichen).';
+        if (!self::isLine($f['last_name'], 1, 60)) $errors[] = 'Bitte einen Nachnamen angeben (höchstens 60 Zeichen).';
+        if (!self::isLine($f['phone'], 0, 40)) $errors[] = 'Die Telefonnummer ist zu lang oder enthält ungültige Zeichen.';
+        if (!self::isDate($f['joined_on'])) $errors[] = 'Bitte ein gültiges Eintrittsdatum angeben.';
+        if (!isset(MemberRepo::STATUS[$f['status']])) $errors[] = 'Bitte einen Status wählen.';
+        $emailChanged = $f['email'] !== $m['email'];
+        if ($emailChanged) {
+            if (!Config::isValidEmail($f['email']) || !$c->app->config->isAllowedMemberEmail($f['email'])) {
+                $errors[] = 'Im Prototyp sind nur Adressen mit @example.org erlaubt.';
+            } elseif ($c->app->members->emailTaken($f['email'], (int) $m['id'])) {
+                $errors[] = 'Diese E-Mail-Adresse gehört schon zu einem anderen Mitglied.';
+            }
+        }
+        if ($errors) return self::show($c, $m, $errors, 422, $f);
+
+        $statusChanged = $f['status'] !== $m['status'];
+        if (($emailChanged || $statusChanged) && !Permissions::mayChangeIdentity($c->member, $m)) {
+            return $c->message(403, 'Kein Zugriff', 'E-Mail-Adresse und Status dürfen Sie bei diesem Mitglied nicht ändern.');
+        }
+
+        [$problem, $mail] = $c->app->db->transaction(function () use ($c, $m, $f, $emailChanged, $statusChanged): array {
+            $members = $c->app->members;
+            $id = (int) $m['id'];
+            $by = (int) $c->member['id'];
+            if ($statusChanged && $f['status'] === 'ausgetreten' && $m['role'] === 'admin' && $members->adminCount($id) === 0) {
+                return ['last-admin', null];
+            }
+            if (!$members->update($id, (int) $c->request->input('version'), $f)) return ['stale', null];
+            $c->app->audit->log('member_change', $by, $id);
+            $mail = null;
+            if ($emailChanged) {
+                $c->app->audit->log('email_change', $by, $id);
+                $mail = $c->app->mailer->queue('email_changed', $id, $m['email'], 'Ihre E-Mail-Adresse beim Verein wurde geändert',
+                    "Guten Tag,\n\ndie E-Mail-Adresse für Ihren Zugang wurde in der Mitgliederverwaltung geändert.\n"
+                    . "Wenn Sie davon nichts wissen, melden Sie sich bitte beim Vorstand.\n");
+            }
+            if ($emailChanged || ($statusChanged && $f['status'] === 'ausgetreten')) {
+                $c->app->sessions->endAll($id);
+                $c->app->auth->closeRequests($id);
+            }
+            return [null, $mail];
+        });
+
+        if ($problem === 'last-admin') return self::show($c, $m, ['Mindestens ein Admin muss bleiben.'], 422, $f);
+        if ($problem === 'stale') return self::stale($c, $m);
+        $response = self::done($m);
+        if ($mail !== null) $response->after[] = fn () => $c->app->mailer->deliver($mail);
+        return $response;
+    }
+
+    private static function stale(Context $c, array $m): Response {
+        $fresh = $c->app->members->find((int) $m['id']);
+        return self::show($c, $fresh, ['Der Datensatz wurde inzwischen geändert. Bitte prüfen Sie den neuen Stand.'], 409);
+    }
+
+    public static function setRole(Context $c): Response {
+        $m = self::target($c);
+        if (!$m) return self::notFound($c);
+        $role = $c->request->input('role');
+        if (!isset(Permissions::ROLES[$role])) return self::show($c, $m, ['Bitte eine Rolle wählen.'], 422);
+        $problem = $c->app->db->transaction(function () use ($c, $m, $role): ?string {
+            $id = (int) $m['id'];
+            if ($m['role'] === 'admin' && $role !== 'admin' && $c->app->members->adminCount($id) === 0) return 'last-admin';
+            if (!$c->app->members->setRole($id, (int) $c->request->input('version'), $role)) return 'stale';
+            $c->app->audit->log('role_change', (int) $c->member['id'], $id, "{$m['role']} > $role");
+            return null;
+        });
+        if ($problem === 'last-admin') return self::show($c, $m, ['Mindestens ein Admin muss bleiben.'], 422);
+        return $problem === 'stale' ? self::stale($c, $m) : self::done($m);
+    }
+
+    public static function addHandicap(Context $c): Response {
+        $m = self::target($c);
+        if (!$m) return self::notFound($c);
+        $value = trim($c->request->input('hcpi'));
+        $from = $c->request->input('valid_from');
+        $occasion = trim($c->request->input('occasion'));
+        $tenths = preg_match('/^-?\d{1,2}([.,]\d)?$/', $value) ? (int) round((float) str_replace(',', '.', $value) * 10) : null;
+        $errors = [];
+        if ($tenths === null || $tenths < -100 || $tenths > 540) $errors[] = 'Die Vorgabe liegt zwischen -10,0 und 54,0, mit höchstens einer Nachkommastelle.';
+        if (!self::isDate($from) || $from > $c->app->today()) $errors[] = 'Bitte ein Datum angeben, das nicht in der Zukunft liegt.';
+        if (!self::isLine($occasion, 1, 100)) $errors[] = 'Bitte einen Anlass angeben (höchstens 100 Zeichen).';
+        if ($errors) return self::show($c, $m, $errors, 422);
+        $c->app->db->transaction(function () use ($c, $m, $from, $tenths, $occasion) {
+            $c->app->members->addHandicap((int) $m['id'], $from, $tenths, $occasion, (int) $c->member['id']);
+            $c->app->audit->log('handicap_add', (int) $c->member['id'], (int) $m['id']);
+        });
+        return self::done($m);
+    }
+
+    public static function revokeConsent(Context $c): Response {
+        $m = self::target($c);
+        if (!$m) return self::notFound($c);
+        $kind = $c->request->input('kind');
+        $done = $c->app->db->transaction(function () use ($c, $m, $kind): bool {
+            $current = $c->app->members->consents((int) $m['id'])[$kind] ?? null;
+            if (!$current || $current['action'] !== 'erteilt') return false;
+            $c->app->members->withdrawConsent((int) $m['id'], $current, (int) $c->member['id']);
+            $c->app->audit->log('consent_withdraw', (int) $c->member['id'], (int) $m['id'], $kind);
+            return true;
+        });
+        return $done ? self::done($m) : self::show($c, $m, ['Für diesen Punkt gibt es keine gültige Einwilligung.'], 422);
+    }
+
+    public static function endSessions(Context $c): Response {
+        $m = self::target($c);
+        if (!$m) return self::notFound($c);
+        $c->app->db->transaction(function () use ($c, $m) {
+            $c->app->sessions->endAll((int) $m['id']);
+            $c->app->auth->closeRequests((int) $m['id']);
+            $c->app->audit->log('sessions_end', (int) $c->member['id'], (int) $m['id']);
+        });
+        return self::done($m);
+    }
+
+    /** Spreadsheets run cells that start like a formula; a leading quote stops that. */
+    private static function cell(string $value, bool $isText = true): string {
+        if ($isText && preg_match('/^[=+\-@\t\r]/', $value)) $value = "'" . $value;
+        return '"' . str_replace('"', '""', $value) . '"';
+    }
+
+    public static function csv(Context $c): Response {
+        $rows = [implode(';', array_map([self::class, 'cell'], ['Nachname', 'Vorname', 'E-Mail', 'Telefon', 'Eintritt', 'Status', 'Rolle', 'Vorgabe']))];
+        foreach ($c->app->members->all() as $m) {
+            $cells = array_map([self::class, 'cell'], [
+                $m['last_name'], $m['first_name'], $m['email'], (string) $m['phone'], germanDate($m['joined_on']),
+                MemberRepo::STATUS[$m['status']], Permissions::ROLES[$m['role']],
+            ]);
+            $cells[] = self::cell($m['hcpi_tenths'] === null ? '' : hcpi($m['hcpi_tenths']), false);
+            $rows[] = implode(';', $cells);
+        }
+        $c->app->audit->log('members_export', (int) $c->member['id']);
+        return new Response(200, "\xEF\xBB\xBF" . implode("\r\n", $rows) . "\r\n", [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="mitglieder-' . $c->app->today() . '.csv"',
+        ]);
+    }
+}
