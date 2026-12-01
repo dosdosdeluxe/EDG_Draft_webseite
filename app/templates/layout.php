@@ -4,6 +4,7 @@
 <nav class="app-nav" aria-label="Mitgliederbereich">
   <div class="wrap app-nav__zeile">
     <a href="?r=home">Mein Bereich</a>
+    <a href="?r=news">Aktuelles</a>
     <a href="?r=profile">Meine Daten</a>
     <a href="?r=my-tournaments">Turniere</a>
     <?php if (Permissions::allows($me, 'posts.write') || !empty($me['has_posts'])): ?><a href="?r=posts">Beiträge</a><?php endif ?>

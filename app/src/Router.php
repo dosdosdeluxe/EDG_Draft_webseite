@@ -57,6 +57,11 @@ final class Context {
         $field = '<input type="hidden" name="csrf" value="' . e($csrf) . '">';
         return new Response($status, View::page($template, $title, $data + ['csrfField' => $field, 'me' => $this->member]));
     }
+    /** A page anybody may read. Visitors get no cookie; members keep their navigation. */
+    public function publicPage(string $template, string $title, array $data = [], int $status = 200): Response {
+        if ($this->member !== null) return $this->page($template, $title, $data, $status);
+        return new Response($status, View::page($template, $title, $data + ['csrfField' => '', 'me' => null]));
+    }
     public function message(int $status, string $title, string $text): Response {
         return $this->page('message', $title, ['heading' => $title, 'text' => $text], $status);
     }

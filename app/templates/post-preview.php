@@ -12,6 +12,7 @@ $id = (int) $post['id'];
   <article class="app-karte app-beitrag">
     <h1><?= e($post['title']) ?></h1>
     <?= self::partial('post-text', ['post' => $post]) ?>
+    <?= self::partial('post-photos', ['photos' => $photos]) ?>
   </article>
   <?php if ($editable): ?><p class="app-knoepfe"><a class="btn btn--ghost" href="?r=post-edit&amp;id=<?= $id ?>">Bearbeiten</a></p><?php endif ?>
   <?php if ($publisher && $post['status'] === 'wartet'): ?>

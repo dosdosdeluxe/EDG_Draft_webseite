@@ -132,3 +132,12 @@
   /* links in the dark scheme take the accent colour; a link shaped like a button keeps white text */
   :root[data-profil] a.btn--primary { color: #fff; }
 }
+
+/* ── Beiträge ────────────────────────────────────────────────── */
+.app-beitrag p { overflow-wrap: anywhere; }
+.app-beitrag h1, .app-beitrag h2 { overflow-wrap: anywhere; }
+.app-beitrag img, .app-foto img { max-width: 100%; height: auto; border-radius: var(--radius); }
+.app-bild { margin: 22px 0 0; }
+.app-foto { border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 18px; margin: 0 0 22px; min-width: 0; }
+.app-foto legend { font-weight: 600; padding: 0 6px; }
+.app-foto img { display: block; margin-bottom: 14px; }

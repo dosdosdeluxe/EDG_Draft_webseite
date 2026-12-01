@@ -31,6 +31,9 @@ function expectedAccess(): array {
         'POST tournament-invite' => $captain404, 'POST tournament-remind' => $captain404,
         'POST tournament-csv' => $captain404,
         'GET posts' => $self,
+        // no published post and no photo has the id of a member
+        'GET news' => $public,
+        'GET news-post' => array_fill_keys(array_keys($public), '404'), 'GET media' => array_fill_keys(array_keys($public), '404'),
         'GET post-edit' => $writer404, 'POST post-save' => $writer404, 'GET post-preview' => $writer404, 'POST post-review' => $writer404,
         'GET message-new' => $board, 'POST message-new' => $board, 'POST message-send' => $board,
         'GET unsubscribe' => $public, 'POST unsubscribe' => $public,

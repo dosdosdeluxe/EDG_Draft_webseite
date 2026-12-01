@@ -24,6 +24,21 @@ final class Posts {
         return $this->app->db->all(self::SELECT . " WHERE p.status <> 'entwurf' OR p.published_at IS NOT NULL ORDER BY p.updated_at DESC, p.id DESC");
     }
 
+    public function published(int $limit, int $offset): array {
+        // LIMIT and OFFSET go in as numbers: a bound text would not do
+        return $this->app->db->all(self::SELECT . " WHERE p.status = 'veroeffentlicht' ORDER BY p.published_at DESC, p.id DESC LIMIT " . $limit . ' OFFSET ' . $offset);
+    }
+
+    public function countPublished(): int { return (int) $this->app->db->value("SELECT COUNT(*) FROM posts WHERE status = 'veroeffentlicht'"); }
+
+    /** "Andreas B.": the public page names nobody in full. */
+    public static function authorName(array $post): string { return $post['first_name'] . ' ' . mb_substr($post['last_name'], 0, 1, 'UTF-8') . '.'; }
+
+    public static function teaser(string $body): string {
+        $text = preg_replace('/\s+/u', ' ', $body);
+        return mb_strlen($text, 'UTF-8') > 200 ? rtrim(mb_substr($text, 0, 200, 'UTF-8')) . ' …' : $text;
+    }
+
     public function hasPosts(int $memberId): bool { return (bool) $this->app->db->value('SELECT 1 FROM posts WHERE author_id = ? LIMIT 1', [$memberId]); }
 
     /** Own posts, and for publishers all others except drafts nobody has published yet. */

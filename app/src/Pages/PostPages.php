@@ -168,7 +168,7 @@ final class PostPages {
 
     private static function show(Context $c, array $post, array $errors = [], int $status = 200): Response {
         return $c->page('post-preview', 'Vorschau', [
-            'post' => $post, 'errors' => $errors,
+            'post' => $post, 'errors' => $errors, 'photos' => $c->app->media->ofPost((int) $post['id']),
             'tournament' => $post['tournament_id'] === null ? null : $c->app->tournaments->find((int) $post['tournament_id']),
             'publisher' => Permissions::allows($c->member, 'posts.publish'),
             'editable' => Posts::mayEdit($c->member, $post),

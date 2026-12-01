@@ -38,6 +38,28 @@ final class Media {
 
     public static function isComplete(array $media): bool { return trim($media['alt']) !== '' && $media['consent_at'] !== null; }
 
+    /** What the public sees of a post: only photos with a description and a confirmed consent. */
+    public function publicPhotos(int $postId): array { return array_values(array_filter($this->ofPost($postId), [self::class, 'isComplete'])); }
+
+    /**
+     * The photo if this person may load it: anybody once it is complete and on a published post,
+     * otherwise only who uploaded it and who may publish.
+     */
+    public function visibleTo(int $mediaId, ?array $member): ?array {
+        $media = $this->app->db->one('SELECT * FROM media WHERE id = ?', [$mediaId]);
+        if (!$media) return null;
+        if (self::isComplete($media) && $this->app->db->value("SELECT 1 FROM post_media pm JOIN posts p ON p.id = pm.post_id
+            WHERE pm.media_id = ? AND p.status = 'veroeffentlicht' LIMIT 1", [$mediaId])) return $media;
+        if ($member === null) return null;
+        return (int) $media['uploaded_by'] === (int) $member['id'] || Permissions::allows($member, 'posts.publish') ? $media : null;
+    }
+
+    /** width and height of the stored picture or of its preview, so that the page does not jump while loading */
+    public static function sizeAttributes(array $media, bool $thumb): string {
+        $scale = $thumb ? min(1, self::THUMB_EDGE / max(1, (int) $media['width'], (int) $media['height'])) : 1;
+        return ' width="' . (int) round($media['width'] * $scale) . '" height="' . (int) round($media['height'] * $scale) . '"';
+    }
+
     /** Processes and stores a photo for a post. Returns what is wrong, or null. */
     public function add(int $postId, int $by, string $bytes): ?string {
         if ($this->count($postId) >= self::MAX_PER_POST) return self::TOO_MANY;

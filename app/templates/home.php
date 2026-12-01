@@ -6,6 +6,7 @@
   <?php if (Permissions::allows($me, 'admin.area')): ?>
     <p class="app-knoepfe"><a class="btn btn--primary" href="?r=admin">Zur Verwaltung</a></p>
   <?php endif ?>
+  <p class="app-knoepfe"><a class="btn btn--ghost" href="?r=news">Aktuelles lesen</a></p>
   <p class="app-knoepfe"><a class="btn btn--ghost" href="?r=profile">Meine Daten und Einwilligungen</a></p>
   <h2 class="app-zwischen">Anmeldungen beenden</h2>
   <p>Haben Sie sich auf einem fremden Gerät angemeldet, beenden Sie hier alle Anmeldungen.</p>

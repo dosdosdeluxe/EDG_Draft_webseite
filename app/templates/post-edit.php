@@ -36,6 +36,7 @@ $action = $post ? '?r=post-save&amp;id=' . (int) $post['id'] : '?r=post-save';
     <?php foreach ($photos as $number => $photo): $mid = (int) $photo['id']; ?>
       <fieldset class="app-foto">
         <legend>Foto <?= $number + 1 ?></legend>
+        <img src="?r=media&amp;id=<?= $mid ?>&amp;klein=1" alt="Vorschau von Foto <?= $number + 1 ?>"<?= Media::sizeAttributes($photo, true) ?>>
         <div class="feld"><label for="alt-<?= $mid ?>">Bildbeschreibung für blinde Besucher</label>
           <input type="text" id="alt-<?= $mid ?>" name="alt[<?= $mid ?>]" maxlength="300" value="<?= e($photo['alt']) ?>"></div>
         <label class="schalter"><input type="checkbox" name="einverstanden[<?= $mid ?>]" value="1"<?= ($photo['ticked'] ?? $photo['consent_at'] !== null) ? ' checked' : '' ?>><span class="schalter__text"><strong>Alle erkennbaren Personen sind mit der Veröffentlichung einverstanden</strong></span></label>
