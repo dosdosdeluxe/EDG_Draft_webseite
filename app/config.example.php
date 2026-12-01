@@ -18,4 +18,6 @@ return [
     ],
     // Zusätzliches Admin-Konto, angelegt beim ersten Start.
     'bootstrap_admin_email' => '',
+    // Kosten für bcrypt. Weglassen: PHP-Standard. Niedriger nur in Tests.
+    // 'password_cost' => 12,
 ];

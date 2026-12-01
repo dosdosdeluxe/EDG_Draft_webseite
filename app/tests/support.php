@@ -40,6 +40,7 @@ final class World {
             'db_path' => $this->dir . '/test.sqlite',
             'mail' => ['mode' => 'mailbox', 'from' => 'prototyp@example.org', 'real_only_to' => ''],
             'bootstrap_admin_email' => '',
+            'password_cost' => 4,
         ], $overrides);
         $this->boot();
         register_shutdown_function(function () {

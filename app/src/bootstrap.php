@@ -1,7 +1,7 @@
 <?php
 defined('EDG_APP') || exit;
 
-foreach (['Config', 'Db', 'Http', 'Permissions', 'RateLimit', 'Audit', 'Mailer', 'Session', 'Auth', 'MemberRepo',
+foreach (['Config', 'Passwords', 'Db', 'Http', 'Permissions', 'RateLimit', 'Audit', 'Mailer', 'Session', 'Auth', 'MemberRepo',
           'View', 'DataExport', 'App', 'Router', 'Pages/AuthPages', 'Pages/MemberPages', 'Pages/ProfilePages', 'routes'] as $name) {
     require __DIR__ . "/$name.php";
 }
