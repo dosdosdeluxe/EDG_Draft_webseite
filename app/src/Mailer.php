@@ -29,6 +29,13 @@ final class Mailer {
             . "Wenn Sie davon nichts wissen, melden Sie sich bitte beim Vorstand.\n");
     }
 
+    /** Sent after every new password, so that a stranger setting one does not go unnoticed. */
+    public function queuePasswordChanged(int $memberId, string $to): ?int {
+        return $this->queue('password_changed', $memberId, $to, 'Ihr Passwort wurde geändert',
+            "Guten Tag,\n\nfür Ihren Zugang zum Mitgliederbereich wurde ein neues Passwort festgelegt.\n"
+            . "Waren Sie das nicht, legen Sie bitte über „Passwort vergessen?“ ein neues fest und melden Sie sich beim Vorstand.\n");
+    }
+
     public function deliver(int $id): void {
         $mail = $this->app->db->one('SELECT * FROM outbox WHERE id = ? AND sent_at IS NULL', [$id]);
         if (!$mail) return;

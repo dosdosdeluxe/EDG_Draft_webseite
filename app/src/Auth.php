@@ -5,6 +5,9 @@ defined('EDG_APP') || exit;
 /** Passwordless login: one mail with a link and a six digit code, both valid for 30 minutes. */
 final class Auth {
     private const VALID = 30 * 60;
+    public const CHANGE_VALID = 30 * 60;
+    public const RESET_VALID = 3600;
+    public const INVITE_VALID = 14 * 86400;
     private const TRIES_PER_REQUEST = 5;
     private App $app;
     public function __construct(App $app) { $this->app = $app; }
@@ -157,7 +160,83 @@ final class Auth {
         return $this->app->sessions->create((int) $request['member_id'], $device);
     }
 
-    public function closeRequests(int $memberId): void {
-        $this->app->db->exec('UPDATE login_requests SET used_at = ? WHERE member_id = ? AND used_at IS NULL', [$this->app->now(), $memberId]);
+    /** Closes the open links of a member, all of them or only those of the given purposes. */
+    public function closeRequests(int $memberId, array $purposes = []): void {
+        $sql = 'UPDATE login_requests SET used_at = ? WHERE member_id = ? AND used_at IS NULL';
+        $params = [$this->app->now(), $memberId];
+        if ($purposes) {
+            $sql .= ' AND purpose IN (' . implode(',', array_fill(0, count($purposes), '?')) . ')';
+            $params = array_merge($params, array_values($purposes));
+        }
+        $this->app->db->exec($sql, $params);
+    }
+
+    /**
+     * "Forgot password": behaves the same for every address. Only a known member who has not left gets a mail.
+     * Returns the id of the mail to deliver, if there is one.
+     */
+    public function requestReset(string $email, string $ip): ?int {
+        $db = $this->app->db;
+        return $db->transaction(function () use ($db, $email, $ip) {
+            $rate = $this->app->rateLimit;
+            $limits = [
+                [$rate->bucket('mail15', $email), 3, 900],
+                [$rate->bucket('mailday', $email), 10, 86400],
+                [$rate->bucket('ip', $ip), 20, 3600],
+                [$rate->bucket('all', ''), 200, 3600],
+            ];
+            if (!$rate->isFree($limits)) return null;
+            $rate->record($limits);
+
+            $member = $db->one("SELECT * FROM members WHERE email = ? AND status <> 'ausgetreten'", [$email]);
+            $now = $this->app->now();
+            $db->exec('DELETE FROM login_requests WHERE expires_at < ?', [$now - 86400]);
+            // only the newest link works
+            if ($member) $this->closeRequests((int) $member['id'], ['reset']);
+            $token = App::randomToken();
+            $db->exec("INSERT INTO login_requests (member_id, email_key, purpose, token_hash, created_at, expires_at) VALUES (?, ?, 'reset', ?, ?, ?)",
+                [$member['id'] ?? null, $this->emailKey($email), hash('sha256', $token), $now, $now + self::RESET_VALID]);
+            if (!$member) return null;
+            return $this->app->mailer->queue('password_reset', (int) $member['id'], $member['email'], 'Neues Passwort für den Mitgliederbereich',
+                "Guten Tag,\n\nmit diesem Link legen Sie ein neues Passwort fest:\n" . $this->setLink($token) . "\n\n"
+                . "Der Link gilt 60 Minuten.\nWenn Sie nichts angefordert haben, müssen Sie nichts tun. Ihr bisheriges Passwort gilt weiter.\n");
+        });
+    }
+
+    private function setLink(string $token): string { return $this->app->config->baseUrl() . '?r=password-set&t=' . $token; }
+
+    /** The member behind an open invitation or reset link, with request_id and link_purpose. */
+    private function openSetLink(string $token): ?array {
+        return $this->app->db->one("SELECT m.*, r.id AS request_id, r.purpose AS link_purpose FROM login_requests r JOIN members m ON m.id = r.member_id
+            WHERE r.token_hash = ? AND r.purpose IN ('invite', 'reset') AND r.used_at IS NULL AND r.expires_at > ? AND m.status <> 'ausgetreten'",
+            [hash('sha256', $token), $this->app->now()]);
+    }
+
+    /** Reading only: the member an open invitation or reset link belongs to. */
+    public function setLinkMember(string $token): ?array { return $this->openSetLink($token); }
+
+    /**
+     * Uses the link once: sets the password, ends every session, closes every open link, lifts the block
+     * of the address, sends a notice and starts a new session.
+     * @return array{session:string,mail:int|null}|null null if the link cannot be used
+     */
+    public function setPasswordWithLink(string $token, string $password, string $device): ?array {
+        $db = $this->app->db;
+        return $db->transaction(function () use ($db, $token, $password, $device) {
+            $link = $this->openSetLink($token);
+            if (!$link) return null;
+            $now = $this->app->now();
+            if ($db->exec('UPDATE login_requests SET used_at = ? WHERE id = ? AND used_at IS NULL AND expires_at > ?', [$now, $link['request_id'], $now]) !== 1) return null;
+            $id = (int) $link['id'];
+            $this->app->members->setPassword($id, Passwords::hash($password, $this->app->config->passwordOptions()), $now);
+            $this->app->sessions->endAll($id);
+            $this->closeRequests($id);
+            $this->app->rateLimit->clear($this->app->rateLimit->bucket('pwfail', $link['email']));
+            $this->app->audit->log('password_set', $id, $id, $link['link_purpose']);
+            return [
+                'mail' => $this->app->mailer->queuePasswordChanged($id, $link['email']),
+                'session' => $this->app->sessions->create($id, $device),
+            ];
+        });
     }
 }

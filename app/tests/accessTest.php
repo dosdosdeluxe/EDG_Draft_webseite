@@ -11,6 +11,8 @@ function expectedAccess(): array {
         'GET login-code' => $public, 'POST login-code' => $public,
         'GET login-link' => $public, 'POST login-link' => $public,
         'GET postfach' => $public,
+        'GET password-forgot' => $public, 'POST password-forgot' => $public,
+        'GET password-set' => $public, 'POST password-set' => $public,
         'GET email-confirm' => $public, 'POST email-confirm' => $public,
         'GET profile' => $self, 'POST profile-save' => $self, 'POST profile-email' => $self,
         'POST profile-consent' => $self, 'POST profile-export' => $self,

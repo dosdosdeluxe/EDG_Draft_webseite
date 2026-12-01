@@ -46,16 +46,18 @@ final class DataExport {
         'login' => 'Anmeldung', 'logout' => 'Abmeldung', 'logout_all' => 'Überall abgemeldet', 'member_change' => 'Stammdaten geändert (Verwaltung)',
         'profile_change' => 'Eigene Daten geändert', 'email_change' => 'E-Mail-Adresse geändert', 'role_change' => 'Rolle geändert',
         'handicap_add' => 'Vorgabe eingetragen', 'consent_withdraw' => 'Widerruf eingetragen', 'sessions_end' => 'Anmeldungen beendet',
-        'members_export' => 'Mitgliederliste exportiert', 'data_export' => 'Datenexport',
+        'members_export' => 'Mitgliederliste exportiert', 'data_export' => 'Datenexport', 'password_set' => 'Passwort festgelegt',
     ];
 
     /** Stored codes in words, per column. */
     private const WORDS = [
-        'purpose' => ['login' => 'Anmeldung', 'email_change' => 'Neue Adresse bestätigen'],
+        'purpose' => ['login' => 'Anmeldung', 'email_change' => 'Neue Adresse bestätigen', 'invite' => 'Einladung',
+            'reset' => 'Neues Passwort', 'second_factor' => 'Anmeldecode'],
         'source' => ['testdaten' => 'Beispieldaten', 'mitglied' => 'Ihr Profil', 'verwaltung' => 'Verwaltung'],
         'channel' => ['mailbox' => 'Testpostfach', 'real' => 'per E-Mail verschickt', 'failed' => 'Versand fehlgeschlagen'],
     ];
-    private const MAIL_KINDS = ['login' => 'Anmeldung', 'email_confirm' => 'Neue Adresse bestätigen', 'email_changed' => 'Hinweis auf geänderte Adresse'];
+    private const MAIL_KINDS = ['login' => 'Anmeldung', 'email_confirm' => 'Neue Adresse bestätigen', 'email_changed' => 'Hinweis auf geänderte Adresse',
+        'password_reset' => 'Neues Passwort', 'password_changed' => 'Hinweis auf neues Passwort', 'invite' => 'Einladung', 'login_code' => 'Anmeldecode'];
 
     public static function download(Context $c, int $memberId): Response {
         // logged first, so that the file names its own creation

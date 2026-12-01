@@ -20,6 +20,8 @@ const MEMBER = 'a.berger@example.org';
 const MEMBER2 = 'r.neumann@example.org';
 const DORMANT = 'w.sommer@example.org';
 const LEFT = 'h.beck@example.org';
+/** Only ever set in throwaway test databases. */
+const TEST_PASSWORD = 'Abschlag am Sonntag 9';
 
 final class World {
     public int $now;
@@ -70,6 +72,10 @@ final class World {
         if (!preg_match('/login-link&t=([A-Za-z0-9_-]+)/', $this->lastMail($email)['body'], $m)) throw new Failure('no link in mail');
         return $m[1];
     }
+    public function resetToken(string $email): string {
+        if (!preg_match('/password-set&t=([A-Za-z0-9_-]+)/', $this->lastMail($email)['body'], $m)) throw new Failure('no set link in mail');
+        return $m[1];
+    }
     public function code(string $email): string {
         if (!preg_match('/^\s*(\d{6})\s*$/m', $this->lastMail($email)['body'], $m)) throw new Failure('no code in mail');
         return $m[1];
@@ -117,6 +123,16 @@ final class Browser {
     public function refreshCsrf(): void {
         $res = $this->get('home');
         if ($res->status !== 200) $this->get('login');
+    }
+    public function requestReset(string $email): Response {
+        $this->get('password-forgot');
+        return $this->post('password-forgot', ['email' => $email]);
+    }
+    /** Opens the link page first, like a person would; the forgot page provides a CSRF token even when the link is dead. */
+    public function setPasswordWith(string $token, string $pw = TEST_PASSWORD, ?string $repeat = null): Response {
+        $this->get('password-forgot');
+        $this->get('password-set', ['t' => $token]);
+        return $this->post('password-set', ['t' => $token, 'password' => $pw, 'password_repeat' => $repeat ?? $pw]);
     }
     public function requestLogin(string $email): Response {
         $this->get('login');
