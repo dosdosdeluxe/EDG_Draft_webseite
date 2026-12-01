@@ -12,8 +12,10 @@ final class DataExport {
         'members' => ['title' => 'Stammdaten', 'columns' => [
             'id' => 'Mitgliedsnummer', 'first_name' => 'Vorname', 'last_name' => 'Nachname', 'email' => 'E-Mail-Adresse',
             'phone' => 'Telefon', 'joined_on' => 'Eintrittsdatum', 'status' => 'Status', 'role' => 'Höchste Rolle',
-            'password_set_at' => 'Passwort festgelegt am',
+            'password_set_at' => 'Passwort festgelegt am', 'color_profile' => 'Farbprofil',
         ], 'hidden' => ['version' => 'technical counter against overwriting', 'password_hash' => 'secret']],
+        'member_avatars' => ['title' => 'Avatar', 'columns' => ['motif' => 'Motiv', 'updated_at' => 'Gewählt am'],
+            'hidden' => ['member_id' => 'the member', 'image' => 'own photo, shown below the tables as a picture']],
         'member_roles' => ['title' => 'Rollen', 'columns' => ['role' => 'Rolle'], 'hidden' => ['member_id' => 'the member']],
         'newsletter_drafts' => ['title' => 'Nachrichten an Mitglieder (von Ihnen geschrieben)', 'columns' => [
             'subject' => 'Betreff', 'created_at' => 'Geschrieben am', 'sent_at' => 'Verschickt am',
@@ -79,6 +81,7 @@ final class DataExport {
     private static function rows(App $app, string $table, int $id): array {
         if ($table === 'members') return $app->db->all('SELECT * FROM members WHERE id = ?', [$id]);
         if ($table === 'newsletter_drafts') return $app->db->all('SELECT * FROM newsletter_drafts WHERE created_by = ? ORDER BY id', [$id]);
+        if ($table === 'member_avatars') return $app->db->all('SELECT * FROM member_avatars WHERE member_id = ?', [$id]);
         if ($table === 'member_roles') return $app->db->all('SELECT * FROM member_roles WHERE member_id = ? ORDER BY role', [$id]);
         if ($table === 'audit_log') {
             return $app->db->all('SELECT * FROM audit_log WHERE actor_id = ? OR subject_member_id = ? ORDER BY id', [$id, $id]);
@@ -124,12 +127,13 @@ final class DataExport {
         if ($value === null || $value === '') return '–';
         if (isset(self::WORDS[$column])) return self::WORDS[$column][$value] ?? (string) $value;
         switch ($column) {
-            case 'at': case 'created_at': case 'expires_at': case 'used_at': case 'sent_at': case 'last_seen_at': case 'recorded_at': case 'password_set_at':
+            case 'at': case 'created_at': case 'expires_at': case 'used_at': case 'sent_at': case 'last_seen_at': case 'recorded_at': case 'password_set_at': case 'updated_at':
                 return localDate((int) $value, 'd.m.Y, H:i');
             case 'joined_on': case 'valid_from': return germanDate((string) $value);
             case 'hcpi_tenths': return hcpi($value);
             case 'status': return MemberRepo::STATUS[$value];
             case 'role': return Permissions::ROLES[$value];
+            case 'color_profile': return MemberRepo::COLOR_PROFILES[$value] ?? (string) $value;
             case 'action': return self::ACTIONS[$value] ?? (string) $value;
             case 'kind': return MemberRepo::CONSENTS[$value] ?? (string) $value;
             case 'body':

@@ -16,7 +16,11 @@ final class View {
     public static function page(string $template, string $title, array $data): string {
         $content = self::partial('layout', ['content' => self::partial($template, $data)] + $data);
         // one pass: placeholders inside member data stay untouched
-        return strtr(file_get_contents(self::TEMPLATES . '/frame.html'), ['{{TITLE}}' => e($title), '{{CONTENT}}' => $content]);
+        $html = strtr(file_get_contents(self::TEMPLATES . '/frame.html'), ['{{TITLE}}' => e($title), '{{CONTENT}}' => $content]);
+        // the member's color profile switches the colors of the member area (src/styles/app.css)
+        $profile = $data['me']['color_profile'] ?? 'klassisch';
+        if (!isset(MemberRepo::COLOR_PROFILES[$profile])) $profile = 'klassisch';
+        return preg_replace('/<html\b/i', '<html data-profil="' . $profile . '"', $html, 1);
     }
     public static function partial(string $template, array $data): string {
         extract($data, EXTR_SKIP);

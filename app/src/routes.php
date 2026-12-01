@@ -27,6 +27,7 @@ function routes(): array {
         'POST profile-save' => ['self', [$profile, 'save']],
         'POST profile-email' => ['self', [$profile, 'requestEmail']],
         'POST profile-password' => ['self', [$profile, 'changePassword']],
+        'POST profile-colors' => ['self', [$profile, 'colors']],
         'POST profile-consent' => ['self', [$profile, 'consent']],
         'POST profile-export' => ['self', [$profile, 'export']],
         'POST member-export' => ['members.export_data', [$members, 'exportData']],

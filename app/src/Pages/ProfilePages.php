@@ -72,6 +72,13 @@ final class ProfilePages {
         return $response;
     }
 
+    public static function colors(Context $c): Response {
+        $profile = $c->request->input('profil');
+        if (!isset(MemberRepo::COLOR_PROFILES[$profile])) return self::page($c, ['Dieses Farbprofil gibt es nicht.'], 422);
+        $c->app->members->setColorProfile((int) $c->member['id'], $profile);
+        return Response::redirect('?r=profile&ok=1');
+    }
+
     public static function consent(Context $c): Response {
         $kind = $c->request->input('kind');
         $action = $c->request->input('action');

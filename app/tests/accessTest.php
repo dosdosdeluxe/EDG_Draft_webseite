@@ -13,7 +13,7 @@ function expectedAccess(): array {
         'GET password-forgot' => $public, 'POST password-forgot' => $public,
         'GET password-set' => $public, 'POST password-set' => $public,
         'GET email-confirm' => $public, 'POST email-confirm' => $public,
-        'GET profile' => $self, 'POST profile-save' => $self, 'POST profile-email' => $self, 'POST profile-password' => $self,
+        'GET profile' => $self, 'POST profile-save' => $self, 'POST profile-email' => $self, 'POST profile-password' => $self, 'POST profile-colors' => $self,
         'POST profile-consent' => $self, 'POST profile-export' => $self,
         'POST member-export' => $admin,
         'GET home' => $self, 'POST logout' => $self, 'POST logout-all' => $self,

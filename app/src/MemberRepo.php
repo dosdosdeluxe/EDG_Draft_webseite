@@ -20,6 +20,7 @@ final class MemberRepo {
         'fotos' => 'Bilder, auf denen Sie erkennbar sind.' . self::BY_HAND,
         'name_ergebnisliste' => 'Ihr Name erscheint öffentlich in den Wertungen.' . self::BY_HAND,
     ];
+    public const COLOR_PROFILES = ['klassisch' => 'Klassisch', 'grau' => 'Grautöne', 'modern' => 'Modern'];
     public const BANDS = ['bis18' => 'bis 18,0', '18bis26' => '18,1 bis 26,0', 'ueber26' => 'über 26,0'];
     private const CURRENT = '(SELECT hcpi_tenths FROM handicap_entries h WHERE h.member_id = m.id ORDER BY valid_from DESC, id DESC LIMIT 1)';
 
@@ -130,6 +131,10 @@ final class MemberRepo {
     /** Same password, stronger hash: the time of setting stays. */
     public function rehashPassword(int $id, string $hash): void {
         $this->app->db->exec('UPDATE members SET password_hash = ? WHERE id = ?', [$hash, $id]);
+    }
+
+    public function setColorProfile(int $id, string $profile): void {
+        $this->app->db->exec('UPDATE members SET color_profile = ? WHERE id = ?', [$profile, $id]);
     }
 
     public function clearPassword(int $id): void {

@@ -71,3 +71,48 @@
   :root:not([data-theme="light"]) .meldung--warnung { background: #2e2710; color: #f0dca0; }
   :root:not([data-theme="light"]) .meldung--fehler  { background: #3a1712; color: #ffd0c8; border-color: #ffb4a8; }
 }
+
+/* ── Farbprofile des Mitgliederbereichs ──────────────────────────
+   Gewählt unter „Meine Daten“, gesetzt als data-profil am <html> (View::page).
+   Nur Variablen der Marke; Meldungen und Status-Kennzeichen behalten ihre Farben.
+   Klassisch ist das Design der Website und braucht keine eigenen Werte. */
+.app-profil { align-items: center; }
+.app-profil__punkte { display: flex; gap: 6px; }
+.app-profil__punkte i { display: block; width: 20px; height: 20px; border-radius: 50%; border: 1px solid #8886; }
+.app-profil__punkte--klassisch i:nth-child(1) { background: #122848; }
+.app-profil__punkte--klassisch i:nth-child(2) { background: #3a7c3f; }
+.app-profil__punkte--klassisch i:nth-child(3) { background: #F5C518; }
+.app-profil__punkte--grau i:nth-child(1) { background: #26292e; }
+.app-profil__punkte--grau i:nth-child(2) { background: #454b54; }
+.app-profil__punkte--grau i:nth-child(3) { background: #d9dce1; }
+.app-profil__punkte--modern i:nth-child(1) { background: #0b3b3c; }
+.app-profil__punkte--modern i:nth-child(2) { background: #b8432a; }
+.app-profil__punkte--modern i:nth-child(3) { background: #ff9e80; }
+
+@media (prefers-color-scheme: light) {
+  :root[data-profil="grau"] {
+    --blue-dk: #26292e; --blue: #2f343b; --blue-lt: #454b54;
+    --green: #454b54; --green-dk: #2f343b; --gold-lt: #d9dce1; --gold-text: #4a4f57;
+    --bg2: #f3f4f5; --bg3: #e6e8ea; --text: #15171a; --text2: #3d4248; --text3: #4f555c; --border: #cfd2d6;
+  }
+  :root[data-profil="modern"] {
+    --blue-dk: #0b3b3c; --blue: #0f4c4d; --blue-lt: #15696a;
+    --green: #b8432a; --green-dk: #933421; --gold-lt: #ff9e80; --gold-text: #9a3a24;
+    --bg: #fffdf9; --bg2: #f5efe6; --bg3: #ebe2d4; --text: #17201f; --text2: #3b4a48; --text3: #4d5c5a; --border: #e0d6c8;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-profil="grau"] {
+    --blue-dk: #1f2124; --blue: #2f343b; --blue-lt: #454b54; --green: #9aa0a8; --green-dk: #3d4248;
+    --gold-lt: #d9dce1; --gold-text: #d9dce1;
+    --bg: #141516; --bg2: #1c1e20; --bg3: #26292c; --text: #f1f2f3; --text2: #c9ccd0; --text3: #a9adb3; --border: #3a3e43;
+  }
+  :root[data-profil="modern"] {
+    --blue-dk: #0a2b2c; --blue: #0f4c4d; --blue-lt: #15696a; --green: #ff9e80; --green-dk: #7f2c1b;
+    --gold-lt: #ff9e80; --gold-text: #ff9e80;
+    --bg: #0f1a1a; --bg2: #152424; --bg3: #1d3131; --text: #f3efe9; --text2: #d4ccc2; --text3: #b3aba1; --border: #2f4545;
+  }
+  /* design-system.css sets the primary button of the dark scheme to a fixed green */
+  :root[data-profil="grau"] .btn--primary { background: #4a4f57; }
+  :root[data-profil="modern"] .btn--primary { background: #a33b25; }
+}
