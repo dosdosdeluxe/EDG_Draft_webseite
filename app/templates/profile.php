@@ -1,6 +1,6 @@
 <?php namespace Edg; defined('EDG_APP') || exit; ?>
 <section class="section"><div class="wrap wrap--schmal">
-  <h1>Meine Daten</h1>
+  <div class="app-kopf"><?= self::partial('avatar', ['member' => $m, 'avatar' => $avatar]) ?><h1>Meine Daten</h1></div>
   <p class="app-einleitung">Mitglied seit <?= e(substr($m['joined_on'], 0, 4)) ?> &middot; Aktuelle Vorgabe <?= e(hcpi($m['hcpi_tenths'])) ?></p>
   <?php if ($saved): ?><p class="meldung meldung--ok" role="status"><span aria-hidden="true">&#10003;</span> Gespeichert.</p><?php endif ?>
   <?php if ($passwordChanged): ?><p class="meldung meldung--ok" role="status"><span aria-hidden="true">&#10003;</span> Ihr Passwort ist geändert. Auf anderen Geräten sind Sie jetzt abgemeldet.</p><?php endif ?>
@@ -36,6 +36,28 @@
     </div>
     <button class="btn btn--ghost" type="submit">Bestätigungslink anfordern</button>
   </form>
+
+  <div class="app-karte">
+    <form method="post" action="?r=profile-avatar">
+      <?= $csrfField ?>
+      <fieldset class="app-rollen">
+        <legend><h2>Mein Avatar</h2></legend>
+        <p class="hilfe">Ein Motiv, das neben Ihrem Namen erscheint. Sehen kann es im Prototyp nur Ihr eigenes Konto.</p>
+        <div class="app-motive">
+        <?php foreach (Avatars::MOTIFS as $key => $label): ?>
+          <label class="app-motiv"><input type="radio" name="motiv" value="<?= e($key) ?>"<?= ($avatar['motif'] ?? '') === $key ? ' checked' : '' ?>>
+            <?= Avatars::svg($key, 'app-motiv__bild') ?><span><?= e($label) ?></span></label>
+        <?php endforeach ?>
+        </div>
+      </fieldset>
+      <button class="btn btn--primary" type="submit">Motiv speichern</button>
+    </form>
+    <?php if ($avatar): ?>
+    <form method="post" action="?r=profile-avatar-remove" class="app-knoepfe">
+      <?= $csrfField ?><button class="btn btn--ghost" type="submit">Avatar entfernen</button>
+    </form>
+    <?php endif ?>
+  </div>
 
   <form class="app-karte" method="post" action="?r=profile-colors">
     <?= $csrfField ?>

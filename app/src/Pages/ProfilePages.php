@@ -16,6 +16,7 @@ final class ProfilePages {
             'saved' => $c->request->param('ok') === '1',
             'mailSent' => $c->request->param('mail') === '1',
             'passwordChanged' => $c->request->param('pw') === '1',
+            'avatar' => $c->app->avatars->of((int) $me['id']),
         ], $status);
     }
 
@@ -76,6 +77,18 @@ final class ProfilePages {
         $profile = $c->request->input('profil');
         if (!isset(MemberRepo::COLOR_PROFILES[$profile])) return self::page($c, ['Dieses Farbprofil gibt es nicht.'], 422);
         $c->app->members->setColorProfile((int) $c->member['id'], $profile);
+        return Response::redirect('?r=profile&ok=1');
+    }
+
+    public static function avatar(Context $c): Response {
+        $motif = $c->request->input('motiv');
+        if (!isset(Avatars::MOTIFS[$motif])) return self::page($c, ['Dieses Motiv gibt es nicht.'], 422);
+        $c->app->avatars->setMotif((int) $c->member['id'], $motif);
+        return Response::redirect('?r=profile&ok=1');
+    }
+
+    public static function removeAvatar(Context $c): Response {
+        $c->app->avatars->remove((int) $c->member['id']);
         return Response::redirect('?r=profile&ok=1');
     }
 

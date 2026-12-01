@@ -102,7 +102,7 @@ final class AuthPages {
     }
 
     public static function home(Context $c): Response {
-        return $c->page('home', 'Mein Bereich', ['passwordSet' => $c->request->param('passwort') === '1']);
+        return $c->page('home', 'Mein Bereich', ['passwordSet' => $c->request->param('passwort') === '1', 'avatar' => $c->app->avatars->of((int) $c->member['id'])]);
     }
 
     public static function logout(Context $c): Response {

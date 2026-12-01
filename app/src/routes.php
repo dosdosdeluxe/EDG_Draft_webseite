@@ -28,6 +28,8 @@ function routes(): array {
         'POST profile-email' => ['self', [$profile, 'requestEmail']],
         'POST profile-password' => ['self', [$profile, 'changePassword']],
         'POST profile-colors' => ['self', [$profile, 'colors']],
+        'POST profile-avatar' => ['self', [$profile, 'avatar']],
+        'POST profile-avatar-remove' => ['self', [$profile, 'removeAvatar']],
         'POST profile-consent' => ['self', [$profile, 'consent']],
         'POST profile-export' => ['self', [$profile, 'export']],
         'POST member-export' => ['members.export_data', [$members, 'exportData']],

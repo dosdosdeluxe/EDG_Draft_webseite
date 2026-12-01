@@ -133,6 +133,7 @@ final class DataExport {
             case 'hcpi_tenths': return hcpi($value);
             case 'status': return MemberRepo::STATUS[$value];
             case 'role': return Permissions::ROLES[$value];
+            case 'motif': return Avatars::MOTIFS[$value] ?? (string) $value;
             case 'color_profile': return MemberRepo::COLOR_PROFILES[$value] ?? (string) $value;
             case 'action': return self::ACTIONS[$value] ?? (string) $value;
             case 'kind': return MemberRepo::CONSENTS[$value] ?? (string) $value;

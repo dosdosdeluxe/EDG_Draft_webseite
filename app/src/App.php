@@ -14,6 +14,7 @@ final class App {
     public MemberRepo $members;
     public ImportBatches $imports;
     public Newsletter $newsletter;
+    public Avatars $avatars;
     /** @var callable():int */
     private $clock;
 
@@ -29,6 +30,7 @@ final class App {
         $this->members = new MemberRepo($this);
         $this->imports = new ImportBatches($this);
         $this->newsletter = new Newsletter($this);
+        $this->avatars = new Avatars($this);
         $this->db->migrate(__DIR__ . '/../migrations', fn () => seed($this));
     }
 
