@@ -15,6 +15,7 @@ final class ProfilePages {
             'consents' => $c->app->members->consents((int) $me['id']),
             'saved' => $c->request->param('ok') === '1',
             'mailSent' => $c->request->param('mail') === '1',
+            'passwordChanged' => $c->request->param('pw') === '1',
         ], $status);
     }
 
@@ -42,8 +43,31 @@ final class ProfilePages {
         elseif (!$c->app->config->isAllowedMemberEmail($email)) $error = 'Im Prototyp sind nur Adressen mit @example.org erlaubt.';
         elseif ($email === $c->member['email']) $error = 'Das ist schon Ihre Adresse.';
         if ($error !== null) return self::page($c, [$error], 422);
+        $check = self::checkCurrent($c);
+        if ($check !== null) return $check;
         $mail = $c->app->auth->requestEmailChange($c->member, $email, $c->ip());
         $response = Response::redirect('?r=profile&mail=1');
+        if ($mail !== null) $response->after[] = fn () => $c->app->mailer->deliver($mail);
+        return $response;
+    }
+
+    /** null if the current password is right, otherwise the page to answer with. */
+    private static function checkCurrent(Context $c): ?Response {
+        $result = $c->app->auth->verifyCurrent($c->member, $c->request->input('current_password'), $c->ip());
+        if ($result === 'blocked') {
+            return self::page($c, ['Zu viele Versuche. Bitte versuchen Sie es in einer Stunde noch einmal oder legen Sie über „Passwort vergessen?“ ein neues Passwort fest.'], 429);
+        }
+        return $result === 'ok' ? null : self::page($c, ['Das Passwort stimmt nicht.'], 422);
+    }
+
+    public static function changePassword(Context $c): Response {
+        $check = self::checkCurrent($c);
+        if ($check !== null) return $check;
+        $new = $c->request->input('password');
+        $problem = Passwords::problem($new, $c->request->input('password_repeat'), $c->member);
+        if ($problem !== null) return self::page($c, [$problem], 422);
+        $mail = $c->app->auth->changePassword($c->member, $new);
+        $response = Response::redirect('?r=profile&pw=1');
         if ($mail !== null) $response->after[] = fn () => $c->app->mailer->deliver($mail);
         return $response;
     }

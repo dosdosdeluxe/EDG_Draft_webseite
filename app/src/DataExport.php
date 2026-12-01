@@ -46,7 +46,7 @@ final class DataExport {
         'login' => 'Anmeldung', 'logout' => 'Abmeldung', 'logout_all' => 'Überall abgemeldet', 'member_change' => 'Stammdaten geändert (Verwaltung)',
         'profile_change' => 'Eigene Daten geändert', 'email_change' => 'E-Mail-Adresse geändert', 'role_change' => 'Rolle geändert',
         'handicap_add' => 'Vorgabe eingetragen', 'consent_withdraw' => 'Widerruf eingetragen', 'sessions_end' => 'Anmeldungen beendet',
-        'members_export' => 'Mitgliederliste exportiert', 'data_export' => 'Datenexport', 'password_set' => 'Passwort festgelegt', 'invite_sent' => 'Einladung verschickt',
+        'members_export' => 'Mitgliederliste exportiert', 'data_export' => 'Datenexport', 'password_set' => 'Passwort festgelegt', 'invite_sent' => 'Einladung verschickt', 'password_change' => 'Passwort geändert',
     ];
 
     /** Stored codes in words, per column. */

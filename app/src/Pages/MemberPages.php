@@ -154,6 +154,8 @@ final class MemberPages {
                 $c->app->sessions->endAll($id);
                 $c->app->auth->closeRequests($id);
             }
+            // nobody keeps a password after leaving; coming back means setting a new one
+            if ($statusChanged && $f['status'] === 'ausgetreten') $members->clearPassword($id);
             return [null, $mail];
         });
 

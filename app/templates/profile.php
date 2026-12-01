@@ -3,6 +3,7 @@
   <h1>Meine Daten</h1>
   <p class="app-einleitung">Mitglied seit <?= e(substr($m['joined_on'], 0, 4)) ?> &middot; Aktuelle Vorgabe <?= e(hcpi($m['hcpi_tenths'])) ?></p>
   <?php if ($saved): ?><p class="meldung meldung--ok" role="status"><span aria-hidden="true">&#10003;</span> Gespeichert.</p><?php endif ?>
+  <?php if ($passwordChanged): ?><p class="meldung meldung--ok" role="status"><span aria-hidden="true">&#10003;</span> Ihr Passwort ist geändert. Auf anderen Geräten sind Sie jetzt abgemeldet.</p><?php endif ?>
   <?php if ($mailSent): ?><p class="meldung meldung--ok" role="status"><span aria-hidden="true">&#9993;</span> Ist die Adresse frei, ist jetzt eine E-Mail dorthin unterwegs. Bis Sie sie bestätigen, gilt die bisherige.</p><?php endif ?>
   <?php if ($errors): ?>
     <div class="meldung meldung--fehler" role="alert"><p><span aria-hidden="true">&#9888;</span> Nicht gespeichert:</p><ul>
@@ -29,7 +30,31 @@
       <input type="email" id="email" name="email" required aria-describedby="email-hilfe">
       <p class="hilfe" id="email-hilfe">Wir schicken einen Link an die neue Adresse. Erst wenn Sie ihn dort bestätigen, wird umgestellt.</p>
     </div>
+    <div class="feld">
+      <label for="email_current_password">Ihr Passwort (zur Sicherheit)</label>
+      <input type="password" id="email_current_password" name="current_password" required autocomplete="current-password">
+    </div>
     <button class="btn btn--ghost" type="submit">Bestätigungslink anfordern</button>
+  </form>
+
+  <form class="app-karte" method="post" action="?r=profile-password">
+    <?= $csrfField ?>
+    <h2>Passwort ändern</h2>
+    <input type="hidden" name="username" value="<?= e($m['email']) ?>" autocomplete="username">
+    <div class="feld">
+      <label for="current_password">Bisheriges Passwort</label>
+      <input type="password" id="current_password" name="current_password" required autocomplete="current-password">
+    </div>
+    <div class="feld">
+      <label for="new_password">Neues Passwort</label>
+      <input type="password" id="new_password" name="password" required minlength="12" autocomplete="new-password" aria-describedby="new-password-hilfe">
+      <p class="hilfe" id="new-password-hilfe">Mindestens 12 Zeichen. Tipp: ein kurzer Satz, zum Beispiel drei Wörter. Bitte kein Passwort verwenden, das Sie woanders nutzen.</p>
+    </div>
+    <div class="feld">
+      <label for="new_password_repeat">Neues Passwort wiederholen</label>
+      <input type="password" id="new_password_repeat" name="password_repeat" required autocomplete="new-password">
+    </div>
+    <button class="btn btn--ghost" type="submit">Passwort ändern</button>
   </form>
 
   <div class="app-karte">

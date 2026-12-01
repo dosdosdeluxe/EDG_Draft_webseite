@@ -7,7 +7,7 @@ function saveProfile(World $w, Browser $b, string $email, array $changes, array 
 }
 function askNewAddress(World $w, Browser $b, string $new) {
     $b->refreshCsrf();
-    return $b->post('profile-email', ['email' => $new]);
+    return $b->post('profile-email', ['email' => $new, 'current_password' => TEST_PASSWORD]);
 }
 function confirmToken(World $w, string $to): string {
     if (!preg_match('/email-confirm&t=([A-Za-z0-9_-]+)/', $w->lastMail($to)['body'], $m)) throw new Failure('no confirm link');
@@ -238,4 +238,74 @@ test('the handicap history shows the direction of each change', function () {
     $w->app->db->exec("INSERT INTO handicap_entries (member_id, valid_from, hcpi_tenths, occasion, recorded_by, recorded_at) VALUES (?, '2026-10-01', 190, 'hoch', NULL, 1), (?, '2026-10-02', 190, 'gleich', NULL, 1)", [$id, $id]);
     $page = $w->browser()->loginAs(MEMBER)->get('profile')->body;
     foreach (['Verbessert', 'Erhöht', 'Unverändert', 'Erster Eintrag'] as $word) contains($word, $page);
+});
+
+// ── password ────────────────────────────────────────────────────
+function changePassword(Browser $b, string $current, string $new, ?string $repeat = null) {
+    $b->refreshCsrf();
+    return $b->post('profile-password', ['current_password' => $current, 'password' => $new, 'password_repeat' => $repeat ?? $new]);
+}
+
+test('changing the password needs the current one, keeps this session and ends the others', function () {
+    $w = new World();
+    $other = $w->browser()->loginAs(MEMBER);
+    $w->wait(1000);
+    $b = $w->browser()->loginAs(MEMBER);
+    same('?r=profile&pw=1', location(changePassword($b, TEST_PASSWORD, 'Neuer Abschlag am Montag')));
+    contains('Ihr Passwort ist geändert. Auf anderen Geräten sind Sie jetzt abgemeldet.', $b->get('profile', ['pw' => '1'])->body);
+    same(200, $b->get('home')->status);
+    same(302, $other->get('home')->status);
+    same(422, $w->browser()->login(MEMBER, TEST_PASSWORD)->status);
+    same('?r=home', location($w->browser()->login(MEMBER, 'Neuer Abschlag am Montag')));
+});
+
+test('a wrong current password counts as a failed attempt and blocks after ten', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(MEMBER);
+    for ($i = 0; $i < 10; $i++) {
+        $res = changePassword($b, 'Abschlag am Sonntag 8', 'Neuer Abschlag am Montag');
+        same(422, $res->status);
+        contains('Das Passwort stimmt nicht.', $res->body);
+    }
+    same(429, changePassword($b, TEST_PASSWORD, 'Neuer Abschlag am Montag')->status);
+    same(429, $w->browser(['REMOTE_ADDR' => '10.7.0.1'])->login(MEMBER)->status);
+    yes(password_verify(TEST_PASSWORD, $w->member(MEMBER)['password_hash']), 'unchanged');
+});
+
+test('the new password must follow the rules', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(MEMBER);
+    $res = changePassword($b, TEST_PASSWORD, 'kurz');
+    same(422, $res->status);
+    contains('Das Passwort braucht mindestens 12 Zeichen.', $res->body);
+    same(422, changePassword($b, TEST_PASSWORD, 'Neuer Abschlag am Montag', 'Neuer Abschlag am Dienstag')->status);
+    yes(password_verify(TEST_PASSWORD, $w->member(MEMBER)['password_hash']), 'unchanged');
+});
+
+test('a password change sends a notice and logs no password', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(MEMBER);
+    changePassword($b, TEST_PASSWORD, 'Neuer Abschlag am Montag');
+    same('password_changed', $w->lastMail(MEMBER)['kind']);
+    same(1, (int) $w->value("SELECT COUNT(*) FROM audit_log WHERE action = 'password_change'"));
+    foreach (['outbox', 'audit_log'] as $table) lacks('Neuer Abschlag am Montag', serialize($w->rows("SELECT * FROM $table")), $table);
+});
+
+test('asking for a new address needs the current password', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(MEMBER);
+    $b->refreshCsrf();
+    $res = $b->post('profile-email', ['email' => 'neu@example.org', 'current_password' => 'Abschlag am Sonntag 8']);
+    same(422, $res->status);
+    contains('Das Passwort stimmt nicht.', $res->body);
+    same(0, count($w->mailsTo('neu@example.org')));
+    same(0, (int) $w->value("SELECT COUNT(*) FROM login_requests WHERE purpose = 'email_change'"));
+    contains('autocomplete="current-password"', $b->get('profile')->body);
+});
+
+test('leaving the club removes the password', function () {
+    $w = new World();
+    $w->givePassword(MEMBER);
+    same(302, saveMember($w, $w->browser()->loginAs(BOARD), MEMBER, ['status' => 'ausgetreten'])->status);
+    same([null, null], [$w->member(MEMBER)['password_hash'], $w->member(MEMBER)['password_set_at']]);
 });

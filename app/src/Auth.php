@@ -77,6 +77,37 @@ final class Auth {
         return $this->app->sessions->create($memberId, $device);
     }
 
+    /**
+     * The current password of a logged-in member, before changing password or address.
+     * Wrong tries count against the same limits as the login, so a stolen session cannot guess it.
+     * @return string ok, wrong or blocked
+     */
+    public function verifyCurrent(array $member, string $password, string $ip): string {
+        $db = $this->app->db;
+        return $db->transaction(function () use ($db, $member, $password, $ip) {
+            $rate = $this->app->rateLimit;
+            $limits = [[$rate->bucket('pwfail', $member['email']), 10, 3600], [$rate->bucket('pwfailip', $ip), 30, 3600]];
+            if (!$rate->isFree($limits)) return 'blocked';
+            $hash = $db->value('SELECT password_hash FROM members WHERE id = ?', [$member['id']]);
+            if ($hash !== null && password_verify($password, $hash)) return 'ok';
+            $rate->record($limits);
+            return 'wrong';
+        });
+    }
+
+    /** Keeps this session, ends the others, closes every open link. Returns the notice mail to deliver. */
+    public function changePassword(array $member, string $new): ?int {
+        return $this->app->db->transaction(function () use ($member, $new) {
+            $id = (int) $member['id'];
+            $this->app->members->setPassword($id, Passwords::hash($new, $this->app->config->passwordOptions()), $this->app->now());
+            $this->app->sessions->endOthers($id, (int) $member['session_id']);
+            $this->closeRequests($id);
+            $this->app->rateLimit->clear($this->app->rateLimit->bucket('pwfail', $member['email']));
+            $this->app->audit->log('password_change', $id, $id);
+            return $this->app->mailer->queuePasswordChanged($id, $member['email']);
+        });
+    }
+
     /** Only the newest request of this browser accepts a code. */
     public function useCode(string $code, string $browserHash, string $ip, string $device): ?string {
         $db = $this->app->db;
