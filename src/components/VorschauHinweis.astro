@@ -7,12 +7,13 @@
 // die den Prototyp enthält (PROTOTYP=1, siehe alfahosting-bauen.mjs).
 import { pfad } from '../utils/url.js';
 
-const { phase, was, gebaut = false } = Astro.props;
+// schritt: Nummer im Fahrplan (.planning/2026-12-01-entscheidungen.md), leer = nicht eingeplant
+const { schritt, was, gebaut = false } = Astro.props;
 const mitPrototyp = process.env.PROTOTYP === '1';
 ---
 
 <p class="vorschau-band">
-  <strong>Vorschau &mdash; Phase {phase}:</strong> {was}
+  <strong>Vorschau, {schritt ? `Schritt ${schritt}` : 'nicht eingeplant'}:</strong> {was}
   {gebaut
     ? <Fragment>Diese Seite ist eine Attrappe &mdash; Eingaben werden nicht verarbeitet.</Fragment>
     : <Fragment>Noch nicht gebaut &mdash; Eingaben werden nicht verarbeitet.</Fragment>}

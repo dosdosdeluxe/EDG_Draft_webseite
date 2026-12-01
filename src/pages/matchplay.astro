@@ -135,56 +135,46 @@ const offeneNamen = runden
   <section class="section section--grey">
     <div class="wrap">
       <h2 class="section-title">
-        <span aria-hidden="true">&#128247;</span> Wie Ergebnisse hier hereinkommen
+        <span aria-hidden="true">&#9993;</span> Wie Ergebnisse hier hereinkommen
       </h2>
 
       <ol class="ablauf">
         <li>
           <span class="ablauf__nr" aria-hidden="true">1</span>
           <div>
-            <strong>Scorekarte abfotografieren</strong>
+            <strong>Ein Spieler meldet das Ergebnis</strong>
             <p>
-              Direkt nach der Runde, mit dem Handy, im Beisein beider Spieler.
-              Funktioniert auf iPhone und Android ohne App.
+              Nach der Runde im Mitgliederbereich: wer gewonnen hat und wie,
+              zum Beispiel 5&amp;4 oder 1 auf.
             </p>
           </div>
         </li>
         <li>
           <span class="ablauf__nr" aria-hidden="true">2</span>
           <div>
-            <strong>Die Auswertung liest die Karte aus</strong>
+            <strong>Der Gegner bestätigt</strong>
             <p>
-              Schläge pro Loch, Vorgabenverteilung nach Stroke Index, daraus
-              der Lochgewinn und das Endergebnis. Unsichere Stellen werden
-              markiert und können vor Ort korrigiert werden.
+              Er bekommt eine E-Mail und bestätigt im Mitgliederbereich. Widerspricht
+              er, entscheidet der Spielführer.
             </p>
           </div>
         </li>
         <li>
           <span class="ablauf__nr" aria-hidden="true">3</span>
           <div>
-            <strong>Beide Spieler bestätigen</strong>
-            <p>
-              Auf demselben Gerät, jeder tippt auf seinen Namen. Ohne beide
-              Bestätigungen geht nichts weiter.
-            </p>
-          </div>
-        </li>
-        <li>
-          <span class="ablauf__nr" aria-hidden="true">4</span>
-          <div>
             <strong>Der Spielführer gibt frei</strong>
             <p>
               Erst danach erscheint das Ergebnis hier im Turnierbaum, und erst
-              danach gehen die Benachrichtigungen raus.
+              danach gehen die Benachrichtigungen raus. Haben beide bestätigt,
+              erscheint es spätestens nach 24 Stunden von selbst.
             </p>
           </div>
         </li>
       </ol>
 
       <p style="margin-top:32px">
-        <a class="btn btn--ghost" href={pfad('/vorschau/matchplay-erfassen/')}>
-          Ablauf im Detail ansehen
+        <a class="btn btn--ghost" href={pfad('/vorschau/matchplay-freigabe/')}>
+          Freigabe im Detail ansehen
         </a>
       </p>
     </div>
@@ -197,10 +187,10 @@ const offeneNamen = runden
         <div>
           <h3>Die unterschriebene Karte bleibt maßgeblich</h3>
           <p>
-            Das Foto ist eine Kopie zur schnelleren Erfassung, nicht der
-            Ersatz für die Scorekarte. Die unterschriebene Karte wird wie
-            bisher beim Spielführer abgegeben. Bei Abweichungen gilt die
-            Karte, nicht der Eintrag auf dieser Seite.
+            Die Meldung im Mitgliederbereich ersetzt die Scorekarte nicht.
+            Die unterschriebene Karte wird wie bisher beim Spielführer
+            abgegeben. Bei Abweichungen gilt die Karte, nicht der Eintrag
+            auf dieser Seite.
           </p>
         </div>
       </div>

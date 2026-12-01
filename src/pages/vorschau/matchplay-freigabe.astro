@@ -26,7 +26,7 @@ const warteschlange = [
 ---
 
 <Base titel="Ergebnisse freigeben (Vorschau)">
-  <VorschauHinweis phase="3" was="So soll die Freigabe durch den Spielführer aussehen." />
+  <VorschauHinweis schritt="8" was="So soll die Freigabe durch den Spielführer aussehen." />
 
   <section class="section">
     <div class="wrap">
@@ -72,18 +72,14 @@ const warteschlange = [
 
             <div class="eintrag__koerper">
               <div class="foto" aria-hidden="true">
-                <span>&#128247;</span>
-                <p>Foto der Scorekarte</p>
+                <span>&#9993;</span>
+                <p>Gemeldet von {e.a}</p>
               </div>
 
               <div class="eintrag__daten">
                 <p class="eintrag__ergebnis">{e.ergebnis}</p>
 
                 <dl class="pruefliste">
-                  <div>
-                    <dt>Lesesicherheit</dt>
-                    <dd>{e.sicherheit === 'hoch' ? 'hoch, keine unsicheren Stellen' : 'mittel, zwei Stellen korrigiert'}</dd>
-                  </div>
                   <div>
                     <dt>{e.a}</dt>
                     <dd>{e.bestaetigtA ? '✓ bestätigt' : '✗ nicht bestätigt'}</dd>
@@ -106,7 +102,7 @@ const warteschlange = [
               {e.hinweis ? (
                 <>
                   <button class="btn btn--primary" type="button" aria-disabled="true">
-                    Karte ansehen und entscheiden
+                    Angaben ansehen und entscheiden
                   </button>
                   <button class="btn btn--ghost" type="button" aria-disabled="true">
                     Beide Spieler anrufen
