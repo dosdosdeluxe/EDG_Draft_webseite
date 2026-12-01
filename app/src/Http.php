@@ -9,8 +9,11 @@ final class Request {
     public array $post;
     public array $cookies;
     public array $server;
+    /** uploaded files as in $_FILES, only real uploads (see public/index.php) */
+    public array $files;
 
-    public function __construct(string $method, string $route, array $query = [], array $post = [], array $cookies = [], array $server = []) {
+    public function __construct(string $method, string $route, array $query = [], array $post = [], array $cookies = [], array $server = [], array $files = []) {
+        $this->files = $files;
         $this->method = $method;
         $this->route = $route;
         $this->query = $query;
@@ -21,6 +24,14 @@ final class Request {
     /** Form field or query value as a string; arrays count as empty. */
     public function input(string $name): string { return self::text($this->post[$name] ?? ''); }
     public function param(string $name): string { return self::text($this->query[$name] ?? ''); }
+    /** Contents of an uploaded file, or null if there is none or it is bigger than $max bytes ('' for an empty file). */
+    public function fileContents(string $name, int $max): ?string {
+        $f = $this->files[$name] ?? null;
+        if (!is_array($f) || ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_string($f['tmp_name'] ?? null)) return null;
+        if ((int) ($f['size'] ?? 0) > $max) return null;
+        $bytes = file_get_contents($f['tmp_name'], false, null, 0, $max + 1);
+        return is_string($bytes) && strlen($bytes) <= $max ? $bytes : null;
+    }
     /** A list field like roles[]; anything but strings is dropped. */
     public function inputList(string $name): array {
         $value = $this->post[$name] ?? [];

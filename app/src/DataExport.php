@@ -41,13 +41,15 @@ final class DataExport {
     ];
     public const EXCLUDED_TABLES = [
         'rate_events' => 'counters against abuse, only keyed hashes, kept for at most a day',
+        'import_batches' => 'upload of the board, about other people, deleted after an hour',
+        'import_rows' => 'upload of the board, about other people, deleted after an hour',
     ];
 
     private const ACTIONS = [
         'login' => 'Anmeldung', 'logout' => 'Abmeldung', 'logout_all' => 'Überall abgemeldet', 'member_change' => 'Stammdaten geändert (Verwaltung)',
         'profile_change' => 'Eigene Daten geändert', 'email_change' => 'E-Mail-Adresse geändert', 'role_change' => 'Rolle geändert',
         'handicap_add' => 'Vorgabe eingetragen', 'consent_withdraw' => 'Widerruf eingetragen', 'sessions_end' => 'Anmeldungen beendet',
-        'members_export' => 'Mitgliederliste exportiert', 'data_export' => 'Datenexport', 'password_set' => 'Passwort festgelegt', 'invite_sent' => 'Einladung verschickt', 'password_change' => 'Passwort geändert',
+        'members_export' => 'Mitgliederliste exportiert', 'data_export' => 'Datenexport', 'password_set' => 'Passwort festgelegt', 'invite_sent' => 'Einladung verschickt', 'password_change' => 'Passwort geändert', 'members_import' => 'Mitglieder importiert',
     ];
 
     /** Stored codes in words, per column. */

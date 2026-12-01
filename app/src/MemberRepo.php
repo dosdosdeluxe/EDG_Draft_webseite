@@ -60,6 +60,18 @@ final class MemberRepo {
         }));
     }
 
+    /** A new member from an import: base role only, the version starts at 1. */
+    public function create(array $f): int {
+        $this->app->db->exec('INSERT INTO members (first_name, last_name, email, phone, joined_on, status, role) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            [$f['first_name'], $f['last_name'], $f['email'], $f['phone'] === '' ? null : $f['phone'], $f['joined_on'], $f['status'], 'mitglied']);
+        return $this->app->db->lastId();
+    }
+
+    public function byEmail(string $email): ?array {
+        $m = $this->app->db->one('SELECT * FROM members WHERE email = ?', [$email]);
+        return $m ? $this->find((int) $m['id']) : null;
+    }
+
     public function emailTaken(string $email, int $exceptId): bool {
         return (bool) $this->app->db->value('SELECT 1 FROM members WHERE email = ? AND id <> ?', [$email, $exceptId]);
     }

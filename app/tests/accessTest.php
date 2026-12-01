@@ -18,6 +18,7 @@ function expectedAccess(): array {
         'POST member-export' => $admin,
         'GET home' => $self, 'POST logout' => $self, 'POST logout-all' => $self,
         'GET admin' => $board,
+        'GET members-import' => $board, 'POST members-import' => $board, 'POST members-import-apply' => $board,
         'GET members' => $board, 'GET member' => $board,
         'POST member-save' => $board, 'POST member-handicap' => $board,
         'POST member-consent-revoke' => $board, 'POST members-csv' => $board,

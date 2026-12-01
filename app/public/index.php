@@ -19,8 +19,10 @@ try {
     $app = new Edg\App(require "$private/config.php");
     $method = $_SERVER['REQUEST_METHOD'] === 'HEAD' ? 'GET' : $_SERVER['REQUEST_METHOD'];
     $route = $_GET['r'] ?? 'home';
+    // only files that really came with this request
+    $files = array_filter($_FILES, fn ($f) => is_array($f) && is_string($f['tmp_name'] ?? null) && is_uploaded_file($f['tmp_name']));
     $response = (new Edg\Router($app))->handle(new Edg\Request(
-        $method, is_string($route) ? $route : '', $_GET, $_POST, $_COOKIE, $_SERVER + ['SAPI' => PHP_SAPI]
+        $method, is_string($route) ? $route : '', $_GET, $_POST, $_COOKIE, $_SERVER + ['SAPI' => PHP_SAPI], $files
     ));
 } catch (Throwable $e) {
     error_log('edg: ' . get_class($e) . ': ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());

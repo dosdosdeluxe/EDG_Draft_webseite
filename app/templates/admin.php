@@ -1,6 +1,7 @@
 <?php namespace Edg; defined('EDG_APP') || exit;
 $tiles = [
     ['members.manage', 'members', 'Mitglieder', 'Stammdaten, Vorgaben, Einwilligungen und Zugang.'],
+    ['members.import', 'members-import', 'Mitglieder importieren', 'Die Mitgliederliste als CSV-Datei aus Excel übernehmen.'],
     ['members.manage', 'members-invite', 'Einladungen verschicken', 'An alle ohne Passwort und ohne gültige Einladung.'],
 ];
 ?>

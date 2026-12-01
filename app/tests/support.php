@@ -108,9 +108,17 @@ final class Browser {
         $fields['csrf'] = $csrf ?? $this->csrf;
         return $this->send('POST', $route, $query, $fields);
     }
-    private function send(string $method, string $route, array $query, array $post): Response {
+    /** A form with one file, like a browser sends it after the upload. */
+    public function upload(string $route, string $field, string $content, array $fields = []): Response {
+        $path = tempnam(sys_get_temp_dir(), 'edg-up');
+        file_put_contents($path, $content);
+        $fields['csrf'] = $this->csrf;
+        $files = [$field => ['name' => 'mitglieder.csv', 'tmp_name' => $path, 'size' => strlen($content), 'error' => UPLOAD_ERR_OK]];
+        try { return $this->send('POST', $route, [], $fields, $files); } finally { @unlink($path); }
+    }
+    private function send(string $method, string $route, array $query, array $post, array $files = []): Response {
         $server = array_filter($this->server, fn ($v) => $v !== null);
-        $res = (new Router($this->w->app))->handle(new Request($method, $route, $query, $post, $this->cookies, $server));
+        $res = (new Router($this->w->app))->handle(new Request($method, $route, $query, $post, $this->cookies, $server, $files));
         foreach ($res->after as $task) $task();
         foreach ($res->cookies as $c) {
             $this->cookieMeta[$c['name']] = $c;

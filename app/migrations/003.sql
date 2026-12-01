@@ -6,3 +6,24 @@ CREATE TABLE member_roles (
   PRIMARY KEY (member_id, role)
 );
 INSERT INTO member_roles (member_id, role) SELECT id, role FROM members WHERE role <> 'mitglied';
+-- checked rows of an uploaded member list, between preview and creating; deleted after an hour
+CREATE TABLE import_batches (
+  id INTEGER PRIMARY KEY,
+  created_by INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+CREATE TABLE import_rows (
+  batch_id INTEGER NOT NULL REFERENCES import_batches(id) ON DELETE CASCADE,
+  line INTEGER NOT NULL,
+  first_name TEXT NOT NULL DEFAULT '',
+  last_name TEXT NOT NULL DEFAULT '',
+  email TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '',
+  joined_on TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT '',
+  hcpi_tenths INTEGER,
+  state TEXT NOT NULL CHECK (state IN ('neu','vorhanden','fehler')),
+  problem TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (batch_id, line)
+);

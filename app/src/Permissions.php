@@ -12,6 +12,7 @@ final class Permissions {
         'self' => ['mitglied', 'redakteur', 'spielfuehrer', 'vorstand', 'admin'],
         'admin.area' => ['vorstand', 'admin'],
         'members.manage' => ['vorstand', 'admin'],
+        'members.import' => ['vorstand', 'admin'],
         'roles.assign' => ['admin'],
         'sessions.revoke' => ['admin'],
         'members.export_data' => ['admin'],
