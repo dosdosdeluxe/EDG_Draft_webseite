@@ -86,11 +86,21 @@ final class Posts {
         return Permissions::allows($member, 'posts.write') && in_array($post['status'], ['entwurf', 'abgelehnt'], true);
     }
 
+    /** Whether this member may change the post right now, judged on what is stored. */
+    public function mayEditNow(int $memberId, int $postId): bool {
+        $member = $this->app->members->find($memberId);
+        $post = $this->find($postId);
+        if (!$member || !$post) return false;
+        $member['organizes'] = $this->app->tournaments->organizerWindowOpen($memberId, $this->app->now());
+        return self::mayEdit($member, $post);
+    }
+
     /** @return string[] problems with title, text and video link */
     public static function errors(array $f): array {
         $errors = [];
         $title = trim($f['title']);
-        if (preg_match('/^[^\p{C}]{1,120}$/u', $title) !== 1) $errors[] = 'Bitte eine Überschrift angeben (eine Zeile, höchstens 120 Zeichen).';
+        // the joiner of emoji is allowed, but a title of nothing visible is not
+        if (preg_match('/^(?:[^\p{C}]|\x{200D}){1,120}$/u', $title) !== 1 || preg_match('/[^\p{C}\p{Z}]/u', $title) !== 1) $errors[] = 'Bitte eine Überschrift angeben (eine Zeile, höchstens 120 Zeichen).';
         $length = mb_strlen($f['body'], 'UTF-8');
         if (trim($f['body']) === '' || $length > 20000 || preg_match('/^[^\x00-\x08\x0b\x0c\x0e-\x1f\x7f]*$/u', $f['body']) !== 1) {
             $errors[] = 'Bitte einen Text angeben (höchstens 20.000 Zeichen).';
@@ -115,12 +125,28 @@ final class Posts {
         return $this->app->tournaments->openForOrganizer((int) $member['id'], $this->app->now());
     }
 
+    /** The token of the form of a new post, or null if there is none or it is not one of ours. */
+    public static function token(array $f): ?string {
+        $token = (string) ($f['form_token'] ?? '');
+        return preg_match('/^[a-f0-9]{32}\z/', $token) === 1 ? $token : null;
+    }
+
+    /** The post that the form with this token already made for this member. */
+    public function idOfToken(int $memberId, string $token): ?int {
+        $id = $this->app->db->value('SELECT id FROM posts WHERE author_id = ? AND form_token = ?', [$memberId, $token]);
+        return $id === null || $id === false ? null : (int) $id;
+    }
+
     /** @return int|string the id, or 'stale' if somebody saved in the meantime */
     public function save(?int $id, int $version, array $member, array $f) {
         $db = $this->app->db;
         $values = [$f['tournament_id'] === '' ? null : (int) $f['tournament_id'], trim($f['title']), $f['body'], $f['video_url'] === '' ? null : $f['video_url'], $this->app->now()];
         if ($id === null) {
-            $db->exec("INSERT INTO posts (tournament_id, title, body, video_url, updated_at, created_at, author_id, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'entwurf')",
+            $token = self::token($f);
+            // the same form sent twice: the first one made the post
+            if ($token !== null && ($known = $this->idOfToken((int) $member['id'], $token)) !== null) return $known;
+            $values[] = $token;
+            $db->exec("INSERT INTO posts (tournament_id, title, body, video_url, updated_at, form_token, created_at, author_id, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'entwurf')",
                 array_merge($values, [$this->app->now(), (int) $member['id']]));
             return $db->lastId();
         }

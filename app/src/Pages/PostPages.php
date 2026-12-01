@@ -34,7 +34,7 @@ final class PostPages {
     }
 
     private static function emptyForm(): array {
-        return ['title' => '', 'body' => '', 'video_url' => '', 'tournament_id' => '', 'version' => 0];
+        return ['title' => '', 'body' => '', 'video_url' => '', 'tournament_id' => '', 'version' => 0, 'form_token' => bin2hex(random_bytes(16))];
     }
 
     private static function formOf(array $post): array {
@@ -100,6 +100,7 @@ final class PostPages {
             'video_url' => trim($c->request->input('video_url')),
             'tournament_id' => $c->request->input('tournament_id'),
             'version' => (int) $c->request->input('version'),
+            'form_token' => $c->request->input('form_token'),
         ];
         $errors = Posts::errors($f);
         $problem = self::tournamentError($c, $post, $f['tournament_id']);
@@ -111,7 +112,7 @@ final class PostPages {
         foreach ($post ? $c->app->media->ofPost((int) $post['id']) : [] as $m) {
             if (!isset($alts[$m['id']])) continue;
             $alt = trim($alts[$m['id']]);
-            if (mb_strlen($alt, 'UTF-8') > 300 || preg_match('/^[^\p{C}]*$/u', $alt) !== 1) {
+            if (mb_strlen($alt, 'UTF-8') > 300 || preg_match('/^(?:[^\p{C}]|\x{200D})*$/u', $alt) !== 1 || ($alt !== '' && preg_match('/[^\p{C}\p{Z}]/u', $alt) !== 1)) {
                 $errors[] = 'Eine Bildbeschreibung ist eine Zeile mit höchstens 300 Zeichen.';
             }
             $typed[$m['id']] = ['alt' => $alt, 'consent' => ($ticks[$m['id']] ?? '') === '1'];
@@ -120,9 +121,15 @@ final class PostPages {
 
         $incomplete = false;
         $removed = null;
-        $id = $c->app->db->transaction(function () use ($c, $post, $f, $action, $remove, $typed, &$incomplete, &$removed) {
+        $repeated = null;
+        $id = $c->app->db->transaction(function () use ($c, $post, $f, $action, $remove, $typed, &$incomplete, &$removed, &$repeated) {
             $posts = $c->app->posts;
             $id = $post ? (int) $post['id'] : null;
+            // the same form of a new post sent again (double click, back button): the first one made the post, this one does nothing
+            if (!$post && ($token = Posts::token($f)) !== null && ($known = $posts->idOfToken((int) $c->member['id'], $token)) !== null) {
+                $repeated = $known;
+                return $known;
+            }
             // the status is only moved from what the person saw, so check it before anything is written
             if ($post && (int) $post['version'] !== $f['version']) return null;
             if ($post && $action === 'einreichen' && !in_array($post['status'], ['entwurf', 'abgelehnt'], true)) return null;
@@ -147,6 +154,10 @@ final class PostPages {
         if ($removed !== null) {
             $c->app->media->removeFiles($removed);
             $c->app->audit->log('media_delete', (int) $c->member['id'], null, "Foto {$removed['id']}");
+        }
+        if ($repeated !== null) {
+            // to the form if the person may still change the post, otherwise to the list
+            return Response::redirect(Posts::mayEdit($c->member, $c->app->posts->find($repeated)) ? "?r=post-edit&id=$repeated&ok=1" : '?r=posts');
         }
         if ($id === null) return self::conflict($c, (int) $post['id'], $f, $typed);
         if ($incomplete) return self::reopen($c, $id, self::INCOMPLETE);

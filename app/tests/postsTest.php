@@ -209,3 +209,96 @@ test('a stale save keeps everything the person typed', function () {
     contains('name="version" value="' . $now . '"', $res->body);
     same(['Stand der anderen Person', ''], [$w->value('SELECT title FROM posts WHERE id = ?', [$id]), photosOf($w, $id)[0]['alt']], 'nothing written');
 });
+
+test('a title may hold emoji with a joiner but no text direction tricks', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(EDITOR);
+    foreach (["Team \u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}", "Birdie \u{1F3CC}\u{FE0F}\u{200D}\u{2642}\u{FE0F}", "Sieg \u{1F3C6}\u{1F1E9}\u{1F1EA}"] as $title) {
+        same(302, savePost($w, $b, 'speichern', ['title' => $title])->status, $title);
+    }
+    foreach (["abc\u{202E}def", "ab\u{200B}cd", "ab\u{0007}cd", "ab\ncd"] as $title) {
+        same(422, savePost($w, $b, 'speichern', ['title' => $title])->status, bin2hex($title));
+    }
+});
+
+test('sending the form of a new post twice creates one post', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(EDITOR);
+    preg_match('/name="form_token" value="([a-f0-9]{32})"/', $b->get('post-edit')->body, $m);
+    yes(isset($m[1]), 'the form carries a token');
+    $first = savePost($w, $b, 'speichern', ['form_token' => $m[1]]);
+    $second = savePost($w, $b, 'speichern', ['form_token' => $m[1], 'title' => 'Zweiter Versuch']);
+    same(302, $first->status);
+    same(302, $second->status);
+    same(1, (int) $w->value('SELECT COUNT(*) FROM posts WHERE title LIKE ?', ['%Kronberg%']), 'one post');
+    same(0, (int) $w->value('SELECT COUNT(*) FROM posts WHERE title = ?', ['Zweiter Versuch']), 'the second one adds nothing');
+    same(location($first), location($second), 'both open the same post');
+    // a form opened later is a new post
+    preg_match('/name="form_token" value="([a-f0-9]{32})"/', $b->get('post-edit')->body, $n);
+    yes($n[1] !== $m[1], 'a fresh token for a fresh form');
+    savePost($w, $b, 'speichern', ['form_token' => $n[1], 'title' => 'Ein anderer Beitrag']);
+    same(1, (int) $w->value('SELECT COUNT(*) FROM posts WHERE title = ?', ['Ein anderer Beitrag']));
+});
+
+test('the token of somebody else does not open their post', function () {
+    $w = new World();
+    $a = $w->browser()->loginAs(EDITOR);
+    preg_match('/name="form_token" value="([a-f0-9]{32})"/', $a->get('post-edit')->body, $m);
+    savePost($w, $a, 'speichern', ['form_token' => $m[1]]);
+    $other = $w->browser()->loginAs(MEMBER);
+    $t = organizedTournament($w);
+    $w->now = berlin('2027-04-11 12:00:00');
+    $other = $w->browser()->loginAs(MEMBER);
+    same(302, savePost($w, $other, 'speichern', ['form_token' => $m[1], 'tournament_id' => (string) $t, 'title' => 'Eigener Text'])->status);
+    same(1, (int) $w->value('SELECT COUNT(*) FROM posts WHERE title = ?', ['Eigener Text']), 'own post is created');
+});
+
+test('a repeated form does not touch the post it already made', function () {
+    $w = new World();
+    $author = $w->browser()->loginAs(MEMBER);
+    $t = organizedTournament($w);
+    $w->now = berlin('2027-04-11 12:00:00');
+    $author = $w->browser()->loginAs(MEMBER);
+    preg_match('/name="form_token" value="([a-f0-9]{32})"/', $author->get('post-edit')->body, $m);
+    same(302, savePost($w, $author, 'einreichen', ['form_token' => $m[1], 'tournament_id' => (string) $t])->status);
+    $id = (int) $w->value('SELECT MAX(id) FROM posts');
+    same('wartet', postStatus($w, $id));
+    same(302, review($w, $w->browser()->loginAs(EDITOR), $id, 'ablehnen', 'Bitte kürzen')->status);
+    same('abgelehnt', postStatus($w, $id));
+    $version = (string) $w->value('SELECT version FROM posts WHERE id = ?', [$id]);
+    // back button, send again
+    $again = savePost($w, $author, 'einreichen', ['form_token' => $m[1], 'tournament_id' => (string) $t]);
+    same(302, $again->status);
+    same("?r=post-edit&id=$id&ok=1", location($again));
+    same(['abgelehnt', 'Bitte kürzen', $version], [postStatus($w, $id), $w->value('SELECT reject_reason FROM posts WHERE id = ?', [$id]), (string) $w->value('SELECT version FROM posts WHERE id = ?', [$id])]);
+});
+
+test('a title or description of invisible characters is refused', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(EDITOR);
+    foreach (["\u{200D}", "\u{200D}\u{200D}", " \u{200D} "] as $title) same(422, savePost($w, $b, 'speichern', ['title' => $title])->status, bin2hex($title));
+    $id = newPost($w, $b);
+    addPhoto($w, $b, $id);
+    same(422, savePost($w, $b, 'speichern', described($w, $id, "\u{200D}"), $id)->status);
+});
+
+test('a token with a trailing line break is not stored', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(EDITOR);
+    $token = str_repeat('a', 32);
+    savePost($w, $b, 'speichern', ['form_token' => $token . "\n"]);
+    same(null, $w->value('SELECT form_token FROM posts WHERE id = (SELECT MAX(id) FROM posts)'));
+});
+
+test('a repeated form of a post that is already handed in leads to the list, not to an error', function () {
+    $w = new World();
+    $t = organizedTournament($w);
+    $w->now = berlin('2027-04-11 12:00:00');
+    $author = $w->browser()->loginAs(MEMBER);
+    preg_match('/name="form_token" value="([a-f0-9]{32})"/', $author->get('post-edit')->body, $m);
+    $first = savePost($w, $author, 'einreichen', ['form_token' => $m[1], 'tournament_id' => (string) $t]);
+    $second = savePost($w, $author, 'einreichen', ['form_token' => $m[1], 'tournament_id' => (string) $t]);
+    same('?r=posts&ok=eingereicht', location($first));
+    same(302, $second->status);
+    same('?r=posts', location($second));
+});

@@ -27,6 +27,7 @@ $action = $post ? '?r=post-save&amp;id=' . (int) $post['id'] : '?r=post-save';
     <?php // the Enter key presses the first button of a form: it must save, never remove a photo ?>
     <button class="sr-only" type="submit" name="aktion" value="speichern" tabindex="-1" aria-hidden="true">Speichern</button>
     <input type="hidden" name="version" value="<?= (int) $f['version'] ?>">
+    <?php if (!$post): ?><input type="hidden" name="form_token" value="<?= e($f['form_token']) ?>"><?php endif ?>
     <div class="feld"><label for="title">Überschrift</label><input type="text" id="title" name="title" required maxlength="120" value="<?= e($f['title']) ?>"></div>
     <div class="feld"><label for="body">Ihr Text</label>
       <textarea id="body" name="body" required maxlength="20000" rows="12" aria-describedby="body-hinweis"><?= e($f['body']) ?></textarea>

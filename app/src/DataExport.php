@@ -26,7 +26,7 @@ final class DataExport {
             'created_at' => 'Geschrieben am', 'updated_at' => 'Geändert am', 'submitted_at' => 'Eingereicht am', 'published_at' => 'Veröffentlicht am',
             'reject_reason' => 'Ablehnungsgrund', 'reminded_at' => 'Redakteure erinnert am',
         ], 'hidden' => ['id' => 'row number', 'author_id' => 'the member', 'tournament_id' => 'shown as the tournament name', 'version' => 'technical',
-            'reviewed_by' => 'another person']],
+            'reviewed_by' => 'another person', 'form_token' => 'technical']],
         'media' => ['title' => 'Fotos (von Ihnen hochgeladen)', 'columns' => [
             'width' => 'Breite in Pixeln', 'height' => 'Höhe in Pixeln', 'bytes' => 'Größe in Byte', 'alt' => 'Bildbeschreibung',
             'consent_at' => 'Einverständnis bestätigt am', 'created_at' => 'Hochgeladen am',

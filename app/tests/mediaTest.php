@@ -319,3 +319,62 @@ test('deleting removes both files and is logged', function () {
     same(1, (int) $w->value("SELECT COUNT(*) FROM audit_log WHERE action = 'media_delete'"));
     same(404, $b->post('media-delete', [], ['id' => $m['id']])->status);
 });
+
+test('the author sees a photo that an editor added to the post', function () {
+    $w = new World();
+    $t = organizedTournament($w);
+    $w->now = berlin('2027-04-11 12:00:00');
+    $author = $w->browser()->loginAs(MEMBER);
+    $id = newPost($w, $author, 'einreichen', ['tournament_id' => (string) $t]);
+    $editor = $w->browser()->loginAs(EDITOR);
+    addPhoto($w, $editor, $id);
+    [$m] = photosOf($w, $id);
+    same(200, photoStatus($editor, (int) $m['id']));
+    same(200, photoStatus($author, (int) $m['id']), 'the author of the post');
+    same(404, photoStatus($w->browser()->loginAs(MEMBER2), (int) $m['id']), 'another member');
+    same(404, photoStatus($w->browser(), (int) $m['id']), 'anonymous');
+});
+
+test('no photo is added to a post that its author may no longer change', function () {
+    $w = new World();
+    $t = organizedTournament($w);
+    $w->now = berlin('2027-04-11 12:00:00');
+    $author = $w->browser()->loginAs(MEMBER);
+    $id = newPost($w, $author, 'speichern', ['tournament_id' => (string) $t]);
+    $authorId = (int) $w->member(MEMBER)['id'];
+    // handed in from another window while this upload was on its way
+    $w->app->posts->submit($id, (int) $w->value('SELECT version FROM posts WHERE id = ?', [$id]));
+    same('wartet', postStatus($w, $id));
+    $problem = $w->app->media->add($id, $authorId, jpegWithExif(40, 20, 1));
+    yes($problem !== null, 'refused');
+    same(0, count(photosOf($w, $id)), 'no photo on the post');
+    same(0, (int) $w->value('SELECT COUNT(*) FROM media'), 'no row');
+    same([], mediaFiles($w), 'no file left');
+    // an editor still may
+    same(null, $w->app->media->add($id, (int) $w->member(EDITOR)['id'], jpegWithExif(40, 20, 1)));
+    same(1, count(photosOf($w, $id)));
+});
+
+test('a description may hold emoji with a joiner', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(EDITOR);
+    $id = newPost($w, $b);
+    addPhoto($w, $b, $id);
+    $alt = "Team \u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}";
+    same(302, savePost($w, $b, 'speichern', described($w, $id, $alt), $id)->status);
+    same($alt, photosOf($w, $id)[0]['alt']);
+});
+
+test('sending the form of a new post with a photo twice adds the photo once', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(EDITOR);
+    preg_match('/name="form_token" value="([a-f0-9]{32})"/', $b->get('post-edit')->body, $m);
+    $before = (int) $w->value('SELECT COUNT(*) FROM posts');
+    for ($i = 0; $i < 2; $i++) {
+        $b->refreshCsrf();
+        $b->upload('post-save', 'foto', jpegWithExif(40, 20, 1), postForm(['form_token' => $m[1]]) + ['aktion' => 'foto']);
+    }
+    same($before + 1, (int) $w->value('SELECT COUNT(*) FROM posts'));
+    same(1, (int) $w->value('SELECT COUNT(*) FROM media'));
+    same(2, count(mediaFiles($w)), 'picture and preview');
+});

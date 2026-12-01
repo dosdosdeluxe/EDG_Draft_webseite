@@ -16,6 +16,7 @@ final class Media {
     public const NOT_A_PHOTO = 'Bitte ein Foto im Format JPG oder PNG wählen.';
     public const PER_DAY = 40;
     public const TOO_OFTEN = 'Sie haben heute schon sehr viele Fotos hochgeladen. Bitte versuchen Sie es morgen wieder.';
+    public const LOCKED = 'Der Beitrag wurde inzwischen eingereicht oder veröffentlicht. Das Foto wurde nicht hinzugefügt.';
     public const TOO_MANY = 'Ein Beitrag darf höchstens 10 Fotos haben.';
     private const DENY = "<IfModule mod_authz_core.c>\n  Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n  Order allow,deny\n  Deny from all\n</IfModule>\n";
 
@@ -69,7 +70,7 @@ final class Media {
 
     /**
      * The photo if this person may load it: anybody once it is complete and on a published post,
-     * otherwise only who uploaded it and who may publish.
+     * otherwise only who uploaded it, who may publish and the author of the post.
      */
     public function visibleTo(int $mediaId, ?array $member): ?array {
         $media = $this->app->db->one('SELECT * FROM media WHERE id = ?', [$mediaId]);
@@ -77,7 +78,10 @@ final class Media {
         if (self::isComplete($media) && $this->app->db->value("SELECT 1 FROM post_media pm JOIN posts p ON p.id = pm.post_id
             WHERE pm.media_id = ? AND p.status = 'veroeffentlicht' LIMIT 1", [$mediaId])) return $media;
         if ($member === null) return null;
-        return (int) $media['uploaded_by'] === (int) $member['id'] || Permissions::allows($member, 'posts.publish') ? $media : null;
+        if ((int) $media['uploaded_by'] === (int) $member['id'] || Permissions::allows($member, 'posts.publish')) return $media;
+        // the author of a post sees what an editor added to it
+        return $this->app->db->value('SELECT 1 FROM post_media pm JOIN posts p ON p.id = pm.post_id WHERE pm.media_id = ? AND p.author_id = ? LIMIT 1',
+            [$mediaId, (int) $member['id']]) ? $media : null;
     }
 
     /** width and height of the stored picture or of its preview, so that the page does not jump while loading */
@@ -110,6 +114,7 @@ final class Media {
 
     /** Processes and stores a photo for a post. Returns what is wrong, or null. */
     public function add(int $postId, int $by, string $bytes): ?string {
+        if (!$this->app->posts->mayEditNow($by, $postId)) return self::LOCKED;
         if ($this->count($postId) >= self::MAX_PER_POST) return self::TOO_MANY;
         if (!$this->allowedToday($by)) return self::TOO_OFTEN;
         $decoded = Images::decode($bytes, self::MAX_BYTES, self::MAX_PIXELS);
@@ -124,7 +129,8 @@ final class Media {
                 if (file_put_contents($this->path($media, (bool) $thumb), $jpeg) !== strlen($jpeg)) throw new \RuntimeException('media: file not written');
             }
             $problem = $this->app->db->transaction(function () use ($postId, $by, $media, $large, $images): ?string {
-                // checked again: another upload may have been faster
+                // checked again: another upload may have been faster, or the post was handed in meanwhile
+                if (!$this->app->posts->mayEditNow($by, $postId)) return self::LOCKED;
                 if ($this->count($postId) >= self::MAX_PER_POST) return self::TOO_MANY;
                 $db = $this->app->db;
                 $db->exec('INSERT INTO media (uploaded_by, file, width, height, bytes, created_at) VALUES (?, ?, ?, ?, ?, ?)',
