@@ -1,6 +1,6 @@
 # Design: Verwaltung, Rollen und Mitglieder-Import (Schritt 3)
 
-Stand 2026-12-01. Status: Entwurf, wartet auf die Entscheidungen 2, 3, 4 und 13 in `.planning/2026-12-01-entscheidungen.md`.
+Stand 2026-12-01. Status: freigegeben am 2026-12-01 („alles wie empfohlen“: mehrere Rollen ja, Vorstand schreibt keine Beiträge, Nachricht an Mitglieder in diesem Schritt).
 
 ## Ziel
 
