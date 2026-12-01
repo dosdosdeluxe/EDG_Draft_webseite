@@ -9,6 +9,8 @@ function expectedAccess(): array {
     $captain = ['spielfuehrer' => 'ok'] + $board;
     // the test sends ?id= of a member; no tournament has that id
     $captain404 = ['anon' => 'login', 'mitglied' => 'no', 'redakteur' => 'no', 'spielfuehrer' => '404', 'vorstand' => '404', 'admin' => '404'];
+    // no post has the id of a member
+    $writer404 = ['anon' => 'login', 'mitglied' => 'no', 'redakteur' => '404', 'spielfuehrer' => 'no', 'vorstand' => 'no', 'admin' => '404'];
     return [
         'GET login' => $public, 'POST login' => $public,
         'GET login-code' => $public, 'POST login-code' => $public,
@@ -28,6 +30,8 @@ function expectedAccess(): array {
         'GET my-tournaments' => $self, 'POST tournament-join' => $self, 'POST tournament-leave' => $self, 'POST tournament-entry-remove' => $captain404,
         'POST tournament-invite' => $captain404, 'POST tournament-remind' => $captain404,
         'POST tournament-csv' => $captain404,
+        'GET posts' => $self,
+        'GET post-edit' => $writer404, 'POST post-save' => $writer404, 'GET post-preview' => $writer404, 'POST post-review' => $writer404,
         'GET message-new' => $board, 'POST message-new' => $board, 'POST message-send' => $board,
         'GET unsubscribe' => $public, 'POST unsubscribe' => $public,
         'GET members-import' => $board, 'POST members-import' => $board, 'POST members-import-apply' => $board,

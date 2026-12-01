@@ -21,6 +21,16 @@ final class DataExport {
         'entries' => ['title' => 'Turnieranmeldungen', 'columns' => ['tournament' => 'Turnier', 'state' => 'Stand', 'invited_at' => 'Eingeladen am',
             'registered_at' => 'Angemeldet am', 'promoted_at' => 'Nachgerückt am', 'seq' => 'Nummer der Anmeldung'],
             'hidden' => ['tournament_id' => 'shown as the tournament name', 'member_id' => 'the member']],
+        'posts' => ['title' => 'Beiträge (von Ihnen geschrieben)', 'columns' => [
+            'title' => 'Überschrift', 'body' => 'Text', 'video_url' => 'Video-Link', 'status' => 'Stand', 'tournament' => 'Turnier',
+            'created_at' => 'Geschrieben am', 'updated_at' => 'Geändert am', 'submitted_at' => 'Eingereicht am', 'published_at' => 'Veröffentlicht am',
+            'reject_reason' => 'Ablehnungsgrund', 'reminded_at' => 'Redakteure erinnert am',
+        ], 'hidden' => ['id' => 'row number', 'author_id' => 'the member', 'tournament_id' => 'shown as the tournament name', 'version' => 'technical',
+            'reviewed_by' => 'another person']],
+        'media' => ['title' => 'Fotos (von Ihnen hochgeladen)', 'columns' => [
+            'width' => 'Breite in Pixeln', 'height' => 'Höhe in Pixeln', 'bytes' => 'Größe in Byte', 'alt' => 'Bildbeschreibung',
+            'consent_at' => 'Einverständnis bestätigt am', 'created_at' => 'Hochgeladen am',
+        ], 'hidden' => ['id' => 'row number', 'uploaded_by' => 'the member', 'file' => 'technical', 'consent_by' => 'may be another person']],
         'member_roles' => ['title' => 'Rollen', 'columns' => ['role' => 'Rolle'], 'hidden' => ['member_id' => 'the member']],
         'newsletter_drafts' => ['title' => 'Nachrichten an Mitglieder (von Ihnen geschrieben)', 'columns' => [
             'subject' => 'Betreff', 'created_at' => 'Geschrieben am', 'sent_at' => 'Verschickt am',
@@ -51,6 +61,7 @@ final class DataExport {
         ], 'hidden' => ['id' => 'row number']],
     ];
     public const EXCLUDED_TABLES = [
+        'post_media' => 'only the order of photos within posts',
         'rate_events' => 'counters against abuse, only keyed hashes, kept for at most a day',
         'tournaments' => 'the club\'s tournaments; what concerns the member is under registrations and organizers',
         'import_batches' => 'upload of the board, about other people, deleted after an hour',
@@ -63,6 +74,7 @@ final class DataExport {
         'handicap_add' => 'Vorgabe eingetragen', 'consent_withdraw' => 'Widerruf eingetragen', 'sessions_end' => 'Anmeldungen beendet',
         'members_export' => 'Mitgliederliste exportiert', 'data_export' => 'Datenexport', 'password_set' => 'Passwort festgelegt', 'invite_sent' => 'Einladung verschickt', 'password_change' => 'Passwort geändert', 'members_import' => 'Mitglieder importiert', 'message_sent' => 'Nachricht an Mitglieder verschickt', 'organizer_add' => 'Als Veranstalter eingetragen',
         'organizer_remove' => 'Als Veranstalter entfernt', 'tournament_cancel' => 'Turnier abgesagt', 'entry_remove' => 'Anmeldung durch die Turnierleitung entfernt', 'tournament_invite' => 'Turniereinladungen verschickt', 'starter_csv' => 'Starterliste heruntergeladen',
+        'post_publish' => 'Beitrag veröffentlicht', 'post_reject' => 'Beitrag abgelehnt', 'post_offline' => 'Beitrag offline genommen', 'media_delete' => 'Foto gelöscht',
     ];
 
     /** Stored codes in words, per column. */
@@ -96,6 +108,10 @@ final class DataExport {
         if ($table === 'tournament_organizers' || $table === 'entries') {
             return $app->db->all("SELECT x.*, t.name AS tournament FROM $table x JOIN tournaments t ON t.id = x.tournament_id WHERE x.member_id = ? ORDER BY t.play_date", [$id]);
         }
+        if ($table === 'posts') {
+            return $app->db->all('SELECT p.*, t.name AS tournament FROM posts p LEFT JOIN tournaments t ON t.id = p.tournament_id WHERE p.author_id = ? ORDER BY p.id', [$id]);
+        }
+        if ($table === 'media') return $app->db->all('SELECT * FROM media WHERE uploaded_by = ? ORDER BY id', [$id]);
         if ($table === 'member_avatars') return $app->db->all('SELECT * FROM member_avatars WHERE member_id = ?', [$id]);
         if ($table === 'member_roles') return $app->db->all('SELECT * FROM member_roles WHERE member_id = ? ORDER BY role', [$id]);
         if ($table === 'audit_log') {
@@ -114,9 +130,11 @@ final class DataExport {
                 $line = [];
                 foreach (array_keys($section['columns']) as $column) {
                     // "kind" means something else for mails than for consents
-                    $line[] = $table === 'outbox' && $column === 'kind'
-                        ? (self::MAIL_KINDS[$row[$column]] ?? (string) $row[$column])
-                        : self::readable($column, $row[$column], $row, $id);
+                    // and a post has its own stages, its text is shown exactly as written
+                    if ($table === 'outbox' && $column === 'kind') $line[] = self::MAIL_KINDS[$row[$column]] ?? (string) $row[$column];
+                    elseif ($table === 'posts' && $column === 'status') $line[] = Posts::STATUS[$row[$column]];
+                    elseif ($table === 'posts' && $column === 'body') $line[] = (string) $row[$column];
+                    else $line[] = self::readable($column, $row[$column], $row, $id);
                 }
                 $rows[] = $line;
             }
@@ -142,7 +160,7 @@ final class DataExport {
         if ($value === null || $value === '') return '–';
         if (isset(self::WORDS[$column])) return self::WORDS[$column][$value] ?? (string) $value;
         switch ($column) {
-            case 'at': case 'created_at': case 'expires_at': case 'used_at': case 'sent_at': case 'last_seen_at': case 'recorded_at': case 'password_set_at': case 'updated_at': case 'invited_at': case 'registered_at': case 'promoted_at':
+            case 'at': case 'created_at': case 'expires_at': case 'used_at': case 'sent_at': case 'last_seen_at': case 'recorded_at': case 'password_set_at': case 'updated_at': case 'invited_at': case 'registered_at': case 'promoted_at': case 'submitted_at': case 'published_at': case 'consent_at': case 'reminded_at':
                 return localDate((int) $value, 'd.m.Y, H:i');
             case 'joined_on': case 'valid_from': return germanDate((string) $value);
             case 'hcpi_tenths': return hcpi($value);

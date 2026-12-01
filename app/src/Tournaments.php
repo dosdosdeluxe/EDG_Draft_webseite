@@ -39,14 +39,18 @@ final class Tournaments {
     }
 
     /** Whether the member organizes a tournament that is not cancelled and whose window contains $now (Frankfurt time). */
-    public function organizerWindowOpen(int $memberId, int $now): bool {
+    public function organizerWindowOpen(int $memberId, int $now): bool { return (bool) $this->openForOrganizer($memberId, $now); }
+
+    /** The tournaments this member may write about right now. */
+    public function openForOrganizer(int $memberId, int $now): array {
         $tz = new \DateTimeZone('Europe/Berlin');
-        foreach ($this->app->db->all("SELECT t.play_date, t.end_date FROM tournament_organizers o JOIN tournaments t ON t.id = o.tournament_id
+        $open = [];
+        foreach ($this->app->db->all("SELECT t.* FROM tournament_organizers o JOIN tournaments t ON t.id = o.tournament_id
             JOIN members m ON m.id = o.member_id WHERE o.member_id = ? AND t.status <> 'abgesagt' AND m.status <> 'ausgetreten'", [$memberId]) as $t) {
             $from = (new \DateTimeImmutable($t['play_date'] . ' 00:00:00', $tz))->modify('-' . self::ORGANIZER_DAYS . ' days')->getTimestamp();
             $until = (new \DateTimeImmutable(($t['end_date'] ?? $t['play_date']) . ' 00:00:00', $tz))->modify('+' . (self::ORGANIZER_DAYS + 1) . ' days')->getTimestamp();
-            if ($now >= $from && $now < $until) return true;
+            if ($now >= $from && $now < $until) $open[] = $t;
         }
-        return false;
+        return $open;
     }
 }

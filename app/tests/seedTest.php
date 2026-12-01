@@ -21,5 +21,5 @@ test('bootstrap_admin_email adds one admin and a restart does not seed again', f
 });
 
 test('the schema version is recorded', function () {
-    same(5, (int) (new World())->value('PRAGMA user_version'));
+    same(6, (int) (new World())->value('PRAGMA user_version'));
 });

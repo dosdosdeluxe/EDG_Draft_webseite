@@ -1,0 +1,191 @@
+<?php
+function postForm(array $over = []): array {
+    return $over + ['title' => 'Ausflug nach Kronberg', 'body' => "Ein schöner Tag.\n\nAlle waren da.", 'video_url' => '', 'tournament_id' => '', 'version' => '0'];
+}
+/** Sends the post form; for an existing post the stored version is used unless one is given. */
+function savePost(World $w, Browser $b, string $aktion, array $over = [], int $id = 0) {
+    if ($id && !isset($over['version'])) $over['version'] = (string) $w->value('SELECT version FROM posts WHERE id = ?', [$id]);
+    $b->refreshCsrf();
+    return $b->post('post-save', postForm($over) + ['aktion' => $aktion], $id ? ['id' => $id] : []);
+}
+function newPost(World $w, Browser $b, string $aktion = 'speichern', array $over = []): int {
+    $res = savePost($w, $b, $aktion, $over);
+    same(302, $res->status, "new post with $aktion");
+    return (int) $w->value('SELECT MAX(id) FROM posts');
+}
+function review(World $w, Browser $b, int $id, string $aktion, string $grund = '', ?string $version = null) {
+    $b->refreshCsrf();
+    return $b->post('post-review', ['aktion' => $aktion, 'grund' => $grund,
+        'version' => $version ?? (string) $w->value('SELECT version FROM posts WHERE id = ?', [$id])], ['id' => $id]);
+}
+function postStatus(World $w, int $id): string { return $w->value('SELECT status FROM posts WHERE id = ?', [$id]); }
+/** A tournament on 2027-04-10 organized by the given member. */
+function organizedTournament(World $w, string $email = MEMBER, string $play = '2027-04-10'): int {
+    $id = $w->app->tournaments->save(null, 0, ['name' => "Turnier $play", 'play_date' => $play, 'end_date' => '', 'venue' => 'Platz',
+        'format' => '', 'capacity' => '12', 'deadline_on' => $play, 'remind' => false, 'status' => 'offen']);
+    $w->app->tournaments->setOrganizer($id, (int) $w->member($email)['id'], true);
+    return $id;
+}
+
+test('an editor publishes directly', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(EDITOR);
+    same(200, $b->get('post-edit')->status);
+    $id = newPost($w, $b, 'veroeffentlichen');
+    $p = $w->row('SELECT * FROM posts WHERE id = ?', [$id]);
+    same(['veroeffentlicht', (int) $w->member(EDITOR)['id']], [$p['status'], (int) $p['author_id']]);
+    same($w->now, (int) $p['published_at']);
+    same(1, (int) $w->value("SELECT COUNT(*) FROM audit_log WHERE action = 'post_publish'"));
+});
+
+test('an organizer can only submit, and only inside the window', function () {
+    $w = new World();
+    $t = organizedTournament($w);
+    foreach (['2027-04-02 12:00:00' => 403, '2027-04-03 00:00:00' => 200, '2027-04-17 23:59:00' => 200, '2027-04-18 00:00:00' => 403] as $when => $status) {
+        $w->now = berlin($when);
+        same($status, $w->browser()->loginAs(MEMBER)->get('post-edit')->status, $when);
+    }
+    $w->now = berlin('2027-04-11 12:00:00');
+    $b = $w->browser()->loginAs(MEMBER);
+    contains('Zur Freigabe senden', $b->get('post-edit')->body);
+    lacks('value="veroeffentlichen"', $b->get('post-edit')->body);
+    same(403, savePost($w, $b, 'veroeffentlichen', ['tournament_id' => (string) $t])->status);
+    same(422, savePost($w, $b, 'einreichen')->status, 'no tournament');
+    $other = organizedTournament($w, MEMBER2);
+    same(422, savePost($w, $b, 'einreichen', ['tournament_id' => (string) $other])->status, 'someone else\'s tournament');
+    same(0, (int) $w->value('SELECT COUNT(*) FROM posts'));
+    $id = newPost($w, $b, 'einreichen', ['tournament_id' => (string) $t]);
+    same('wartet', postStatus($w, $id));
+    same($w->now, (int) $w->value('SELECT submitted_at FROM posts WHERE id = ?', [$id]));
+});
+
+test('after the window the own list stays readable, editing does not', function () {
+    $w = new World();
+    $t = organizedTournament($w);
+    $w->now = berlin('2027-04-11 12:00:00');
+    $id = newPost($w, $w->browser()->loginAs(MEMBER), 'speichern', ['tournament_id' => (string) $t]);
+    $w->now = berlin('2027-05-01 12:00:00');
+    $b = $w->browser()->loginAs(MEMBER);
+    $list = $b->get('posts');
+    same(200, $list->status);
+    contains('Ausflug nach Kronberg', $list->body);
+    lacks('r=post-edit', $list->body);
+    contains('href="?r=posts"', $b->get('home')->body, 'link stays for the own list');
+    same(403, $b->get('post-edit', ['id' => $id])->status);
+    lacks('href="?r=posts"', $w->browser()->loginAs(MEMBER2)->get('home')->body);
+});
+
+test('a submitted post is locked for its author', function () {
+    $w = new World();
+    $t = organizedTournament($w);
+    $w->now = berlin('2027-04-11 12:00:00');
+    $b = $w->browser()->loginAs(MEMBER);
+    $id = newPost($w, $b, 'einreichen', ['tournament_id' => (string) $t]);
+    $before = $w->row('SELECT * FROM posts WHERE id = ?', [$id]);
+    same(404, savePost($w, $b, 'speichern', ['title' => 'Heimlich geändert', 'tournament_id' => (string) $t], $id)->status);
+    same(404, $b->get('post-edit', ['id' => $id])->status);
+    same(200, $b->get('post-preview', ['id' => $id])->status, 'reading is fine');
+    same($before, $w->row('SELECT * FROM posts WHERE id = ?', [$id]));
+});
+
+test('drafts of others are hidden, also from publishers; a post taken offline stays reachable', function () {
+    $w = new World();
+    $admin = $w->browser()->loginAs(ADMIN);
+    $id = newPost($w, $admin);
+    $editor = $w->browser()->loginAs(EDITOR);
+    same(404, $editor->get('post-edit', ['id' => $id])->status);
+    same(404, $editor->get('post-preview', ['id' => $id])->status);
+    same(404, review($w, $editor, $id, 'freigeben')->status);
+    lacks('Ausflug', $editor->get('posts')->body);
+    $admin->refreshCsrf();
+    savePost($w, $admin, 'veroeffentlichen', [], $id);
+    same(302, review($w, $editor, $id, 'offline')->status);
+    same('entwurf', postStatus($w, $id));
+    same(200, $editor->get('post-edit', ['id' => $id])->status);
+    contains('Ausflug', $editor->get('posts')->body);
+});
+
+test('reject needs a reason, resubmitting resets reason and reminder', function () {
+    $w = new World();
+    $t = organizedTournament($w);
+    $w->now = berlin('2027-04-11 12:00:00');
+    $b = $w->browser()->loginAs(MEMBER);
+    $id = newPost($w, $b, 'einreichen', ['tournament_id' => (string) $t]);
+    $editor = $w->browser()->loginAs(EDITOR);
+    same(422, review($w, $editor, $id, 'ablehnen', '   ')->status);
+    same(422, review($w, $editor, $id, 'ablehnen', str_repeat('x', 501))->status);
+    same('wartet', postStatus($w, $id));
+    same(302, review($w, $editor, $id, 'ablehnen', 'Bitte ohne Spitznamen.')->status);
+    same('abgelehnt', postStatus($w, $id));
+    contains('Bitte ohne Spitznamen.', $b->get('post-edit', ['id' => $id])->body);
+    $w->app->db->exec('UPDATE posts SET reminded_at = 5');
+    $w->wait(3600);
+    same(302, savePost($w, $b, 'einreichen', ['tournament_id' => (string) $t], $id)->status);
+    $p = $w->row('SELECT * FROM posts WHERE id = ?', [$id]);
+    same(['wartet', null, null, $w->now], [$p['status'], $p['reject_reason'], $p['reminded_at'], (int) $p['submitted_at']]);
+    $editor->refreshCsrf();
+    same(302, review($w, $editor, $id, 'freigeben')->status);
+    same('veroeffentlicht', postStatus($w, $id));
+    same((int) $w->member(EDITOR)['id'], (int) $w->value('SELECT reviewed_by FROM posts WHERE id = ?', [$id]));
+});
+
+test('a stale version changes nothing', function () {
+    $w = new World();
+    $t = organizedTournament($w);
+    $w->now = berlin('2027-04-11 12:00:00');
+    $id = newPost($w, $w->browser()->loginAs(MEMBER), 'einreichen', ['tournament_id' => (string) $t]);
+    $editor = $w->browser()->loginAs(EDITOR);
+    $seen = (string) $w->value('SELECT version FROM posts WHERE id = ?', [$id]);
+    same(302, savePost($w, $w->browser()->loginAs(ADMIN), 'speichern', ['title' => 'Inzwischen anders', 'tournament_id' => (string) $t], $id)->status);
+    foreach (['freigeben', 'ablehnen'] as $aktion) {
+        $res = review($w, $editor, $id, $aktion, 'Grund', $seen);
+        same(409, $res->status, $aktion);
+        contains('inzwischen geändert', $res->body);
+    }
+    same(409, savePost($w, $editor, 'speichern', ['title' => 'Überschrieben', 'version' => $seen], $id)->status);
+    same(['wartet', 'Inzwischen anders'], [postStatus($w, $id), $w->value('SELECT title FROM posts WHERE id = ?', [$id])]);
+});
+
+test('a published post cannot be saved into an invalid state', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(EDITOR);
+    $id = newPost($w, $b, 'veroeffentlichen');
+    same(422, savePost($w, $b, 'speichern', ['title' => ' '], $id)->status);
+    same(302, savePost($w, $b, 'speichern', ['title' => 'Neuer Titel'], $id)->status);
+    same(['veroeffentlicht', 'Neuer Titel'], [postStatus($w, $id), $w->value('SELECT title FROM posts WHERE id = ?', [$id])]);
+});
+
+test('post fields are checked', function () {
+    foreach (['https://youtu.be/abc', 'https://example.org/v?id=1&x=2', ''] as $url) {
+        same([], Edg\Posts::errors(postForm(['video_url' => $url])), "good '$url'");
+    }
+    foreach (['http://youtu.be/abc', 'javascript:alert(1)', 'https://a@b.de/x', 'https://a:b@c.de/', 'https:///x', 'https://youtu.be/a b',
+              "https://youtu.be/a\nb", 'https://' . str_repeat('a', 300) . '.de/', 'youtu.be/abc'] as $url) {
+        same(1, count(Edg\Posts::errors(postForm(['video_url' => $url]))), "bad '$url'");
+    }
+    foreach ([['title' => ''], ['title' => str_repeat('ä', 121)], ['title' => "zwei\nZeilen"], ['body' => ''], ['body' => str_repeat('a', 20001)], ['body' => "a\x00b"]] as $bad) {
+        same(1, count(Edg\Posts::errors(postForm($bad))), json_encode($bad));
+    }
+    same([], Edg\Posts::errors(postForm(['title' => str_repeat('ä', 120), 'body' => str_repeat('a', 20000)])));
+});
+
+test('line breaks are normalised and title and body are escaped', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(EDITOR);
+    $id = newPost($w, $b, 'speichern', ['title' => '<script>t</script>', 'body' => "<script>b</script>\r\n\r\nzwei"]);
+    same("<script>b</script>\n\nzwei", $w->value('SELECT body FROM posts WHERE id = ?', [$id]));
+    foreach (['posts', 'post-edit', 'post-preview'] as $route) lacks('<script', $b->get($route, ['id' => $id])->body, $route);
+    $res = savePost($w, $b, 'vorschau', [], $id);
+    same("?r=post-preview&id=$id", location($res));
+});
+
+test('the own posts are part of the data export', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(EDITOR);
+    newPost($w, $b, 'veroeffentlichen', ['title' => 'MEINBEITRAG']);
+    $b->refreshCsrf();
+    $html = $b->post('profile-export')->body;
+    contains('MEINBEITRAG', $html);
+    contains('Veröffentlicht', $html);
+    lacks('MEINBEITRAG', ownExport($w, MEMBER)->body);
+});

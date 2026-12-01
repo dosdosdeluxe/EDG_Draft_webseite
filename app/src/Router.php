@@ -106,6 +106,8 @@ final class Router {
         $c->member = $this->app->sessions->member($c->readCookie('session'));
         if ($c->member !== null) {
             $c->member['organizes'] = $this->app->tournaments->organizerWindowOpen((int) $c->member['id'], $this->app->now());
+            // former organizers keep the link to their own posts
+            $c->member['has_posts'] = $this->app->posts->hasPosts((int) $c->member['id']);
         }
 
         // over post_max_size PHP drops the whole form; without this the answer would be "form expired"
