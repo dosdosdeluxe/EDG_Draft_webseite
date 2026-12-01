@@ -6,6 +6,9 @@ function expectedAccess(): array {
     $self = ['anon' => 'login'] + $public;
     $board = ['anon' => 'login', 'mitglied' => 'no', 'redakteur' => 'no', 'spielfuehrer' => 'no', 'vorstand' => 'ok', 'admin' => 'ok'];
     $admin = ['vorstand' => 'no'] + $board;
+    $captain = ['spielfuehrer' => 'ok'] + $board;
+    // the test sends ?id= of a member; no tournament has that id
+    $captain404 = ['anon' => 'login', 'mitglied' => 'no', 'redakteur' => 'no', 'spielfuehrer' => '404', 'vorstand' => '404', 'admin' => '404'];
     return [
         'GET login' => $public, 'POST login' => $public,
         'GET login-code' => $public, 'POST login-code' => $public,
@@ -19,7 +22,9 @@ function expectedAccess(): array {
         'POST profile-consent' => $self, 'POST profile-export' => $self,
         'POST member-export' => $admin,
         'GET home' => $self, 'POST logout' => $self, 'POST logout-all' => $self,
-        'GET admin' => $board,
+        'GET admin' => $captain,
+        'GET tournaments' => $captain, 'GET tournament' => $captain404, 'GET tournament-edit' => $captain404,
+        'POST tournament-save' => $captain404, 'POST tournament-cancel' => $captain404, 'POST tournament-organizers' => $captain404,
         'GET message-new' => $board, 'POST message-new' => $board, 'POST message-send' => $board,
         'GET unsubscribe' => $public, 'POST unsubscribe' => $public,
         'GET members-import' => $board, 'POST members-import' => $board, 'POST members-import-apply' => $board,

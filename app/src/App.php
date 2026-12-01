@@ -15,6 +15,8 @@ final class App {
     public ImportBatches $imports;
     public Newsletter $newsletter;
     public Avatars $avatars;
+    public Tournaments $tournaments;
+    public Entries $entries;
     /** null: decided by the server's extensions (tests set it) */
     public ?bool $photoSupport = null;
     /** @var callable():int */
@@ -33,6 +35,8 @@ final class App {
         $this->imports = new ImportBatches($this);
         $this->newsletter = new Newsletter($this);
         $this->avatars = new Avatars($this);
+        $this->tournaments = new Tournaments($this);
+        $this->entries = new Entries($this);
         $this->db->migrate(__DIR__ . '/../migrations', fn () => seed($this));
     }
 

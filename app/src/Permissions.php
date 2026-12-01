@@ -10,7 +10,8 @@ final class Permissions {
     private const RANK = ['mitglied' => 1, 'redakteur' => 1, 'spielfuehrer' => 2, 'vorstand' => 3, 'admin' => 4];
     private const RIGHTS = [
         'self' => ['mitglied', 'redakteur', 'spielfuehrer', 'vorstand', 'admin'],
-        'admin.area' => ['vorstand', 'admin'],
+        'admin.area' => ['spielfuehrer', 'vorstand', 'admin'],
+        'tournaments.manage' => ['spielfuehrer', 'vorstand', 'admin'],
         'members.manage' => ['vorstand', 'admin'],
         'members.import' => ['vorstand', 'admin'],
         'members.message' => ['vorstand', 'admin'],

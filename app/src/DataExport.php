@@ -16,6 +16,11 @@ final class DataExport {
         ], 'hidden' => ['version' => 'technical counter against overwriting', 'password_hash' => 'secret']],
         'member_avatars' => ['title' => 'Avatar', 'columns' => ['motif' => 'Motiv', 'updated_at' => 'Gewählt am'],
             'hidden' => ['member_id' => 'the member', 'image' => 'own photo, shown below the tables as a picture']],
+        'tournament_organizers' => ['title' => 'Veranstalter von Turnieren', 'columns' => ['tournament' => 'Turnier'],
+            'hidden' => ['tournament_id' => 'shown as the tournament name', 'member_id' => 'the member']],
+        'entries' => ['title' => 'Turnieranmeldungen', 'columns' => ['tournament' => 'Turnier', 'state' => 'Stand', 'invited_at' => 'Eingeladen am',
+            'registered_at' => 'Angemeldet am', 'promoted_at' => 'Nachgerückt am', 'seq' => 'Nummer der Anmeldung'],
+            'hidden' => ['tournament_id' => 'shown as the tournament name', 'member_id' => 'the member']],
         'member_roles' => ['title' => 'Rollen', 'columns' => ['role' => 'Rolle'], 'hidden' => ['member_id' => 'the member']],
         'newsletter_drafts' => ['title' => 'Nachrichten an Mitglieder (von Ihnen geschrieben)', 'columns' => [
             'subject' => 'Betreff', 'created_at' => 'Geschrieben am', 'sent_at' => 'Verschickt am',
@@ -47,6 +52,7 @@ final class DataExport {
     ];
     public const EXCLUDED_TABLES = [
         'rate_events' => 'counters against abuse, only keyed hashes, kept for at most a day',
+        'tournaments' => 'the club\'s tournaments; what concerns the member is under registrations and organizers',
         'import_batches' => 'upload of the board, about other people, deleted after an hour',
         'import_rows' => 'upload of the board, about other people, deleted after an hour',
     ];
@@ -55,7 +61,8 @@ final class DataExport {
         'login' => 'Anmeldung', 'logout' => 'Abmeldung', 'logout_all' => 'Überall abgemeldet', 'member_change' => 'Stammdaten geändert (Verwaltung)',
         'profile_change' => 'Eigene Daten geändert', 'email_change' => 'E-Mail-Adresse geändert', 'role_change' => 'Rolle geändert',
         'handicap_add' => 'Vorgabe eingetragen', 'consent_withdraw' => 'Widerruf eingetragen', 'sessions_end' => 'Anmeldungen beendet',
-        'members_export' => 'Mitgliederliste exportiert', 'data_export' => 'Datenexport', 'password_set' => 'Passwort festgelegt', 'invite_sent' => 'Einladung verschickt', 'password_change' => 'Passwort geändert', 'members_import' => 'Mitglieder importiert', 'message_sent' => 'Nachricht an Mitglieder verschickt',
+        'members_export' => 'Mitgliederliste exportiert', 'data_export' => 'Datenexport', 'password_set' => 'Passwort festgelegt', 'invite_sent' => 'Einladung verschickt', 'password_change' => 'Passwort geändert', 'members_import' => 'Mitglieder importiert', 'message_sent' => 'Nachricht an Mitglieder verschickt', 'organizer_add' => 'Als Veranstalter eingetragen',
+        'organizer_remove' => 'Als Veranstalter entfernt', 'tournament_cancel' => 'Turnier abgesagt',
     ];
 
     /** Stored codes in words, per column. */
@@ -85,6 +92,9 @@ final class DataExport {
     private static function rows(App $app, string $table, int $id): array {
         if ($table === 'members') return $app->db->all('SELECT * FROM members WHERE id = ?', [$id]);
         if ($table === 'newsletter_drafts') return $app->db->all('SELECT * FROM newsletter_drafts WHERE created_by = ? ORDER BY id', [$id]);
+        if ($table === 'tournament_organizers' || $table === 'entries') {
+            return $app->db->all("SELECT x.*, t.name AS tournament FROM $table x JOIN tournaments t ON t.id = x.tournament_id WHERE x.member_id = ? ORDER BY t.play_date", [$id]);
+        }
         if ($table === 'member_avatars') return $app->db->all('SELECT * FROM member_avatars WHERE member_id = ?', [$id]);
         if ($table === 'member_roles') return $app->db->all('SELECT * FROM member_roles WHERE member_id = ? ORDER BY role', [$id]);
         if ($table === 'audit_log') {
@@ -131,12 +141,13 @@ final class DataExport {
         if ($value === null || $value === '') return '–';
         if (isset(self::WORDS[$column])) return self::WORDS[$column][$value] ?? (string) $value;
         switch ($column) {
-            case 'at': case 'created_at': case 'expires_at': case 'used_at': case 'sent_at': case 'last_seen_at': case 'recorded_at': case 'password_set_at': case 'updated_at':
+            case 'at': case 'created_at': case 'expires_at': case 'used_at': case 'sent_at': case 'last_seen_at': case 'recorded_at': case 'password_set_at': case 'updated_at': case 'invited_at': case 'registered_at': case 'promoted_at':
                 return localDate((int) $value, 'd.m.Y, H:i');
             case 'joined_on': case 'valid_from': return germanDate((string) $value);
             case 'hcpi_tenths': return hcpi($value);
             case 'status': return MemberRepo::STATUS[$value];
             case 'role': return Permissions::ROLES[$value];
+            case 'state': return Entries::STATE[$value] ?? (string) $value;
             case 'motif': return Avatars::MOTIFS[$value] ?? (string) $value;
             case 'color_profile': return MemberRepo::COLOR_PROFILES[$value] ?? (string) $value;
             case 'action': return self::ACTIONS[$value] ?? (string) $value;

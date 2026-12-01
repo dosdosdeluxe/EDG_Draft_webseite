@@ -20,5 +20,9 @@ test('the navigation leads board and admin to the administration, nobody else', 
         contains('href="?r=admin"', $b->get('home')->body);
         contains('href="?r=admin"', $b->get('profile')->body);
     }
-    foreach ([MEMBER, EDITOR, CAPTAIN] as $email) lacks('href="?r=admin"', $w->browser()->loginAs($email)->get('home')->body, $email);
+    foreach ([MEMBER, EDITOR] as $email) lacks('href="?r=admin"', $w->browser()->loginAs($email)->get('home')->body, $email);
+    // the captain manages tournaments there, but sees no member numbers
+    $captain = $w->browser()->loginAs(CAPTAIN)->get('admin')->body;
+    contains('href="?r=tournaments"', $captain);
+    lacks('ohne Passwort und ohne Einladung', $captain);
 });
