@@ -13,7 +13,9 @@ function expectedAccess(): array {
         'GET password-forgot' => $public, 'POST password-forgot' => $public,
         'GET password-set' => $public, 'POST password-set' => $public,
         'GET email-confirm' => $public, 'POST email-confirm' => $public,
-        'GET profile' => $self, 'POST profile-save' => $self, 'POST profile-email' => $self, 'POST profile-password' => $self, 'POST profile-colors' => $self, 'POST profile-avatar' => $self, 'POST profile-avatar-remove' => $self,
+        'GET profile' => $self, 'POST profile-save' => $self, 'POST profile-email' => $self, 'POST profile-password' => $self, 'POST profile-colors' => $self, 'POST profile-avatar' => $self, 'POST profile-avatar-remove' => $self, 'POST profile-photo' => $self,
+        // logged in without a photo: nothing to deliver
+        'GET avatar' => ['anon' => 'login', 'mitglied' => '404', 'redakteur' => '404', 'spielfuehrer' => '404', 'vorstand' => '404', 'admin' => '404'],
         'POST profile-consent' => $self, 'POST profile-export' => $self,
         'POST member-export' => $admin,
         'GET home' => $self, 'POST logout' => $self, 'POST logout-all' => $self,

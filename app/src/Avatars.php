@@ -33,8 +33,94 @@ final class Avatars {
             [$memberId, $motif, $this->app->now()]);
     }
 
+    public function setPhoto(int $memberId, string $jpeg): void {
+        $this->app->db->exec('INSERT OR REPLACE INTO member_avatars (member_id, motif, image, updated_at) VALUES (?, NULL, ?, ?)',
+            [$memberId, $jpeg, $this->app->now()]);
+    }
+
+    public function photo(int $memberId): ?string {
+        $image = $this->app->db->value('SELECT image FROM member_avatars WHERE member_id = ? AND image IS NOT NULL', [$memberId]);
+        return is_string($image) ? $image : null;
+    }
+
     public function remove(int $memberId): void {
         $this->app->db->exec('DELETE FROM member_avatars WHERE member_id = ?', [$memberId]);
+    }
+
+    public const MAX_BYTES = 5 * 1024 * 1024;
+    public const MAX_PIXELS = 25000000;
+    public const SIZE = 256;
+    public const NOT_A_PHOTO = 'Bitte ein Foto im Format JPG oder PNG wählen.';
+    public const TOO_BIG = 'Das Foto ist zu groß (höchstens 5 MB und 25 Megapixel).';
+
+    /** Whether this server can turn and re-encode photos. */
+    public static function photoToolsPresent(): bool {
+        return function_exists('imagecreatefromstring') && function_exists('imagejpeg') && function_exists('imagecopyresampled')
+            && function_exists('exif_read_data');
+    }
+
+    /**
+     * Upright, cut to the middle square, 256 x 256, transparency white, re-encoded as JPEG.
+     * Type and size come from the file header before anything is decoded; the original is not kept.
+     * @return array{jpeg:?string,error:?string}
+     */
+    public static function process(string $bytes): array {
+        if (strlen($bytes) > self::MAX_BYTES) return ['jpeg' => null, 'error' => self::TOO_BIG];
+        // only JPEG or PNG by their first bytes, before any decoder sees the file
+        if (strncmp($bytes, "\xFF\xD8\xFF", 3) !== 0 && strncmp($bytes, "\x89PNG\r\n\x1a\n", 8) !== 0) {
+            return ['jpeg' => null, 'error' => self::NOT_A_PHOTO];
+        }
+        try { $info = @getimagesizefromstring($bytes); } catch (\Throwable $e) { $info = false; }
+        if (!$info || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG], true) || $info[0] < 1 || $info[1] < 1) {
+            return ['jpeg' => null, 'error' => self::NOT_A_PHOTO];
+        }
+        $pixels = $info[0] * $info[1];
+        if ($pixels > self::MAX_PIXELS || !self::memoryFor($pixels)) return ['jpeg' => null, 'error' => self::TOO_BIG];
+        try { $img = @imagecreatefromstring($bytes); } catch (\Throwable $e) { $img = false; }
+        if (!$img) return ['jpeg' => null, 'error' => self::NOT_A_PHOTO];
+        if ($info[2] === IMAGETYPE_JPEG) $img = self::upright($img, $bytes);
+        $w = imagesx($img);
+        $h = imagesy($img);
+        $side = min($w, $h);
+        $out = imagecreatetruecolor(self::SIZE, self::SIZE);
+        imagefill($out, 0, 0, imagecolorallocate($out, 255, 255, 255));
+        imagecopyresampled($out, $img, 0, 0, intdiv($w - $side, 2), intdiv($h - $side, 2), self::SIZE, self::SIZE, $side, $side);
+        ob_start();
+        imagejpeg($out, null, 85);
+        return ['jpeg' => (string) ob_get_clean(), 'error' => null];
+    }
+
+    /** A decoded image takes about 4 bytes per pixel, turning it needs a second copy. */
+    private static function memoryFor(int $pixels): bool {
+        $need = $pixels * 8 + 16 * 1024 * 1024;
+        $limit = self::bytes((string) ini_get('memory_limit'));
+        if ($limit > 0 && $limit < $need + memory_get_usage()) {
+            @ini_set('memory_limit', (string) max(256 * 1024 * 1024, $need + memory_get_usage()));
+            $limit = self::bytes((string) ini_get('memory_limit'));
+        }
+        return $limit <= 0 || $limit >= $need + memory_get_usage();
+    }
+
+    private static function bytes(string $value): int {
+        $n = (int) $value;
+        $unit = strtolower(substr(trim($value), -1));
+        return $unit === 'g' ? $n << 30 : ($unit === 'm' ? $n << 20 : ($unit === 'k' ? $n << 10 : $n));
+    }
+
+    /** Applies the EXIF orientation of a phone photo. */
+    private static function upright($img, string $bytes) {
+        $stream = fopen('php://memory', 'r+');
+        fwrite($stream, $bytes);
+        rewind($stream);
+        try { $exif = @exif_read_data($stream); } catch (\Throwable $e) { $exif = false; }
+        fclose($stream);
+        $orientation = is_array($exif) ? (int) ($exif['Orientation'] ?? 1) : 1;
+        // imagerotate turns counter-clockwise
+        $turn = [3 => 180, 5 => -90, 6 => -90, 7 => 90, 8 => 90][$orientation] ?? 0;
+        if ($turn !== 0) $img = imagerotate($img, $turn, 0);
+        if (in_array($orientation, [2, 5, 7], true)) imageflip($img, IMG_FLIP_HORIZONTAL);
+        if ($orientation === 4) imageflip($img, IMG_FLIP_VERTICAL);
+        return $img;
     }
 
     /** Decorative: the name always stands next to it. */

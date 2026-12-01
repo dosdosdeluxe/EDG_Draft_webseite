@@ -29,5 +29,9 @@
 </table>
 </div>
 <?php endforeach ?>
+<?php if ($photo !== null): ?>
+<h2>Ihr Foto</h2>
+<img src="data:image/jpeg;base64,<?= e($photo) ?>" alt="Ihr Avatar-Foto" width="256" height="256">
+<?php endif ?>
 </body>
 </html>

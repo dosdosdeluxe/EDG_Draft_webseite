@@ -15,6 +15,8 @@ final class App {
     public ImportBatches $imports;
     public Newsletter $newsletter;
     public Avatars $avatars;
+    /** null: decided by the server's extensions (tests set it) */
+    public ?bool $photoSupport = null;
     /** @var callable():int */
     private $clock;
 
@@ -34,6 +36,7 @@ final class App {
         $this->db->migrate(__DIR__ . '/../migrations', fn () => seed($this));
     }
 
+    public function photosSupported(): bool { return $this->photoSupport ?? Avatars::photoToolsPresent(); }
     public function now(): int { return ($this->clock)(); }
     public function today(): string { return localDate($this->now(), 'Y-m-d'); }
     public static function randomToken(): string { return rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '='); }

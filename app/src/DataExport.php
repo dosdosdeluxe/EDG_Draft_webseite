@@ -71,7 +71,9 @@ final class DataExport {
     public static function download(Context $c, int $memberId): Response {
         // logged first, so that the file names its own creation
         $c->app->audit->log('data_export', (int) $c->member['id'], $memberId);
-        $body = View::partial('export', ['sections' => self::collect($c->app, $memberId), 'date' => localDate($c->app->now())]);
+        $photo = $c->app->avatars->photo($memberId);
+        $body = View::partial('export', ['sections' => self::collect($c->app, $memberId), 'date' => localDate($c->app->now()),
+            'photo' => $photo === null ? null : base64_encode($photo)]);
         return new Response(200, $body, [
             'Content-Type' => 'text/html; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="meine-daten-' . $c->app->today() . '.html"',

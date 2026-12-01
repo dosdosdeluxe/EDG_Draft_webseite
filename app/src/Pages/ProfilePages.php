@@ -17,6 +17,7 @@ final class ProfilePages {
             'mailSent' => $c->request->param('mail') === '1',
             'passwordChanged' => $c->request->param('pw') === '1',
             'avatar' => $c->app->avatars->of((int) $me['id']),
+            'photosSupported' => $c->app->photosSupported(),
         ], $status);
     }
 
@@ -85,6 +86,23 @@ final class ProfilePages {
         if (!isset(Avatars::MOTIFS[$motif])) return self::page($c, ['Dieses Motiv gibt es nicht.'], 422);
         $c->app->avatars->setMotif((int) $c->member['id'], $motif);
         return Response::redirect('?r=profile&ok=1');
+    }
+
+    public static function photo(Context $c): Response {
+        if (!$c->app->photosSupported()) return $c->message(404, 'Seite nicht gefunden', 'Diese Seite gibt es nicht.');
+        $bytes = $c->request->fileContents('foto', Avatars::MAX_BYTES);
+        $tooBig = (int) ($c->request->files['foto']['size'] ?? 0) > Avatars::MAX_BYTES;
+        $result = $bytes === null ? ['jpeg' => null, 'error' => $tooBig ? Avatars::TOO_BIG : Avatars::NOT_A_PHOTO] : Avatars::process($bytes);
+        if ($result['error'] !== null) return self::page($c, [$result['error']], 422);
+        $c->app->avatars->setPhoto((int) $c->member['id'], $result['jpeg']);
+        return Response::redirect('?r=profile&ok=1');
+    }
+
+    /** Only the own photo; the address carries no member id. */
+    public static function avatarImage(Context $c): Response {
+        $jpeg = $c->app->avatars->photo((int) $c->member['id']);
+        if ($jpeg === null) return $c->message(404, 'Seite nicht gefunden', 'Diese Seite gibt es nicht.');
+        return new Response(200, $jpeg, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'private, max-age=86400']);
     }
 
     public static function removeAvatar(Context $c): Response {

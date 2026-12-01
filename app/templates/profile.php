@@ -52,6 +52,18 @@
       </fieldset>
       <button class="btn btn--primary" type="submit">Motiv speichern</button>
     </form>
+    <?php if ($photosSupported): ?>
+    <form method="post" action="?r=profile-photo" enctype="multipart/form-data" class="app-unterformular">
+      <?= $csrfField ?>
+      <h3>Oder ein eigenes Foto</h3>
+      <div class="feld">
+        <label for="foto">Foto (JPG oder PNG)</label>
+        <input type="file" id="foto" name="foto" accept="image/jpeg,image/png" required aria-describedby="foto-hilfe">
+        <p class="hilfe" id="foto-hilfe">Höchstens 5 MB. Das Bild wird gedreht, quadratisch zugeschnitten und verkleinert; Standort und andere Angaben aus dem Foto werden entfernt. Prototyp: bitte nur Testbilder ohne Personen.</p>
+      </div>
+      <button class="btn btn--ghost" type="submit">Foto hochladen</button>
+    </form>
+    <?php endif ?>
     <?php if ($avatar): ?>
     <form method="post" action="?r=profile-avatar-remove" class="app-knoepfe">
       <?= $csrfField ?><button class="btn btn--ghost" type="submit">Avatar entfernen</button>

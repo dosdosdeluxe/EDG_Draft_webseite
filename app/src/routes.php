@@ -30,6 +30,8 @@ function routes(): array {
         'POST profile-colors' => ['self', [$profile, 'colors']],
         'POST profile-avatar' => ['self', [$profile, 'avatar']],
         'POST profile-avatar-remove' => ['self', [$profile, 'removeAvatar']],
+        'POST profile-photo' => ['self', [$profile, 'photo']],
+        'GET avatar' => ['self', [$profile, 'avatarImage']],
         'POST profile-consent' => ['self', [$profile, 'consent']],
         'POST profile-export' => ['self', [$profile, 'export']],
         'POST member-export' => ['members.export_data', [$members, 'exportData']],
