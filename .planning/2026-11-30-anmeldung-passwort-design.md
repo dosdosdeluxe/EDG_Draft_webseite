@@ -92,6 +92,13 @@ Spätere Migrationen (Avatar, Turniere und weitere) nehmen die nächste freie Nu
 - Massenversand an echte Adressen über `mail()` bei Alfahosting ist ungeprüft (Grenzen, Spam-Einstufung). Für den Echtbetrieb ist ohnehin SMTP nötig.
 - Die Mailtexte (Einladung, Zurücksetzen, Hinweis) sind Entwürfe.
 
+## Nachträge aus der Prüfung (2026-12-01)
+
+- Grenzen für „Passwort vergessen“ zählen je Adresse und IP (3 in 15 Minuten, 10 am Tag), dazu höchstens 30 Mails je Adresse und Tag. So kann ein Fremder von einer IP aus die Links eines Mitglieds nicht aufbrauchen.
+- Anmeldecodes haben eigene Zähler und werden von „Passwort vergessen“ nicht blockiert.
+- Ändert die Verwaltung die Adresse, wird auch das Passwort gelöscht. Danach ist eine Einladung an die neue Adresse möglich.
+- Bleibendes Risiko: Wer 10 falsche Passwörter je Stunde schickt, sperrt die Anmeldung einer Adresse. Das Mitglied kommt über „Passwort vergessen“ wieder hinein, die neue Sitzung hält 90 Tage. Zehn falsche aktuelle Passwörter im Profil sperren ebenso, das ist gewollt.
+
 ## Entscheidet beim Bauen Claude
 
 Namen von Routen, Klassen und Spalten, Aufteilung der Dateien, die genaue Sperrliste, Wortlaut der Seiten.
