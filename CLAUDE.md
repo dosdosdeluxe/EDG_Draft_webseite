@@ -85,9 +85,11 @@ Jede davon steht hier, weil sie schon einmal gebrochen wurde.
 
 ## Mitglieder-Prototyp (`app/`, PHP + SQLite, ohne JavaScript)
 
-Plan: `.planning/PLAN-PHASE2.md`. Fertig sind Etappe 1 (Anmeldung ohne Passwort,
-Testpostfach, Mitgliederverwaltung) und Etappe 2 (Profil, Adressänderung,
-Einwilligungen, Datenexport). **Nur erfundene Daten, nie Echtbetrieb** ohne
+Plan: `.planning/PLAN-PHASE2.md`, Fahrplan in `.planning/2026-12-01-entscheidungen.md`.
+Fertig sind Etappe 1 (Testpostfach, Mitgliederverwaltung), Etappe 2 (Profil,
+Adressänderung, Einwilligungen, Datenexport) und die Anmeldung mit Passwort
+(Einladung, „Passwort vergessen?“, Code per Mail für Vorstand und Admin, Design in
+`.planning/2026-11-30-anmeldung-passwort-design.md`). **Nur erfundene Daten, nie Echtbetrieb** ohne
 die Punkte unter "Risiken" im Plan.
 
 - Rechte stehen je Route in `app/src/routes.php`, geprüft wird nur in
@@ -104,6 +106,8 @@ die Punkte unter "Risiken" im Plan.
 - Die App landet nur im Entwurfspaket, nie in `dist/`, `docs/` oder im Livepaket.
   `PROTOTYP=1` setzt nur `alfahosting-bauen.mjs` (Entwurf) und der lokale Start.
 - `app/tools/probe.php` ist der Servertest: hochladen, einmal aufrufen, löschen.
+- Kein Passwort in Seed, Testdaten oder Paket. `TEST_PASSWORD` und `password_cost => 4`
+  gibt es nur in den Tests (Wegwerf-Datenbanken). Passwörter werden nie getrimmt.
 
 ## Prüfen vor dem Abhaken
 

@@ -121,7 +121,7 @@ $locked = $identityEditable ? '' : ' readonly aria-describedby="rang-hinweis"';
   <form method="post" action="?r=member-sessions-end&amp;id=<?= $id ?>" class="app-karte">
     <?= $csrfField ?>
     <h2>Anmeldungen</h2>
-    <p>Meldet dieses Mitglied auf allen Geräten ab und macht offene Anmeldelinks ungültig.</p>
+    <p>Meldet dieses Mitglied auf allen Geräten ab und macht offene Links zum Festlegen des Passworts ungültig.</p>
     <button class="btn btn--ghost" type="submit">Alle Anmeldungen beenden</button>
   </form>
   <?php endif ?>

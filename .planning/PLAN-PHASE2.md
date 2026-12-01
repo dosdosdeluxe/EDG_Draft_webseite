@@ -101,11 +101,15 @@ entries(tournament_id, member_id, state: eingeladen|platz|warteliste|abgesagt, i
 
 ## 7. Anmeldung und Sicherheit
 
-- Jede eingegebene Adresse (auch unbekannt oder ausgetreten) bekommt eine Anfrage-Zeile, ein Vor-Login-Cookie und dieselbe Code-Seite. Versand nach der Antwort, wo `fastcgi_finish_request` verfügbar ist.
-- 32-Byte-Token nur als SHA-256 gespeichert, 6-stelliger Code (`random_int`) nur als HMAC mit Geheimnis aus der Konfiguration. Beide 30 Minuten gültig.
-- Mail-Scanner: GET zeigt nur die Kontoadresse (so fällt ein untergeschobener fremder Link auf) und „Jetzt anmelden“. Erst POST verbraucht den Token, atomar (`WHERE token_hash=? AND used_at IS NULL AND expires_at>?`, genau eine geänderte Zeile), und schließt die anderen offenen Anfragen.
-- Code-Raten: nur die neueste Anfrage desselben Browsers, 5 Versuche (in der Transaktion gezählt), 10 Fehlversuche je Adresse und Tag, 30 je IP und Stunde.
-- Versandlimits: je Adresse 3 pro 15 Minuten und 10 pro Tag, je IP 20 pro Stunde, gesamt 200 pro Stunde. Schlüssel als HMAC, IP aus `REMOTE_ADDR`.
+**Seit 2026-12-01 mit Passwort** (Design: `2026-11-30-anmeldung-passwort-design.md`). Die Anmeldung per Link und Zahlencode ohne Passwort ist entfallen.
+
+- Anmeldung mit E-Mail-Adresse und Passwort. Jeder Fehler bekommt dieselbe Antwort, auch für unbekannte, ausgetretene und passwortlose Adressen (der Server rechnet dann trotzdem einen Hash). Fehlversuche: 10 je Adresse und Stunde, 30 je IP und Stunde, gezählt auch für unbekannte Adressen; ein neues Passwort hebt die Sperre der Adresse auf.
+- Vorstand und Admin geben zusätzlich einen 6-stelligen Code aus einer Mail ein: 10 Minuten gültig, nur im selben Browser, 5 Versuche, 10 Fehlversuche je Adresse und Tag, 30 je IP und Stunde.
+- Passwörter: mindestens 12 Zeichen, höchstens 64 und 72 Byte, keine Pflicht zu Sonderzeichen, Sperrliste und kein eigener Name. Gespeichert nur mit `password_hash` (bcrypt), bei der Anmeldung erneuert, wenn veraltet.
+- Einladung durch Vorstand und Admin (einzeln oder alle ohne Passwort), Link 14 Tage gültig. „Passwort vergessen?“ für jede Adresse mit derselben Antwort, Link 60 Minuten gültig. Beide führen auf dieselbe Seite; GET zeigt nur die Kontoadresse, erst POST verbraucht den Link atomar. Nach jedem neuen Passwort enden alle anderen Anmeldungen, offene Links werden ungültig, eine Mail meldet die Änderung.
+- Adresswechsel und Passwortwechsel im Profil nur mit dem aktuellen Passwort. Wer austritt, verliert den Passwort-Hash.
+- 32-Byte-Token nur als SHA-256 gespeichert, Codes nur als HMAC mit Geheimnis aus der Konfiguration.
+- Versandlimits für „Passwort vergessen“: je Adresse 3 pro 15 Minuten und 10 pro Tag, je IP 20 pro Stunde, gesamt 200 pro Stunde. Schlüssel als HMAC, IP aus `REMOTE_ADDR`.
 - Sitzung: neuer gehashter Token, fest 90 Tage. Cookie mit `__Secure-`, `Secure`, `HttpOnly`, `SameSite=Lax`, Pfad der App (nur unter `php -S` ohne Präfix und `Secure`). Abmelden per POST, „überall abmelden“, Widerruf durch Admin, automatisch bei Austritt oder Adressänderung.
 - CSRF-Token an Sitzung oder Vor-Login-Cookie, dazu Origin-Prüfung. Links in Mails aus `base_url` der Konfiguration, nie aus dem Host-Header.
 - Header: CSP `default-src 'none'` (erlaubt eigene Bilder, Schriften, Formulare und Styles, auch inline wegen Astro), `frame-ancestors 'none'`, no-store, noindex, `Referrer-Policy: same-origin` (bei `no-referrer` senden Formulare `Origin: null`).
@@ -155,7 +159,7 @@ entries(tournament_id, member_id, state: eingeladen|platz|warteliste|abgesagt, i
 
 ### Etappe 3: Turnier
 - Zuerst Tests: Regeln, 12 parallele Prozesse auf 3 Plätze, Einwilligung, Erinnerung mit gestellter Uhr, CSV byte-genau, Playwright-Import in das echte Tool (`#player-import`, Pfad aus Umgebungsvariable, das Tool nie ins Repo kopieren)
-- `002.sql`, `Tournament.php`, `Reminder.php`, `StarterCsv.php`, Seiten für Turnierleitung und Mitglieder
+- Migration mit der nächsten freien Nummer, `Tournament.php`, `Reminder.php`, `StarterCsv.php`, Seiten für Turnierleitung und Mitglieder
 - Testdaten: vergangene Turniere und ein offenes mit relativen Daten. Danach Spalte „Turniere {Jahr}“ und Auswahl „noch nicht gespielt“
 
 ### Korrektur Starterlisten-Tool (Teil von Etappe 3, streichbar)

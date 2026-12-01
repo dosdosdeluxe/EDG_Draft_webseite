@@ -90,8 +90,9 @@ Der Zugang steht nur in der Fußzeile, nicht in der Hauptnavigation.
 
 ## Mitglieder-Prototyp
 
-Unter `app/` liegt ein Prototyp mit **erfundenen Daten**: Anmeldung per E-Mail-Link
-(ohne Passwort), Testpostfach, Mitgliederprofil mit Einwilligungen und Datenexport sowie
+Unter `app/` liegt ein Prototyp mit **erfundenen Daten**: Anmeldung mit E-Mail-Adresse
+und Passwort (Vorstand und Admin zusätzlich mit Code per Mail), Einladung,
+„Passwort vergessen?“, Testpostfach, Mitgliederprofil mit Einwilligungen und Datenexport sowie
 Mitgliederverwaltung. Er ist in PHP mit SQLite
 geschrieben, kommt ohne JavaScript aus und gehört nur in den passwortgeschützten
 Dev-Bereich. Für den Echtbetrieb ist er nicht gedacht. Stand und Grenzen stehen in
@@ -105,7 +106,9 @@ npm run pruefen:app
 ```
 
 Testkonten: `h.wagner@example.org` (Admin), `k.petersen@example.org` (Vorstand),
-`a.berger@example.org` (Mitglied). Die E-Mails landen im Testpostfach der App.
+`a.berger@example.org` (Mitglied). Sie haben kein Passwort: Auf der Anmeldeseite
+„Passwort vergessen?“ wählen, den Link im Testpostfach öffnen und ein Passwort
+festlegen. Die E-Mails landen im Testpostfach der App.
 Zurücksetzen: Ordner `var/` löschen.
 
 Ist kein PHP installiert, genügt PHP WebAssembly in einem Ordner außerhalb des

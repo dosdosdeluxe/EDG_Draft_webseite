@@ -11,48 +11,45 @@ import { pfad } from '../../utils/url.js';
     <div class="wrap schmal">
       <h1>Mitglieder-Anmeldung</h1>
       <p class="einleitung">
-        Sie brauchen kein Passwort. Geben Sie Ihre E-Mail-Adresse ein, wir
-        schicken Ihnen einen Link zum Anmelden.
+        Melden Sie sich mit Ihrer E-Mail-Adresse und Ihrem Passwort an.
       </p>
 
       <div class="formular-karte">
         <div class="feld">
-          <label for="mail">Ihre E-Mail-Adresse</label>
-          <input
-            type="email"
-            id="mail"
-            value="vorname.name@beispiel.de"
-            readonly
-            aria-describedby="mail-hilfe"
-          />
+          <label for="mail">E-Mail-Adresse</label>
+          <input type="email" id="mail" value="vorname.name@beispiel.de" readonly aria-describedby="mail-hilfe" />
           <p class="hilfe" id="mail-hilfe">
             Die Adresse, die dem Verein vorliegt. Wenn Sie nicht sicher sind,
             welche das ist, fragen Sie beim Vorstand nach.
           </p>
         </div>
+        <div class="feld">
+          <label for="pw">Passwort</label>
+          <input type="text" id="pw" value="" readonly />
+        </div>
 
         <button class="btn btn--primary breit" type="button" aria-disabled="true">
-          Anmeldelink anfordern
+          Anmelden
         </button>
+        <p style="margin-top:16px"><a href="#vergessen">Passwort vergessen?</a></p>
       </div>
 
-      <h2 class="zwischen">Wie es danach weitergeht</h2>
+      <h2 class="zwischen">So kommen Sie hinein</h2>
 
       <ol class="ablauf">
         <li>
           <span class="ablauf__nr" aria-hidden="true">1</span>
           <div>
-            <strong>Sie bekommen eine E-Mail</strong>
-            <p>Meist innerhalb einer Minute. Falls nicht, schauen Sie bitte im
-            Spam-Ordner nach.</p>
+            <strong>Sie bekommen eine Einladung</strong>
+            <p>Der Verein schickt Ihnen eine E-Mail mit einem Link. Er gilt 14 Tage.</p>
           </div>
         </li>
         <li>
           <span class="ablauf__nr" aria-hidden="true">2</span>
           <div>
-            <strong>Sie tippen auf den Link in der E-Mail</strong>
-            <p>Damit sind Sie angemeldet. In der E-Mail steht zusätzlich ein
-            sechsstelliger Zahlencode, falls der Link nicht funktioniert.</p>
+            <strong>Sie legen Ihr Passwort selbst fest</strong>
+            <p>Mindestens 12 Zeichen. Am leichtesten zu merken ist ein kurzer Satz,
+            zum Beispiel drei Wörter.</p>
           </div>
         </li>
         <li>
@@ -65,14 +62,13 @@ import { pfad } from '../../utils/url.js';
         </li>
       </ol>
 
-      <div class="note" style="margin-top:36px">
+      <div class="note" id="vergessen" style="margin-top:36px">
         <span class="note__icon" aria-hidden="true">&#128161;</span>
         <div>
-          <h3>Warum kein Passwort?</h3>
+          <h3>Passwort vergessen?</h3>
           <p>
-            Weil fast alle Rückfragen bei Vereinsseiten vergessene Passwörter
-            betreffen. Was es nicht gibt, kann man nicht vergessen &mdash; und
-            es kann auch nicht gestohlen werden.
+            Dann fordern Sie auf der Anmeldeseite einen Link an und legen ein
+            neues Passwort fest. Dafür müssen Sie niemanden im Verein fragen.
           </p>
         </div>
       </div>
