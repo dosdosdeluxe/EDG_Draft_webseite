@@ -47,6 +47,7 @@ function routes(): array {
         'POST tournament-entry-remove' => ['tournaments.manage', [TournamentPages::class, 'removeEntry']],
         'POST tournament-invite' => ['tournaments.manage', [TournamentPages::class, 'invite']],
         'POST tournament-remind' => ['tournaments.manage', [TournamentPages::class, 'remind']],
+        'POST tournament-csv' => ['tournaments.manage', [TournamentPages::class, 'csv']],
         'GET my-tournaments' => ['self', [TournamentPages::class, 'myTournaments']],
         'POST tournament-join' => ['self', [TournamentPages::class, 'join']],
         'POST tournament-leave' => ['self', [TournamentPages::class, 'leave']],

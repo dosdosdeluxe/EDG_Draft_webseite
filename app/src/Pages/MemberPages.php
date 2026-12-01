@@ -4,10 +4,12 @@ defined('EDG_APP') || exit;
 
 final class MemberPages {
     public static function list(Context $c): Response {
-        $filter = ['q' => trim($c->request->param('q')), 'status' => $c->request->param('status'), 'band' => $c->request->param('band')];
+        $filter = ['q' => trim($c->request->param('q')), 'status' => $c->request->param('status'), 'band' => $c->request->param('band'),
+            'gespielt' => $c->request->param('gespielt') === 'nein' ? 'nein' : ''];
         $all = $c->app->members->all();
         return $c->page('members', 'Mitgliederverwaltung', [
-            'members' => $c->app->members->search($filter['q'], $filter['status'], $filter['band']),
+            'members' => $c->app->members->search($filter['q'], $filter['status'], $filter['band'], $filter['gespielt']),
+            'year' => substr($c->app->today(), 0, 4),
             'filter' => $filter,
             'total' => count($all),
             'counts' => array_count_values(array_column($all, 'status')),

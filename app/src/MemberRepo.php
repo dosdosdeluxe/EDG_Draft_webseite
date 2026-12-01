@@ -34,12 +34,16 @@ final class MemberRepo {
     }
 
     public function all(): array {
+        $today = $this->app->today();
         $byMember = [];
         foreach ($this->app->db->all('SELECT member_id, role FROM member_roles') as $r) $byMember[(int) $r['member_id']][] = $r['role'];
         return array_map(function (array $m) use ($byMember) {
             $m['roles'] = Permissions::sortRoles($byMember[(int) $m['id']] ?? []);
             return $m;
-        }, $this->app->db->all('SELECT m.*, ' . self::CURRENT . ' AS hcpi_tenths FROM members m ORDER BY last_name, first_name'));
+        }, $this->app->db->all('SELECT m.*, ' . self::CURRENT . " AS hcpi_tenths,
+            (SELECT COUNT(*) FROM entries e JOIN tournaments t ON t.id = e.tournament_id WHERE e.member_id = m.id AND e.state = 'platz'
+             AND t.status <> 'abgesagt' AND t.play_date >= ? AND t.play_date < ?) AS played
+            FROM members m ORDER BY last_name, first_name", [substr($today, 0, 4) . '-01-01', $today]));
     }
 
     /** Extra roles, highest first. */
@@ -48,8 +52,9 @@ final class MemberRepo {
     }
 
     /** Filtering happens in PHP: SQLite compares umlauts case sensitively. */
-    public function search(string $q, string $status, string $band): array {
-        return array_values(array_filter($this->all(), function (array $m) use ($q, $status, $band): bool {
+    public function search(string $q, string $status, string $band, string $played = ''): array {
+        return array_values(array_filter($this->all(), function (array $m) use ($q, $status, $band, $played): bool {
+            if ($played === 'nein' && (int) $m['played'] > 0) return false;
             if ($q !== '' && mb_stripos($m['first_name'] . ' ' . $m['last_name'] . ' ' . $m['email'], $q, 0, 'UTF-8') === false) return false;
             if (isset(self::STATUS[$status]) && $m['status'] !== $status) return false;
             if (!isset(self::BANDS[$band])) return true;

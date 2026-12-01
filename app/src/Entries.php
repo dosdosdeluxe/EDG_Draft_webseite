@@ -211,6 +211,26 @@ final class Entries {
         return 'Erinnerung fällig ab ' . germanDate(self::reminderFrom($t)) . ', beim nächsten Aufruf der App';
     }
 
+    /**
+     * The players with a place, for the import of the starter list tool: no header (it would become a player),
+     * no quotes (they would stay), ";" between 10 fields, "Last, First", HCPI with a point, sorted by HCPI.
+     */
+    public function starterCsv(int $tournamentId): string {
+        $rows = $this->app->db->all("SELECT m.first_name, m.last_name,
+            (SELECT hcpi_tenths FROM handicap_entries h WHERE h.member_id = m.id ORDER BY h.valid_from DESC, h.id DESC LIMIT 1) AS hcpi
+            FROM entries e JOIN members m ON m.id = e.member_id WHERE e.tournament_id = ? AND e.state = 'platz'", [$tournamentId]);
+        usort($rows, fn ($a, $b) => [$a['hcpi'] === null, (int) $a['hcpi'], $a['last_name'], $a['first_name']]
+            <=> [$b['hcpi'] === null, (int) $b['hcpi'], $b['last_name'], $b['first_name']]);
+        // the tool splits on tab first, then ";", so neither may appear in a value
+        $clean = fn (string $s): string => str_replace(["\t", ';', "\r", "\n", '"'], '', $s);
+        $csv = '';
+        foreach ($rows as $r) {
+            $hcpi = $r['hcpi'] === null ? '' : number_format((int) $r['hcpi'] / 10, 1, '.', '');
+            $csv .= implode(';', [$clean($r['last_name']) . ', ' . $clean($r['first_name']), '', '', $hcpi, '', '', '', '', '', '']) . "\n";
+        }
+        return $csv;
+    }
+
     /** Open tournaments from today on, with the member's own entry and the place on the waiting list. */
     public function forMember(int $memberId): array {
         return $this->app->db->all("SELECT t.*, e.state AS my_state, e.seq AS my_seq,

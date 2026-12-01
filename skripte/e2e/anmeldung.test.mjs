@@ -4,6 +4,7 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { appStarten, webOrdnerBauen } from '../app-local.mjs';
 import { anmelden, codeEingeben, farbprofil, KONTEN, linkAnfordern, passwortSetzen, TESTFOTO, TESTPASSWORT } from '../app-pages.mjs';
@@ -253,6 +254,44 @@ test('review: the focus ring is visible in the dark scheme', async () => {
   const farbe = await seite.locator('#email').evaluate((el) => getComputedStyle(el).outlineColor);
   assert.equal(farbe, 'rgb(245, 197, 24)', 'Fokusring im Dunkelmodus in Gold');
   await kontext.close();
+});
+
+// Pfad zum echten Starterlisten-Tool (eigenes Projekt, nie ins Repository kopieren); ohne Pfad übersprungen.
+test('the starter CSV imports into the real starter list tool', { skip: !process.env.STARTERLISTEN_TOOL }, async () => {
+  const { seite } = await neueSeite();
+  await anmelden(seite, app.url, KONTEN.spielfuehrer);
+  await seite.goto(`${app.url}?r=tournament-edit`);
+  await seite.fill('#name', 'Teststart');
+  await seite.fill('#play_date', '2027-05-01');
+  await seite.fill('#venue', 'Testplatz');
+  await seite.fill('#capacity', '2');
+  await seite.fill('#deadline_on', '2027-04-25');
+  await seite.selectOption('#status', 'offen');
+  await seite.getByRole('button', { name: 'Turnier speichern' }).click();
+  await seite.waitForURL(/r=tournament&id=\d+/);
+  const turnier = seite.url();
+  for (const email of ['p.schmitt@example.org', 'r.maurer@example.org']) {
+    const m = await neueSeite();
+    await anmelden(m.seite, app.url, email);
+    await m.seite.goto(`${app.url}?r=my-tournaments`);
+    await m.seite.locator('article', { hasText: 'Teststart' }).getByRole('button', { name: /^Anmelden/ }).click();
+    await m.seite.waitForURL(/ok=platz/);
+  }
+  await seite.goto(turnier);
+  const [download] = await Promise.all([seite.waitForEvent('download'), seite.getByRole('button', { name: 'Starterliste als CSV herunterladen' }).click()]);
+  const csv = readFileSync(await download.path());
+  const tool = await (await browser.newContext()).newPage();
+  await tool.goto(pathToFileURL(process.env.STARTERLISTEN_TOOL).href);
+  await tool.setInputFiles('#player-file', { name: 'starterliste.csv', mimeType: 'text/csv', buffer: csv });
+  await tool.click('#import-players-btn');
+  // the tool reads the file asynchronously and reports in #import-players-status
+  await tool.waitForFunction(() => document.getElementById('import-players-status').textContent.trim() !== '', null, { timeout: 5000 });
+  const meldung = await tool.locator('#import-players-status').innerText();
+  assert.equal(await tool.locator('#pool-count').innerText(), '2', meldung);
+  const pool = await tool.locator('#pool-list').innerText();
+  assert.match(pool, /Schmitt, P\./);
+  assert.match(pool, /Maurer, R\./);
+  await tool.context().close();
 });
 
 test('with mail switched off there is no mailbox', async () => {

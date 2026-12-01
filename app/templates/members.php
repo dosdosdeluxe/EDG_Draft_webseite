@@ -21,6 +21,10 @@
       <option value="">Alle</option>
       <?php foreach (MemberRepo::BANDS as $key => $label): ?><option value="<?= e($key) ?>"<?= $filter['band'] === $key ? ' selected' : '' ?>><?= e($label) ?></option><?php endforeach ?>
     </select></div>
+    <div class="feld"><label for="gespielt">Turniere <?= e($year) ?></label><select id="gespielt" name="gespielt">
+      <option value="">Alle</option>
+      <option value="nein"<?= $filter['gespielt'] === 'nein' ? ' selected' : '' ?>>Noch nicht gespielt</option>
+    </select></div>
     <button class="btn btn--primary" type="submit">Filtern</button>
   </form>
 
@@ -28,7 +32,7 @@
 
   <div class="table-scroll" role="region" tabindex="0" aria-label="Mitgliederliste, seitlich scrollbar">
     <table class="app-tabelle">
-      <thead><tr><th scope="col">Name</th><th scope="col">Vorgabe</th><th scope="col">E-Mail</th><th scope="col">Mitglied seit</th><th scope="col">Rolle</th><th scope="col">Status</th></tr></thead>
+      <thead><tr><th scope="col">Name</th><th scope="col">Vorgabe</th><th scope="col">E-Mail</th><th scope="col">Mitglied seit</th><th scope="col">Rolle</th><th scope="col">Status</th><th scope="col">Turniere <?= e($year) ?></th></tr></thead>
       <tbody>
       <?php foreach ($members as $m): ?>
         <tr data-member="<?= (int) $m['id'] ?>">
@@ -38,9 +42,10 @@
           <td><?= e(substr($m['joined_on'], 0, 4)) ?></td>
           <td><?= e(Permissions::label($m)) ?></td>
           <td><?= self::partial('status', ['status' => $m['status']]) ?></td>
+          <td class="gespielt"><?= (int) $m['played'] ?></td>
         </tr>
       <?php endforeach ?>
-      <?php if (!$members): ?><tr><td colspan="6">Kein Mitglied passt zu diesem Filter.</td></tr><?php endif ?>
+      <?php if (!$members): ?><tr><td colspan="7">Kein Mitglied passt zu diesem Filter.</td></tr><?php endif ?>
       </tbody>
     </table>
   </div>

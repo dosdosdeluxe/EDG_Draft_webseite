@@ -126,6 +126,16 @@ final class TournamentPages {
         return $response;
     }
 
+    public static function csv(Context $c): Response {
+        $t = self::target($c);
+        if (!$t) return self::notFound($c);
+        $c->app->audit->log('starter_csv', (int) $c->member['id'], null, $t['name']);
+        return new Response(200, $c->app->entries->starterCsv((int) $t['id']), [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="starterliste-' . $t['play_date'] . '.csv"',
+        ]);
+    }
+
     public static function removeEntry(Context $c): Response {
         $t = self::target($c);
         if (!$t) return self::notFound($c);
