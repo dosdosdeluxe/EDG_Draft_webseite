@@ -15,6 +15,10 @@ final class DataExport {
             'password_set_at' => 'Passwort festgelegt am',
         ], 'hidden' => ['version' => 'technical counter against overwriting', 'password_hash' => 'secret']],
         'member_roles' => ['title' => 'Rollen', 'columns' => ['role' => 'Rolle'], 'hidden' => ['member_id' => 'the member']],
+        'newsletter_drafts' => ['title' => 'Nachrichten an Mitglieder (von Ihnen geschrieben)', 'columns' => [
+            'subject' => 'Betreff', 'created_at' => 'Geschrieben am', 'sent_at' => 'Verschickt am',
+        ], 'hidden' => ['id' => 'row number', 'created_by' => 'the author', 'body' => 'the text went to many members, it is in their mails',
+            'with_dormant' => 'technical']],
         'handicap_entries' => ['title' => 'Vorgabenverlauf', 'columns' => [
             'valid_from' => 'Gültig ab', 'hcpi_tenths' => 'Vorgabe', 'occasion' => 'Anlass',
             'recorded_by' => 'Eingetragen von', 'recorded_at' => 'Eingetragen am',
@@ -74,6 +78,7 @@ final class DataExport {
 
     private static function rows(App $app, string $table, int $id): array {
         if ($table === 'members') return $app->db->all('SELECT * FROM members WHERE id = ?', [$id]);
+        if ($table === 'newsletter_drafts') return $app->db->all('SELECT * FROM newsletter_drafts WHERE created_by = ? ORDER BY id', [$id]);
         if ($table === 'member_roles') return $app->db->all('SELECT * FROM member_roles WHERE member_id = ? ORDER BY role', [$id]);
         if ($table === 'audit_log') {
             return $app->db->all('SELECT * FROM audit_log WHERE actor_id = ? OR subject_member_id = ? ORDER BY id', [$id, $id]);

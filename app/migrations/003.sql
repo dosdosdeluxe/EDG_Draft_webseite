@@ -27,3 +27,13 @@ CREATE TABLE import_rows (
   problem TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (batch_id, line)
 );
+-- a message to members between preview and sending; sent_at makes the second send a no-op
+CREATE TABLE newsletter_drafts (
+  id INTEGER PRIMARY KEY,
+  created_by INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+  subject TEXT NOT NULL,
+  body TEXT NOT NULL,
+  with_dormant INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  sent_at INTEGER
+);

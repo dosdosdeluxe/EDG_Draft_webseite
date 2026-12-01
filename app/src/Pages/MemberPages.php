@@ -186,7 +186,7 @@ final class MemberPages {
             if (in_array('admin', $old, true) && !in_array('admin', $roles, true) && $c->app->members->adminCount($id) === 0) return 'last-admin';
             if (!$c->app->members->setRoles($id, (int) $c->request->input('version'), $roles)) return 'stale';
             // a session started without the code must not gain board or admin rights
-            if (array_diff(array_intersect($roles, Auth::SECOND_FACTOR_ROLES), $old)) $c->app->sessions->endAll($id);
+            if (array_intersect($roles, Auth::SECOND_FACTOR_ROLES) && !array_intersect($old, Auth::SECOND_FACTOR_ROLES)) $c->app->sessions->endAll($id);
             $c->app->audit->log('role_change', (int) $c->member['id'], $id,
                 implode(',', $old ?: ['mitglied']) . ' > ' . implode(',', $roles ?: ['mitglied']));
             return null;

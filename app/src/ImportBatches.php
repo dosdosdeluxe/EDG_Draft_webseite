@@ -24,6 +24,11 @@ final class ImportBatches {
         });
     }
 
+    /** Runs on every POST, so that nothing outlives its hour for long. */
+    public function purgeExpired(): void {
+        $this->app->db->exec('DELETE FROM import_batches WHERE expires_at <= ?', [$this->app->now()]);
+    }
+
     /** Only the uploader's own batch, and only while it is valid. */
     public function rows(int $id, int $by): ?array {
         $ok = $this->app->db->value('SELECT 1 FROM import_batches WHERE id = ? AND created_by = ? AND expires_at > ?', [$id, $by, $this->app->now()]);

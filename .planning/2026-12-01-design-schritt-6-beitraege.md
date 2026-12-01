@@ -44,6 +44,10 @@ Migration mit der nächsten freien Nummer: `posts` (Autor, optional Turnier, Tit
 
 Rechte samt Zeitfenster, Freigabeablauf, Upload mit echten Handyfotos (hochkant, mit Standort) lokal: Ausrichtung stimmt, Standort ist weg. axe hell und dunkel, 320 px, kein `<script>`.
 
+## Vorher zu klären: „nur von oben ändern“ (aus der Prüfung von Schritt 3)
+
+Adresse und Status eines anderen darf heute ändern, wer im Rang höher steht (Vorstand über Redakteur). Sobald Redakteure in diesem Schritt eigene Rechte bekommen, die der Vorstand nicht hat, könnte ein Vorstand die Adresse eines Redakteurs auf seine eigene ändern, ein Passwort setzen und so Beiträge schreiben. Vorschlag: Die Identität einer Person darf nur ändern, wer Admin ist oder alle Rechte dieser Person selbst hat und noch mehr. Die Prüfung rechnet das aus der Rechtetabelle, statt aus dem Rang.
+
 ## Risiken
 
 - Fotos von Personen sind das größte Datenschutzrisiko der Website. Der Haken ersetzt keine echte Einwilligung, er erinnert nur daran.

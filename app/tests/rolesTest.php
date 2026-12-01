@@ -90,3 +90,14 @@ test('becoming board or admin ends the open sessions, so the code is asked next 
     same(302, $member->get('home')->status, 'promoted to the board: logged out');
     same(200, $editor->get('home')->status, 'no board or admin role: stays logged in');
 });
+
+test('review: an admin who also becomes board stays logged in, and the code follows the roles', function () {
+    $w = new World();
+    $admin = $w->browser()->loginAs(ADMIN);
+    same(302, setRoles($w, $admin, ADMIN, ['admin', 'vorstand'])->status);
+    same(200, $admin->get('home')->status, 'already had a role that needs the code');
+    // the code depends on the roles, not on the main role column
+    $w->app->db->exec("UPDATE members SET role = 'mitglied' WHERE email = ?", [BOARD]);
+    $w->givePassword(BOARD);
+    same('?r=login-code', location($w->browser()->login(BOARD)));
+});

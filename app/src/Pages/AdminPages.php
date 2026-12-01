@@ -37,11 +37,13 @@ final class AdminPages {
                 ? 'Die Datei ist zu groß (höchstens 1 MB und 2000 Zeilen).' : 'Bitte eine CSV-Datei auswählen.', 'rows' => []]
             : MemberImport::parse($bytes, $c->app->today());
         if ($parsed['error'] !== null) return self::importView($c, ['error' => $parsed['error']], 422);
+        // A real member list must not end up in the prototype, not even in the preview store.
+        $foreign = count(array_filter($parsed['rows'], fn ($r) => Config::isValidEmail($r['email']) && !$c->app->config->isAllowedMemberEmail($r['email'])));
+        if ($foreign > 0) {
+            return self::importView($c, ['error' => "$foreign Zeilen haben Adressen, die im Prototyp nicht erlaubt sind (nur @example.org). Nichts wurde gespeichert."], 422);
+        }
         $rows = array_map(function (array $r) use ($c) {
             if ($r['state'] !== 'neu') return $r;
-            if (!$c->app->config->isAllowedMemberEmail($r['email'])) {
-                return ['state' => 'fehler', 'problem' => 'Im Prototyp sind nur Adressen mit @example.org erlaubt.'] + $r;
-            }
             $existing = $c->app->members->byEmail($r['email']);
             return $existing ? ['state' => 'vorhanden', 'problem' => self::differences($existing, $r)] + $r : $r;
         }, $parsed['rows']);
@@ -78,9 +80,9 @@ final class AdminPages {
         return $errors;
     }
 
-    private static function messageView(Context $c, array $form, array $errors = [], bool $preview = false, int $status = 200): Response {
-        return $c->page('newsletter', 'Nachricht an Mitglieder', ['form' => $form, 'errors' => $errors, 'preview' => $preview,
-            'count' => $preview ? count($c->app->newsletter->recipients($form['ruhende'])) : 0], $status);
+    private static function messageView(Context $c, array $form, array $errors = [], int $draft = 0, int $status = 200): Response {
+        return $c->page('newsletter', 'Nachricht an Mitglieder', ['form' => $form, 'errors' => $errors, 'preview' => $draft > 0, 'draft' => $draft,
+            'count' => $draft > 0 ? count($c->app->newsletter->recipients($form['ruhende'])) : 0], $status);
     }
 
     public static function messageNew(Context $c): Response {
@@ -90,17 +92,19 @@ final class AdminPages {
     public static function messagePreview(Context $c): Response {
         $form = self::messageForm($c);
         $errors = self::messageErrors($form);
-        return $errors ? self::messageView($c, $form, $errors, false, 422) : self::messageView($c, $form, [], true);
+        if ($errors) return self::messageView($c, $form, $errors, 0, 422);
+        $draft = $c->app->newsletter->draft((int) $c->member['id'], $form['subject'], $form['body'], $form['ruhende']);
+        return self::messageView($c, $form, [], $draft);
     }
 
-    /** The recipients are read again here: a withdrawal after the preview counts. */
+    /** Sends the stored draft once; the recipients are read again here, so a withdrawal after the preview counts. */
     public static function messageSend(Context $c): Response {
-        $form = self::messageForm($c);
-        $errors = self::messageErrors($form);
-        if ($errors) return self::messageView($c, $form, $errors, false, 422);
-        $mails = $c->app->newsletter->send($form['subject'], $form['body'], $form['ruhende'], (int) $c->member['id']);
-        $response = Response::redirect('?r=admin&nachricht=' . count($mails));
-        foreach (array_filter($mails) as $mail) $response->after[] = fn () => $c->app->mailer->deliver($mail);
+        $id = $c->request->input('draft');
+        $result = preg_match('/^[1-9]\d{0,9}$/', $id) ? $c->app->newsletter->send((int) $id, (int) $c->member['id']) : 'gone';
+        if ($result === 'gone') return $c->message(410, 'Vorschau nicht mehr vorhanden', 'Diese Nachricht gibt es nicht mehr. Bitte schreiben Sie sie neu.');
+        if ($result === 'sent') return $c->message(409, 'Schon verschickt', 'Diese Nachricht ist schon verschickt. Sie geht nicht ein zweites Mal hinaus.');
+        $response = Response::redirect('?r=admin&nachricht=' . count($result));
+        foreach (array_filter($result) as $mail) $response->after[] = fn () => $c->app->mailer->deliver($mail);
         return $response;
     }
 

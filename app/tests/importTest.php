@@ -74,15 +74,14 @@ test('faulty rows are named with their line and none of them is created', functi
         . "Falscher;Status;fs@example.org;weg;;\n"
         . "Zu;Hoch;zh@example.org;;99;\n"
         . "Doppelt;Eins;gut@example.org;;;\n"
-        . "Echte;Domain;jemand@gmail.com;;;\n"
         . "Kein;Datum;kd@example.org;;;31.02.2020\n"
         . ";Ohne Vorname;ov@example.org;;;\n";
     $batch = batchOf(importFile($w, $b, $csv));
     $page = $b->get('members-import', ['batch' => $batch])->body;
     foreach (['Zeile 3', 'Keine gültige E-Mail-Adresse.', 'Zeile 4', 'Status muss aktiv, ruhend oder ausgetreten sein.',
               'Zeile 5', 'Handicap nicht lesbar (zum Beispiel 18,4).', 'Zeile 6', 'Diese Adresse steht weiter oben schon.',
-              'Zeile 7', 'Im Prototyp sind nur Adressen mit @example.org erlaubt.', 'Zeile 8', 'Eintritt nicht lesbar (Jahr oder TT.MM.JJJJ).',
-              'Zeile 9', 'Bitte einen Vornamen angeben (höchstens 60 Zeichen).', '1 Mitglieder anlegen'] as $text) contains($text, $page);
+              'Zeile 7', 'Eintritt nicht lesbar (Jahr oder TT.MM.JJJJ).',
+              'Zeile 8', 'Bitte einen Vornamen angeben (höchstens 60 Zeichen).', '1 Mitglieder anlegen'] as $text) contains($text, $page);
     applyImport($b, $batch);
     same(31, (int) $w->value('SELECT COUNT(*) FROM members'));
     $gut = $w->member('gut@example.org');
@@ -117,4 +116,23 @@ test('a preview belongs to its uploader and expires after an hour', function () 
     $b->get('members-import');
     same(410, $b->post('members-import-apply', ['batch' => $batch])->status);
     same(30, (int) $w->value('SELECT COUNT(*) FROM members'));
+});
+
+test('review: a file with addresses the prototype does not allow is refused and nothing of it is stored', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(BOARD);
+    $res = importFile($w, $b, "Vorname;Nachname;E-Mail;Telefon\nEchte;Person;echte.person@gmail.com;0170 123\nGut;Zeile;gut@example.org;\n");
+    same(422, $res->status);
+    contains('1 Zeilen haben Adressen, die im Prototyp nicht erlaubt sind (nur @example.org). Nichts wurde gespeichert.', $res->body);
+    lacks('echte.person', $res->body);
+    same(0, (int) $w->value('SELECT COUNT(*) FROM import_rows'));
+});
+
+test('review: an expired preview is deleted with the next form sent by anyone', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(BOARD);
+    batchOf(importFile($w, $b, "Vorname;Nachname;E-Mail\nA;B;ab@example.org\n"));
+    $w->wait(3601);
+    $w->browser()->requestReset(MEMBER);
+    same(0, (int) $w->value('SELECT COUNT(*) FROM import_rows') + (int) $w->value('SELECT COUNT(*) FROM import_batches'));
 });

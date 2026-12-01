@@ -1,7 +1,11 @@
 <?php
 const NEWS = ['subject' => 'Saisonabschluss', 'body' => "Liebe Mitglieder,\nam Samstag feiern wir den Saisonabschluss.", 'ruhende' => ''];
 function previewMessage(Browser $b, array $f = NEWS) { $b->get('message-new'); return $b->post('message-new', $f); }
-function sendMessage(Browser $b, array $f = NEWS) { $b->refreshCsrf(); return $b->post('message-send', $f); }
+function draftOf($res): string {
+    if (!preg_match('/name="draft" value="(\d+)"/', $res->body, $m)) throw new Failure('no draft in preview');
+    return $m[1];
+}
+function sendMessage(Browser $b, array $f = NEWS) { return $b->post('message-send', ['draft' => draftOf(previewMessage($b, $f))]); }
 function recipients(World $w, string $statuses): int {
     return (int) $w->value("SELECT COUNT(*) FROM members m WHERE m.status IN ($statuses)
         AND (SELECT action FROM consent_events c WHERE c.member_id = m.id AND c.kind = 'rundmail' ORDER BY id DESC LIMIT 1) = 'erteilt'");
@@ -36,9 +40,11 @@ test('dormant members get it only when the box is ticked', function () {
 test('a withdrawal after the preview is respected when sending', function () {
     $w = new World();
     $b = $w->browser()->loginAs(BOARD);
-    previewMessage($b);
+    $draft = draftOf(previewMessage($b));
     consent($w->browser()->loginAs(MEMBER), 'rundmail', 'widerrufen');
-    sendMessage($b);
+    $b->refreshCsrf();
+    same(302, $b->post('message-send', ['draft' => $draft])->status);
+    yes((int) $w->value("SELECT COUNT(*) FROM outbox WHERE kind = 'rundmail'") > 0, 'sent to the others');
     same(0, (int) $w->value("SELECT COUNT(*) FROM outbox WHERE kind = 'rundmail' AND recipient = ?", [MEMBER]));
 });
 
@@ -76,7 +82,6 @@ test('subject and text are checked and nothing is sent when they are wrong', fun
     foreach ([['subject' => ''] + NEWS, ['subject' => "Zeile\nBcc: x@example.org"] + NEWS, ['subject' => str_repeat('a', 151)] + NEWS,
               ['body' => ''] + NEWS, ['body' => str_repeat('a', 10001)] + NEWS] as $bad) {
         same(422, previewMessage($b, $bad)->status);
-        same(422, sendMessage($b, $bad)->status);
     }
     same(0, (int) $w->value("SELECT COUNT(*) FROM outbox WHERE kind = 'rundmail'"));
 });
@@ -92,4 +97,17 @@ test('sending is logged without the text and the export uses words', function ()
     $html = $w->browser()->loginAs(MEMBER)->post('profile-export')->body;
     contains('Abmeldelink in einer E-Mail', $html);
     contains('<td>Rundmail</td>', $html);
+});
+
+test('review: a message goes out once, even when the form is sent twice', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(BOARD);
+    $draft = draftOf(previewMessage($b));
+    same(302, $b->post('message-send', ['draft' => $draft])->status);
+    $n = (int) $w->value("SELECT COUNT(*) FROM outbox WHERE kind = 'rundmail'");
+    $again = $b->post('message-send', ['draft' => $draft]);
+    same(409, $again->status);
+    contains('Diese Nachricht ist schon verschickt.', $again->body);
+    same($n, (int) $w->value("SELECT COUNT(*) FROM outbox WHERE kind = 'rundmail'"));
+    same(410, $w->browser()->loginAs(ADMIN)->post('message-send', ['draft' => $draft])->status, 'only the author sends a draft');
 });

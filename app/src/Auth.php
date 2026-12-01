@@ -48,7 +48,7 @@ final class Auth {
             $id = (int) $member['id'];
             if (Passwords::needsRehash($hash, $options)) $this->app->members->rehashPassword($id, Passwords::hash($password, $options));
 
-            if (in_array($member['role'], self::SECOND_FACTOR_ROLES, true)) {
+            if (array_intersect($this->app->members->roles($id), self::SECOND_FACTOR_ROLES)) {
                 // own counters: requests for a new password must not block the code
                 $mailLimits = [[$rate->bucket('code15', $email), 3, 900], [$rate->bucket('codeday', $email), 10, 86400]];
                 if (!$rate->isFree($mailLimits)) return ['status' => 'blocked'] + self::NO;

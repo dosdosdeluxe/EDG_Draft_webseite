@@ -15,9 +15,7 @@
     </article>
     <form method="post" action="?r=message-send" class="app-knoepfe">
       <?= $csrfField ?>
-      <input type="hidden" name="subject" value="<?= e($form['subject']) ?>">
-      <input type="hidden" name="body" value="<?= e($form['body']) ?>">
-      <input type="hidden" name="ruhende" value="<?= $form['ruhende'] ? '1' : '' ?>">
+      <input type="hidden" name="draft" value="<?= (int) $draft ?>">
       <button class="btn btn--primary" type="submit">Jetzt an <?= (int) $count ?> Mitglieder senden</button>
     </form>
   <?php endif ?>

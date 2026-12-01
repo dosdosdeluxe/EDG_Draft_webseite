@@ -118,6 +118,7 @@ final class Router {
                 return $c->message(403, 'Formular abgelaufen', 'Bitte laden Sie die Seite neu und senden Sie das Formular noch einmal.');
             }
             if ($c->member) $this->app->sessions->touch($c->member);
+            $this->app->imports->purgeExpired();
         } else {
             $this->app->db->queryOnly(true);
         }

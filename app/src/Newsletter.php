@@ -15,9 +15,27 @@ final class Newsletter {
             ORDER BY m.last_name, m.first_name");
     }
 
-    /** @return array<int,int|null> one entry per recipient: the mail to deliver, if any */
-    public function send(string $subject, string $body, bool $withDormant, int $by): array {
-        return $this->app->db->transaction(function () use ($subject, $body, $withDormant, $by) {
+    /** Stores the checked message for the preview; old unsent drafts go. */
+    public function draft(int $by, string $subject, string $body, bool $withDormant): int {
+        return $this->app->db->transaction(function () use ($by, $subject, $body, $withDormant) {
+            $now = $this->app->now();
+            $this->app->db->exec('DELETE FROM newsletter_drafts WHERE sent_at IS NULL AND created_at < ?', [$now - 86400]);
+            $this->app->db->exec('INSERT INTO newsletter_drafts (created_by, subject, body, with_dormant, created_at) VALUES (?, ?, ?, ?, ?)',
+                [$by, $subject, $body, $withDormant ? 1 : 0, $now]);
+            return $this->app->db->lastId();
+        });
+    }
+
+    /**
+     * Sends a draft of this author exactly once.
+     * @return array<int,int|null>|string the mails to deliver, 'sent' if it went out before, 'gone' if there is no such draft
+     */
+    public function send(int $draftId, int $by) {
+        return $this->app->db->transaction(function () use ($draftId, $by) {
+            $d = $this->app->db->one('SELECT * FROM newsletter_drafts WHERE id = ? AND created_by = ?', [$draftId, $by]);
+            if (!$d) return 'gone';
+            if ($this->app->db->exec('UPDATE newsletter_drafts SET sent_at = ? WHERE id = ? AND sent_at IS NULL', [$this->app->now(), $draftId]) !== 1) return 'sent';
+            [$subject, $body, $withDormant] = [$d['subject'], $d['body'], (bool) $d['with_dormant']];
             $mails = [];
             foreach ($this->recipients($withDormant) as $m) {
                 $mails[] = $this->app->mailer->queue('rundmail', (int) $m['id'], $m['email'], $subject, rtrim($body) . "\n\n-- \n"
