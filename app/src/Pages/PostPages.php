@@ -7,6 +7,7 @@ final class PostPages {
     private const ACTIONS = ['speichern', 'vorschau', 'einreichen', 'veroeffentlichen'];
     private const DONE = ['gespeichert' => 'Gespeichert.', 'eingereicht' => 'Ihr Beitrag wartet jetzt auf die Freigabe.',
         'veroeffentlicht' => 'Der Beitrag ist veröffentlicht.', 'abgelehnt' => 'Der Beitrag wurde abgelehnt.', 'offline' => 'Der Beitrag ist nicht mehr öffentlich.'];
+    private const INCOMPLETE = 'Bitte bei jedem Foto eine Bildbeschreibung angeben und das Einverständnis bestätigen.';
     private const CHANGED = 'Der Beitrag wurde inzwischen geändert. Bitte prüfen Sie den aktuellen Stand.';
 
     private static function target(Context $c): ?array {
@@ -40,14 +41,22 @@ final class PostPages {
             'tournament_id' => (string) $post['tournament_id'], 'version' => (int) $post['version']];
     }
 
-    private static function form(Context $c, ?array $post, array $f, array $errors = [], int $status = 200): Response {
+    private static function form(Context $c, ?array $post, array $f, array $errors = [], int $status = 200, array $typed = []): Response {
         $choices = $c->app->posts->tournamentChoices($c->member);
         // a stored tournament stays selectable even when its window is over
         if ($post && $post['tournament_id'] !== null && !in_array($post['tournament_id'], array_column($choices, 'id'))) {
             $stored = $c->app->tournaments->find((int) $post['tournament_id']);
             if ($stored) $choices[] = $stored;
         }
+        $photos = $post ? $c->app->media->ofPost((int) $post['id']) : [];
+        // after an error the fields show what was typed, not what is stored
+        foreach ($photos as &$photo) {
+            if (isset($typed[$photo['id']])) $photo = ['alt' => $typed[$photo['id']]['alt'], 'ticked' => $typed[$photo['id']]['consent']] + $photo;
+        }
+        unset($photo);
         return $c->page('post-edit', $post ? 'Beitrag bearbeiten' : 'Beitrag schreiben', [
+            'photos' => $photos, 'uploadPossible' => $c->app->photosSupported() && count($photos) < Media::MAX_PER_POST,
+            'photosSupported' => $c->app->photosSupported(),
             'post' => $post, 'f' => $f, 'errors' => $errors, 'tournaments' => $choices,
             'publisher' => Permissions::allows($c->member, 'posts.publish'),
             'saved' => $c->request->param('ok') === '1',
@@ -76,6 +85,7 @@ final class PostPages {
             if (!$post || !Posts::mayEdit($c->member, $post)) return self::notFound($c);
         }
         $action = $c->request->input('aktion');
+        $remove = preg_match('/^foto-entfernen-([1-9]\d{0,9})$/', $action, $match) ? (int) $match[1] : null;
         if (!in_array($action, self::ACTIONS, true)) $action = 'speichern';
         if ($action === 'veroeffentlichen' && !Permissions::allows($c->member, 'posts.publish')) {
             return $c->message(403, 'Kein Zugriff', 'Veröffentlichen dürfen nur Redakteure.');
@@ -90,9 +100,22 @@ final class PostPages {
         $errors = Posts::errors($f);
         $problem = self::tournamentError($c, $post, $f['tournament_id']);
         if ($problem !== null) $errors[] = $problem;
-        if ($errors) return self::form($c, $post, $f, $errors, 422);
+        // only photos that hang on this post, whatever ids the form names
+        $alts = $c->request->inputMap('alt');
+        $ticks = $c->request->inputMap('einverstanden');
+        $typed = [];
+        foreach ($post ? $c->app->media->ofPost((int) $post['id']) : [] as $m) {
+            if (!isset($alts[$m['id']])) continue;
+            $alt = trim($alts[$m['id']]);
+            if (mb_strlen($alt, 'UTF-8') > 300 || preg_match('/^[^\p{C}]*$/u', $alt) !== 1) {
+                $errors[] = 'Eine Bildbeschreibung ist eine Zeile mit höchstens 300 Zeichen.';
+            }
+            $typed[$m['id']] = ['alt' => $alt, 'consent' => ($ticks[$m['id']] ?? '') === '1'];
+        }
+        if ($errors) return self::form($c, $post, $f, array_unique($errors), 422, $typed);
 
-        $id = $c->app->db->transaction(function () use ($c, $post, $f, $action) {
+        $incomplete = false;
+        $id = $c->app->db->transaction(function () use ($c, $post, $f, $action, $remove, $typed, &$incomplete) {
             $posts = $c->app->posts;
             $id = $post ? (int) $post['id'] : null;
             // the status is only moved from what the person saw, so check it before anything is written
@@ -101,6 +124,13 @@ final class PostPages {
             if ($post && $action === 'veroeffentlichen' && $post['status'] === 'veroeffentlicht') return null;
             $id = $posts->save($id, $f['version'], $c->member, $f);
             if ($id === 'stale') return null;
+            foreach ($typed as $mediaId => $fields) $c->app->media->describe($mediaId, $fields['alt'], $fields['consent'], (int) $c->member['id']);
+            if ($remove !== null) $c->app->media->detach($id, $remove);
+            // what was typed stays saved, only the step to the next stage waits for the photos
+            if (in_array($action, ['einreichen', 'veroeffentlichen'], true) && $c->app->media->incomplete($id) > 0) {
+                $incomplete = true;
+                return $id;
+            }
             $version = (int) $posts->find($id)['version'];
             if ($action === 'einreichen') $posts->submit($id, $version);
             if ($action === 'veroeffentlichen') {
@@ -110,10 +140,30 @@ final class PostPages {
             return $id;
         });
         if ($id === null) return self::show($c, $c->app->posts->find((int) $post['id']), [self::CHANGED], 409);
+        if ($incomplete) return self::reopen($c, $id, self::INCOMPLETE);
+        if ($c->request->input('aktion') === 'foto') {
+            $problem = self::upload($c, $id);
+            if ($problem !== null) return self::reopen($c, $id, $problem);
+        }
         if ($action === 'einreichen') return Response::redirect('?r=posts&ok=eingereicht');
         if ($action === 'veroeffentlichen') return Response::redirect('?r=posts&ok=veroeffentlicht');
         if ($action === 'vorschau') return Response::redirect("?r=post-preview&id=$id");
         return Response::redirect("?r=post-edit&id=$id&ok=1");
+    }
+
+    /** The form again for a post that is already saved, so that sending it twice creates nothing new. */
+    private static function reopen(Context $c, int $id, string $problem): Response {
+        $post = $c->app->posts->find($id);
+        $c->request->query['id'] = (string) $id;
+        return self::form($c, $post, self::formOf($post), [$problem], 422);
+    }
+
+    private static function upload(Context $c, int $postId): ?string {
+        if (!$c->app->photosSupported()) return 'Fotos kann dieser Server gerade nicht verarbeiten. Ihr Text ist gespeichert.';
+        if ($c->request->fileTooBig('foto', Media::MAX_BYTES)) return Media::TOO_BIG;
+        $bytes = $c->request->fileContents('foto', Media::MAX_BYTES);
+        if ($bytes === null || $bytes === '') return 'Bitte ein Foto auswählen.';
+        return $c->app->media->add($postId, (int) $c->member['id'], $bytes);
     }
 
     private static function show(Context $c, array $post, array $errors = [], int $status = 200): Response {
@@ -146,9 +196,14 @@ final class PostPages {
                 return self::show($c, $post, ['Bitte begründen Sie die Ablehnung (höchstens 500 Zeichen).'], 422);
             }
         }
-        $moved = $c->app->db->transaction(function () use ($c, $post, $action, $version, $reason, $by): bool {
+        $incomplete = false;
+        $moved = $c->app->db->transaction(function () use ($c, $post, $action, $version, $reason, $by, &$incomplete): bool {
             $posts = $c->app->posts;
             $id = (int) $post['id'];
+            if ($action === 'freigeben' && $c->app->media->incomplete($id) > 0) {
+                $incomplete = true;
+                return false;
+            }
             if ($action === 'freigeben') $moved = $posts->publish($id, $version, $by);
             elseif ($action === 'ablehnen') $moved = $posts->reject($id, $version, $by, $reason);
             else $moved = $posts->takeOffline($id, $version, $by);
@@ -156,6 +211,7 @@ final class PostPages {
             if ($moved) $c->app->audit->log($log, $by, (int) $post['author_id'], "Beitrag $id");
             return $moved;
         });
+        if ($incomplete) return self::show($c, $post, [self::INCOMPLETE], 422);
         if (!$moved) return self::show($c, $c->app->posts->find((int) $post['id']), [self::CHANGED], 409);
         return Response::redirect('?r=posts&ok=' . ['freigeben' => 'veroeffentlicht', 'ablehnen' => 'abgelehnt', 'offline' => 'offline'][$action]);
     }

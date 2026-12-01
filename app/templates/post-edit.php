@@ -16,8 +16,10 @@ $action = $post ? '?r=post-save&amp;id=' . (int) $post['id'] : '?r=post-save';
       <?php foreach ($errors as $error): ?><li><?= e($error) ?></li><?php endforeach ?>
     </ul></div>
   <?php endif ?>
-  <form class="app-karte" method="post" action="<?= $action ?>">
+  <form class="app-karte" method="post" action="<?= $action ?>" enctype="multipart/form-data">
     <?= $csrfField ?>
+    <?php // the Enter key presses the first button of a form: it must save, never remove a photo ?>
+    <button class="sr-only" type="submit" name="aktion" value="speichern" tabindex="-1" aria-hidden="true">Speichern</button>
     <input type="hidden" name="version" value="<?= (int) $f['version'] ?>">
     <div class="feld"><label for="title">Überschrift</label><input type="text" id="title" name="title" required maxlength="120" value="<?= e($f['title']) ?>"></div>
     <div class="feld"><label for="body">Ihr Text</label>
@@ -30,7 +32,26 @@ $action = $post ? '?r=post-save&amp;id=' . (int) $post['id'] : '?r=post-save';
     <div class="feld"><label for="video_url">Link zu einem Video (freiwillig)</label>
       <input type="text" inputmode="url" id="video_url" name="video_url" maxlength="300" value="<?= e($f['video_url']) ?>" aria-describedby="video-hinweis">
       <span class="hilfe" id="video-hinweis">Beginnt mit https://. Der Link wird nur angezeigt, nicht eingebettet.</span></div>
-    <?php // the first button is the one the Enter key presses, so it must be the harmless one ?>
+    <h2 class="app-zwischen">Fotos</h2>
+    <?php foreach ($photos as $number => $photo): $mid = (int) $photo['id']; ?>
+      <fieldset class="app-foto">
+        <legend>Foto <?= $number + 1 ?></legend>
+        <div class="feld"><label for="alt-<?= $mid ?>">Bildbeschreibung für blinde Besucher</label>
+          <input type="text" id="alt-<?= $mid ?>" name="alt[<?= $mid ?>]" maxlength="300" value="<?= e($photo['alt']) ?>"></div>
+        <label class="schalter"><input type="checkbox" name="einverstanden[<?= $mid ?>]" value="1"<?= ($photo['ticked'] ?? $photo['consent_at'] !== null) ? ' checked' : '' ?>><span class="schalter__text"><strong>Alle erkennbaren Personen sind mit der Veröffentlichung einverstanden</strong></span></label>
+        <p class="app-knoepfe"><button class="btn btn--ghost" type="submit" name="aktion" value="foto-entfernen-<?= $mid ?>">Foto entfernen<span class="sr-only">: Foto <?= $number + 1 ?></span></button></p>
+      </fieldset>
+    <?php endforeach ?>
+    <?php if ($uploadPossible): ?>
+      <div class="feld"><label for="foto">Foto hinzufügen (JPG oder PNG, höchstens 15 MB)</label>
+        <input type="file" id="foto" name="foto" accept="image/jpeg,image/png" aria-describedby="foto-hinweis">
+        <span class="hilfe" id="foto-hinweis">Ein Foto nach dem anderen. Es wird verkleinert und gedreht, Standortangaben werden entfernt. Ein Foto wird erst öffentlich, wenn Beschreibung und Einverständnis da sind.</span></div>
+      <p class="app-knoepfe"><button class="btn btn--ghost" type="submit" name="aktion" value="foto">Foto hochladen</button></p>
+    <?php elseif (!$photosSupported): ?>
+      <p class="hilfe">Fotos kann dieser Server gerade nicht verarbeiten.</p>
+    <?php else: ?>
+      <p class="hilfe">Ein Beitrag darf höchstens 10 Fotos haben.</p>
+    <?php endif ?>
     <p class="app-knoepfe">
       <button class="btn btn--ghost" type="submit" name="aktion" value="speichern"><?= $draft ? 'Als Entwurf speichern' : 'Speichern' ?></button>
       <button class="btn btn--ghost" type="submit" name="aktion" value="vorschau">Speichern und Vorschau</button>

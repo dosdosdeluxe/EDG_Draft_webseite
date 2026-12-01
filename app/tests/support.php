@@ -46,8 +46,11 @@ final class World {
         ], $overrides);
         $this->boot();
         register_shutdown_function(function () {
-            foreach (glob($this->dir . '/*') as $f) @unlink($f);
-            @rmdir($this->dir);
+            $remove = function (string $dir) use (&$remove): void {
+                foreach (array_diff(scandir($dir) ?: [], ['.', '..']) as $name) is_dir("$dir/$name") ? $remove("$dir/$name") : @unlink("$dir/$name");
+                @rmdir($dir);
+            };
+            $remove($this->dir);
         });
     }
     public function boot(): App {
@@ -109,17 +112,17 @@ final class Browser {
         return $this->send('POST', $route, $query, $fields);
     }
     /** A form with one file, like a browser sends it after the upload. */
-    public function upload(string $route, string $field, string $content, array $fields = []): Response {
+    public function upload(string $route, string $field, string $content, array $fields = [], array $query = []): Response {
         $path = tempnam(sys_get_temp_dir(), 'edg-up');
         file_put_contents($path, $content);
         $fields['csrf'] = $this->csrf;
         $files = [$field => ['name' => 'mitglieder.csv', 'tmp_name' => $path, 'size' => strlen($content), 'error' => UPLOAD_ERR_OK]];
-        try { return $this->send('POST', $route, [], $fields, $files); } finally { @unlink($path); }
+        try { return $this->send('POST', $route, $query, $fields, $files); } finally { @unlink($path); }
     }
     /** An upload that PHP already refused, e.g. over upload_max_filesize. */
-    public function uploadFailed(string $route, string $field, int $error): Response {
+    public function uploadFailed(string $route, string $field, int $error, array $fields = [], array $query = []): Response {
         $files = [$field => ['name' => 'gross.jpg', 'tmp_name' => '', 'size' => 0, 'error' => $error]];
-        return $this->send('POST', $route, [], ['csrf' => $this->csrf], $files);
+        return $this->send('POST', $route, $query, $fields + ['csrf' => $this->csrf], $files);
     }
     private function send(string $method, string $route, array $query, array $post, array $files = []): Response {
         $server = array_filter($this->server, fn ($v) => $v !== null);

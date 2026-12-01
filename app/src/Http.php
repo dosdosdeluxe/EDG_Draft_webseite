@@ -48,6 +48,11 @@ final class Request {
         $value = $this->post[$name] ?? [];
         return is_array($value) ? array_values(array_filter($value, 'is_string')) : [];
     }
+    /** A field like alt[7]: id => text, everything else is dropped. */
+    public function inputMap(string $name): array {
+        $value = $this->post[$name] ?? [];
+        return is_array($value) ? array_filter($value, 'is_string') : [];
+    }
     public function cookie(string $name): string { return self::text($this->cookies[$name] ?? ''); }
     public function serverValue(string $name): string { return self::text($this->server[$name] ?? ''); }
     private static function text($value): string { return is_string($value) || is_int($value) ? (string) $value : ''; }

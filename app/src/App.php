@@ -18,6 +18,7 @@ final class App {
     public Tournaments $tournaments;
     public Entries $entries;
     public Posts $posts;
+    public Media $media;
     /** null: decided by the server's extensions (tests set it) */
     public ?bool $photoSupport = null;
     /** @var callable():int */
@@ -39,6 +40,7 @@ final class App {
         $this->tournaments = new Tournaments($this);
         $this->entries = new Entries($this);
         $this->posts = new Posts($this);
+        $this->media = new Media($this);
         $this->db->migrate(__DIR__ . '/../migrations', fn () => seed($this));
     }
 

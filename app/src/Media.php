@@ -1,0 +1,100 @@
+<?php
+namespace Edg;
+defined('EDG_APP') || exit;
+
+/**
+ * Photos of posts. The files lie next to the database and only leave the server through PHP.
+ * The folder has its own .htaccess and every file name starts with ".ht-", because the app's
+ * rule for "^\.ht" looks at file names only, not at folders.
+ */
+final class Media {
+    public const MAX_BYTES = 15 * 1024 * 1024;
+    public const MAX_PIXELS = 25000000;
+    public const MAX_PER_POST = 10;
+    public const LONG_EDGE = 1600;
+    public const THUMB_EDGE = 400;
+    public const NOT_A_PHOTO = 'Bitte ein Foto im Format JPG oder PNG wählen.';
+    public const TOO_BIG = 'Das Foto ist zu groß (höchstens 15 MB und 25 Megapixel).';
+    public const TOO_MANY = 'Ein Beitrag darf höchstens 10 Fotos haben.';
+    private const DENY = "<IfModule mod_authz_core.c>\n  Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n  Order allow,deny\n  Deny from all\n</IfModule>\n";
+
+    private App $app;
+    public function __construct(App $app) { $this->app = $app; }
+
+    public function dir(): string { return dirname($this->app->config->dbPath()) . '/.ht-edg-media'; }
+
+    public function path(array $media, bool $thumb): string { return $this->dir() . '/.ht-' . $media['file'] . ($thumb ? '-klein' : '') . '.jpg'; }
+
+    public function ofPost(int $postId): array {
+        return $this->app->db->all('SELECT m.* FROM post_media pm JOIN media m ON m.id = pm.media_id WHERE pm.post_id = ? ORDER BY pm.position, m.id', [$postId]);
+    }
+
+    private function count(int $postId): int { return (int) $this->app->db->value('SELECT COUNT(*) FROM post_media WHERE post_id = ?', [$postId]); }
+
+    /** Photos that may not be published yet: no description or no confirmed consent. */
+    public function incomplete(int $postId): int {
+        return count(array_filter($this->ofPost($postId), fn ($m) => !self::isComplete($m)));
+    }
+
+    public static function isComplete(array $media): bool { return trim($media['alt']) !== '' && $media['consent_at'] !== null; }
+
+    /** Processes and stores a photo for a post. Returns what is wrong, or null. */
+    public function add(int $postId, int $by, string $bytes): ?string {
+        if ($this->count($postId) >= self::MAX_PER_POST) return self::TOO_MANY;
+        $decoded = Images::decode($bytes, self::MAX_BYTES, self::MAX_PIXELS);
+        if ($decoded['error'] !== null) return $decoded['error'] === 'size' ? self::TOO_BIG : self::NOT_A_PHOTO;
+        $large = Images::fit($decoded['image'], self::LONG_EDGE);
+        $images = [false => Images::jpeg($large), true => Images::jpeg(Images::fit($large, self::THUMB_EDGE))];
+
+        $media = ['file' => bin2hex(random_bytes(16))];
+        $this->prepareDir();
+        try {
+            foreach ($images as $thumb => $jpeg) {
+                if (file_put_contents($this->path($media, (bool) $thumb), $jpeg) !== strlen($jpeg)) throw new \RuntimeException('media: file not written');
+            }
+            $problem = $this->app->db->transaction(function () use ($postId, $by, $media, $large, $images): ?string {
+                // checked again: another upload may have been faster
+                if ($this->count($postId) >= self::MAX_PER_POST) return self::TOO_MANY;
+                $db = $this->app->db;
+                $db->exec('INSERT INTO media (uploaded_by, file, width, height, bytes, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+                    [$by, $media['file'], imagesx($large), imagesy($large), strlen($images[0]) + strlen($images[1]), $this->app->now()]);
+                $id = $db->lastId();
+                $db->exec('INSERT INTO post_media (post_id, media_id, position) VALUES (?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM post_media WHERE post_id = ?))',
+                    [$postId, $id, $postId]);
+                return null;
+            });
+        } catch (\Throwable $e) {
+            $this->removeFiles($media);
+            throw $e;
+        }
+        if ($problem !== null) $this->removeFiles($media);
+        return $problem;
+    }
+
+    private function prepareDir(): void {
+        $dir = $this->dir();
+        if (!is_dir($dir) && !mkdir($dir, 0750) && !is_dir($dir)) throw new \RuntimeException('media: folder not created');
+        if (!is_file("$dir/.htaccess") && file_put_contents("$dir/.htaccess", self::DENY) === false) throw new \RuntimeException('media: folder not protected');
+    }
+
+    private function removeFiles(array $media): void {
+        foreach ([false, true] as $thumb) {
+            if (is_file($this->path($media, $thumb))) unlink($this->path($media, $thumb));
+        }
+    }
+
+    /** Removing the tick forgets who confirmed and when; a tick that stays keeps both. */
+    public function describe(int $mediaId, string $alt, bool $consent, int $by): void {
+        // decided here: PDO binds every parameter as text, and SQLite finds '1' = 1 false
+        if ($consent) {
+            $this->app->db->exec('UPDATE media SET alt = ?, consent_by = CASE WHEN consent_at IS NULL THEN ? ELSE consent_by END,
+                consent_at = COALESCE(consent_at, ?) WHERE id = ?', [$alt, $by, $this->app->now(), $mediaId]);
+        } else {
+            $this->app->db->exec('UPDATE media SET alt = ?, consent_by = NULL, consent_at = NULL WHERE id = ?', [$alt, $mediaId]);
+        }
+    }
+
+    public function detach(int $postId, int $mediaId): void {
+        $this->app->db->exec('DELETE FROM post_media WHERE post_id = ? AND media_id = ?', [$postId, $mediaId]);
+    }
+}
