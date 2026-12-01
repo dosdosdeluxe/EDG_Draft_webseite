@@ -1,54 +1,153 @@
 # Design: Beiträge und Inhalte (Schritt 6)
 
-Stand 2026-12-01. Status: Entwurf, wartet auf die Entscheidungen 1, 3, 8 und 9 in `.planning/2026-12-01-entscheidungen.md`.
+Stand 2026-12-01. Status: **freigegeben am 2026-12-01.**
+Entschieden: 1 A (PHP-Seiten), 3 (Vorstand schreibt nicht), 8 (keine automatische
+Freigabe, Erinnerung nach 48 Stunden), 9 A (kein Video-Upload, nur Link),
+Rechte statt Rang (alle am 2026-12-01).
 
 ## Ziel
 
-Berechtigte schreiben Beiträge mit Fotos, zum Beispiel einen Turnierbericht. Nach der Freigabe erscheinen sie öffentlich unter „Aktuelles“. Vorlage sind die Attrappen „Beitrag schreiben“ und „Inhalte verwalten“.
+Berechtigte schreiben Beiträge mit Fotos, zum Beispiel einen Turnierbericht. Nach der
+Freigabe erscheinen sie unter „Aktuelles“. Vorlage sind die Attrappen „Beitrag
+schreiben“ und „Inhalte verwalten“; ihre automatische Freigabe, das automatische
+Speichern und die Video-Uploads entfallen.
 
-**Nicht-Ziele:** Video-Uploads (Entscheidung 9), Kommentare, Kategorien und Schlagworte, automatisches Speichern beim Tippen (bräuchte JavaScript).
+**Nicht-Ziele:** Video-Uploads, Kommentare, Kategorien und Schlagworte, automatisches
+Speichern, Formatierung im Text, Link zu „Aktuelles“ im Menü der statischen Website.
 
-**Gescheitert wäre es, wenn** ein Foto mit erkennbaren Personen ohne deren Einwilligung öffentlich wird, Standortdaten aus Handyfotos im Netz landen oder jemand außerhalb seines Rechts veröffentlicht.
+**Gescheitert wäre es, wenn** ein Foto ohne bestätigte Einwilligung öffentlich abrufbar
+ist (auch über die direkte Bildadresse), Standortdaten ins Netz gelangen oder jemand
+außerhalb seines Rechts veröffentlicht.
 
-## Wer schreibt und wer gibt frei
+## Wege
 
-- Schreiben: Redakteur, Admin, Turnierveranstalter im Zeitfenster seines Turniers (Schritt 5); Vorstand nur, wenn Entscheidung 3 es so will.
-- Redakteur und Admin veröffentlichen direkt.
-- Beiträge von Veranstaltern gehen zur Freigabe an Redakteur oder Admin. **Entscheidung 8:** Die Attrappe sah eine automatische Freigabe nach 48 Stunden vor. Empfehlung: keine automatische Freigabe, weil vorher jemand prüfen muss, ob alle Abgebildeten einverstanden sind. Stattdessen nach 48 Stunden eine Erinnerung an die Redakteure (ohne Cron, beim nächsten Aufruf der App).
+Öffentliche Anzeige: A (PHP-Seiten im Rahmen der Website, sofort sichtbar) oder
+B (Neubau über GitHub Actions, 2 bis 5 Minuten Verzögerung, GitHub-Schlüssel auf dem
+Server). Gewählt: A.
+
+Speicherort der Bilder:
+
+| Weg | Abwägung |
+|---|---|
+| Öffentlicher Ordner | Schnell, aber Bilder aus Entwürfen sind für jeden abrufbar, der die Adresse kennt. Zurückziehen heißt Dateien verschieben |
+| **Privater Ordner neben der Datenbank, Ausgabe durch PHP** | Jeder Abruf prüft den Status. Offline nehmen wirkt sofort. Kostet je Bild einen PHP-Aufruf, bei Vereinsgröße unkritisch |
+| In der Datenbank (wie Avatare) | Eine Datei zum Sichern, aber mit großen Fotos wächst die SQLite-Datei stark |
+
+Gewählt (Vorschlag Claude): privater Ordner. Der erste Weg verletzt das Ziel oben.
+
+## Rechte
+
+Neue Rechte in `Permissions`:
+
+| Recht | Wer |
+|---|---|
+| `posts.write` | Redakteur, Admin; dazu Turnierveranstalter von 7 Tagen vor bis 7 Tage nach dem Turnier |
+| `posts.publish` | Redakteur, Admin |
+
+- Das Veranstalterrecht ist keine Rolle. Der Router ermittelt es mit
+  `Tournaments::organizerWindowOpen()`; geprüft wird weiter nur in `Router`/`Permissions`.
+- Veranstalter wählen als Turnier nur eines, dessen Zeitfenster gerade offen ist.
+  Nach Ablauf sehen sie eigene Entwürfe nicht mehr bearbeitbar; ein schon
+  eingereichter Beitrag bleibt in der Freigabe.
+- Wer schreiben darf, sieht in der Navigation „Beiträge“. Redakteure brauchen dafür
+  kein `admin.area`.
+
+### Adresse und Status anderer: Rechte statt Rang
+
+`mayChangeIdentity`: erlaubt für Admins, sonst nur, wenn der Handelnde **alle Rechte
+der Zielperson hat und mindestens eines mehr**. `RANK` bleibt nur für die Sortierung der
+Rollen. Folgen für den Vorstand (ohne weitere Rolle):
+
+| Zielperson | bisher | künftig |
+|---|---|---|
+| Mitglied, Spielführer | ja | ja |
+| Redakteur | ja | **nein** |
+| anderer Vorstand, Admin | nein | nein |
+
+Wer Vorstand und Redakteur ist, darf Mitglieder, Spielführer, Redakteure und reine
+Vorstände ändern. Tritt ein Redakteur aus, setzt das also ein Admin oder jemand mit
+beiden Rollen auf „ausgetreten“.
+
+Das zeitlich begrenzte Veranstalterrecht zählt beim Vergleich nicht mit. Restrisiko:
+Ein Vorstand könnte das Konto eines Veranstalters übernehmen und einen Beitrag
+einreichen. Veröffentlicht würde er erst nach Freigabe.
 
 ## Ablauf ohne JavaScript
 
-Titel, Text, bis zu 10 Fotos. Jedes Foto braucht eine Bildbeschreibung (Pflicht, für blinde Besucher) und den Haken „Alle erkennbaren Personen sind mit der Veröffentlichung einverstanden“. Knöpfe: „Als Entwurf speichern“, „Vorschau“, „Veröffentlichen“ beziehungsweise „Zur Freigabe senden“. Weil es kein automatisches Speichern gibt, steht ein Hinweis am Textfeld. In Schritt 7 kommt „Rechtschreibung prüfen lassen“ dazu.
+Status: Entwurf → wartet → veröffentlicht; wartet → abgelehnt.
+
+1. Titel, Text (reiner Text, Leerzeile trennt Absätze), optional Turnier und ein
+   Video-Link (nur `https`, öffentlich als normaler Link mit Zieladresse, nie eingebettet).
+2. Fotos **einzeln** hochladen, höchstens 10 je Beitrag. Ein Formular mit 10 großen
+   Fotos scheitert an den PHP-Upload-Grenzen. Jeder Upload speichert den Text mit.
+3. Je Foto Bildbeschreibung und der Haken „Alle erkennbaren Personen sind mit der
+   Veröffentlichung einverstanden“. Einreichen und Veröffentlichen verlangen beides
+   für jedes Foto, geprüft auf dem Server.
+4. Knöpfe: „Als Entwurf speichern“, „Vorschau“, „Veröffentlichen“ oder „Zur Freigabe
+   senden“. Hinweis am Textfeld, dass nichts automatisch gespeichert wird.
+
+- Veranstalter ändern nur Entwürfe und abgelehnte Beiträge, damit sich nach der
+  Freigabe nichts ändert.
+- Freigebende können freigeben, mit Begründung ablehnen (die Person bekommt eine Mail),
+  veröffentlichte Beiträge bearbeiten und **offline nehmen** (zurück auf Entwurf), zum
+  Beispiel wenn jemand seine Einwilligung widerruft.
+- Gleichzeitiges Bearbeiten: Versionsnummer wie bei den Mitgliedern.
+- Erinnerung: Wartet ein Beitrag länger als 48 Stunden, geht einmal eine Mail an
+  Redakteure und Admins. Ausgelöst durch das nächste abgesendete Formular, nie durch
+  einen Seitenaufruf (wie bei den Turnieren, GET schreibt nichts).
 
 ## Bilder
 
-- JPG und PNG, je Datei höchstens 15 MB. Der Server dreht nach der Ausrichtung, verkleinert (lange Kante 1600 px, Vorschau 400 px), entfernt alle Metadaten samt Standort und speichert neu. Das Original bleibt nicht.
-- Braucht wie der Avatar die PHP-Erweiterungen GD und EXIF (Servertest).
-- Öffentliche Bilder liegen in einem eigenen Ordner, in dem der Server keine Skripte ausführt und nur Bildtypen ausliefert.
-- Medienbibliothek wie in der Attrappe: Liste mit Verwendung und Status der Bildbeschreibung, Löschen nur, wenn ein Bild nirgends mehr verwendet wird, Anzeige des belegten Speichers.
+- JPG und PNG, höchstens 15 MB. **Pixelgrenze und Dateigröße hängen vom Servertest ab**
+  (Speicher, Upload-Grenzen). Bis dahin gilt die Grenze des Avatars von 25 Megapixeln.
+- Drehen nach Ausrichtung, lange Kante 1600 px, Vorschau 400 px, neu als JPEG
+  speichern, damit alle Metadaten samt Standort weg sind. Das Original bleibt nicht.
+  Die Verarbeitung nutzt den Code des Avatars mit.
+- Ablage im privaten Ordner neben der Datenbank, zufällige Dateinamen. Ausgabe über
+  eine Route: ohne Anmeldung nur Bilder veröffentlichter Beiträge, sonst nur an den
+  Hochladenden und an Freigebende. Alles andere ist 404.
+- Medienbibliothek (`posts.publish`): Verwendung, Stand der Bildbeschreibung, belegter
+  Speicher der Bilder. Löschen nur, wenn ein Bild nirgends verwendet wird. Löschen
+  entfernt auch die Dateien.
+- Ohne GD und EXIF ist der Foto-Upload aus, Beiträge ohne Fotos gehen trotzdem.
 
-## Öffentliche Anzeige (Entscheidung 1)
+## Öffentliche Anzeige
 
-Die öffentlichen Seiten sind heute statisch (Astro, gebaut mit Node). Alfahosting hat kein Node. Zwei Wege:
+„Aktuelles“ (Liste, neueste zuerst) und Beitragsseite, ohne Anmeldung, ohne Cookie,
+ohne Schreibzugriff. Angezeigt werden Titel, Datum, Verfasser (Vorname und erster
+Buchstabe des Nachnamens), Text, Fotos, Video-Link.
 
-| Weg | So funktioniert es | Abwägung |
-|---|---|---|
-| **A: PHP-Seiten im Rahmen der Website (Empfehlung)** | „Aktuelles“ und die Beitragsseiten rendert die PHP-App im selben Rahmen wie den Mitgliederbereich (gleiches Aussehen, kein JavaScript) | Sofort sichtbar, keine Verbindung zu GitHub nötig. Die öffentliche Seite bekommt dafür PHP-Teile, die nur lesen. Der Turnierbaum (Schritt 8) läuft genauso |
-| B: Neuaufbau über GitHub Actions | Die App stellt die Beiträge als Daten bereit, GitHub baut die Seite neu und lädt sie hoch | Alles bleibt statisch und durchläuft die Prüfungen. Dafür 2 bis 5 Minuten Verzögerung, ein GitHub-Schlüssel auf dem Server oder ein Zeitplan, und der Upload mit `--delete` läuft oft |
+**Grenze:** Die App liegt nur im Entwurfspaket hinter dem Dev-Passwort. „Aktuelles“ ist
+deshalb bis zum Echtbetrieb des Mitgliederbereichs nicht wirklich öffentlich. Die
+statische Website (Livepaket, GitHub Pages) bekommt keinen Link, er würde ins Leere
+führen.
 
 ## Daten
 
-Migration mit der nächsten freien Nummer: `posts` (Autor, optional Turnier, Titel, Text, Status Entwurf, wartet, veröffentlicht oder abgelehnt, Zeitpunkte, Freigabe durch), `media` (hochgeladen von, Datei, Maße, Bildbeschreibung, Einwilligung bestätigt, Zeitpunkt), `post_media` (Reihenfolge). Im Datenexport stehen die eigenen Beiträge und Bilder des Mitglieds.
+Neue Migration `006.sql`: `posts` (Autor, optional Turnier, Titel, Text, Video-Link,
+Status, Version, Zeitpunkte, Freigabe durch, Ablehnungsgrund, Erinnerung verschickt),
+`media` (hochgeladen von, Dateiname, Maße, Größe, Bildbeschreibung, Einwilligung
+bestätigt durch und wann), `post_media` (Reihenfolge). Eigene Beiträge und Angaben zu
+eigenen Bildern kommen in den Datenexport.
 
 ## Prüfen
 
-Rechte samt Zeitfenster, Freigabeablauf, Upload mit echten Handyfotos (hochkant, mit Standort) lokal: Ausrichtung stimmt, Standort ist weg. axe hell und dunkel, 320 px, kein `<script>`.
-
-## Vorher zu klären: „nur von oben ändern“ (aus der Prüfung von Schritt 3)
-
-Adresse und Status eines anderen darf heute ändern, wer im Rang höher steht (Vorstand über Redakteur). Sobald Redakteure in diesem Schritt eigene Rechte bekommen, die der Vorstand nicht hat, könnte ein Vorstand die Adresse eines Redakteurs auf seine eigene ändern, ein Passwort setzen und so Beiträge schreiben. Vorschlag: Die Identität einer Person darf nur ändern, wer Admin ist oder alle Rechte dieser Person selbst hat und noch mehr. Die Prüfung rechnet das aus der Rechtetabelle, statt aus dem Rang.
+Rechte je Route samt Zeitfenster und Rollenkombinationen, die Tabelle zu Adresse und
+Status als Test, Freigabeablauf, Bildroute für jeden Status (auch nach „offline
+nehmen“), Upload mit echten Handyfotos lokal (hochkant, mit Standort): Ausrichtung
+stimmt, Standort ist weg. axe hell und dunkel in allen Farbprofilen, 320 px, kein
+`<script>`. Nach dem Push `gh run list`.
 
 ## Risiken
 
-- Fotos von Personen sind das größte Datenschutzrisiko der Website. Der Haken ersetzt keine echte Einwilligung, er erinnert nur daran.
-- Speicherplatz des Tarifs (Attrappe: Speicheranzeige) ist ungeprüft.
+- Fotos von Personen sind das größte Datenschutzrisiko. Der Haken ersetzt keine
+  Einwilligung, er erinnert nur daran.
+- Servertest offen: Ohne GD und EXIF gibt es keine Fotos; Upload-Grenzen, Speicher und
+  Speicherplatz des Tarifs sind ungeprüft.
+- Die Sicherung umfasst künftig Datenbank **und** Bildordner.
+- Offline genommene Beiträge können schon kopiert oder gespeichert worden sein.
+
+## Dem Umsetzenden überlassen
+
+Aufteilung in Klassen und Vorlagen, Seitenlänge der Liste, genaue Texte, Grenzen für
+Titel und Text.
