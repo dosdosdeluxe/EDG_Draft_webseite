@@ -1,6 +1,6 @@
 <?php namespace Edg; defined('EDG_APP') || exit;
 $id = (int) $m['id'];
-$locked = $identityEditable ? '' : ' readonly aria-describedby="rang-hinweis"';
+$locked = $identityEditable ? '' : ' readonly aria-describedby="rechte-hinweis"';
 ?>
 <section class="section"><div class="wrap wrap--schmal">
   <p><a href="?r=members">Zurück zur Mitgliederliste</a></p>
@@ -18,7 +18,7 @@ $locked = $identityEditable ? '' : ' readonly aria-describedby="rang-hinweis"';
     <?= $csrfField ?>
     <input type="hidden" name="version" value="<?= (int) $m['version'] ?>">
     <h2>Stammdaten</h2>
-    <?php if (!$identityEditable): ?><p class="hilfe" id="rang-hinweis">E-Mail-Adresse und Status ändert hier nur, wer in der Rangfolge höher steht als dieses Mitglied.</p><?php endif ?>
+    <?php if (!$identityEditable): ?><p class="hilfe" id="rechte-hinweis">E-Mail-Adresse und Status ändert hier nur, wer alle Rechte dieses Mitglieds hat und mehr, sonst ein Admin.</p><?php endif ?>
     <div class="feld"><label for="first_name">Vorname</label><input type="text" id="first_name" name="first_name" required maxlength="60" value="<?= e($form['first_name']) ?>"></div>
     <div class="feld"><label for="last_name">Nachname</label><input type="text" id="last_name" name="last_name" required maxlength="60" value="<?= e($form['last_name']) ?>"></div>
     <div class="feld"><label for="email">E-Mail-Adresse (Zugang)</label><input type="email" id="email" name="email" required value="<?= e($form['email']) ?>"<?= $locked ?>></div>
@@ -31,7 +31,7 @@ $locked = $identityEditable ? '' : ' readonly aria-describedby="rang-hinweis"';
         </select>
       <?php else: ?>
         <input type="hidden" name="status" value="<?= e($m['status']) ?>">
-        <input type="text" id="m-status" value="<?= e(MemberRepo::STATUS[$m['status']]) ?>" readonly aria-describedby="rang-hinweis">
+        <input type="text" id="m-status" value="<?= e(MemberRepo::STATUS[$m['status']]) ?>" readonly aria-describedby="rechte-hinweis">
       <?php endif ?>
     </div>
     <button class="btn btn--primary" type="submit">Speichern</button>

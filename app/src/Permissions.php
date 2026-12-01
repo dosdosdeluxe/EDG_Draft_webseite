@@ -12,6 +12,9 @@ final class Permissions {
         'self' => ['mitglied', 'redakteur', 'spielfuehrer', 'vorstand', 'admin'],
         'admin.area' => ['spielfuehrer', 'vorstand', 'admin'],
         'tournaments.manage' => ['spielfuehrer', 'vorstand', 'admin'],
+        // tournament organizers may write too, see allows()
+        'posts.write' => ['redakteur', 'admin'],
+        'posts.publish' => ['redakteur', 'admin'],
         'members.manage' => ['vorstand', 'admin'],
         'members.import' => ['vorstand', 'admin'],
         'members.message' => ['vorstand', 'admin'],
@@ -38,10 +41,6 @@ final class Permissions {
     /** The main role kept in members.role: the highest one. */
     public static function highest(array $roles): string { return self::sortRoles($roles)[0] ?? 'mitglied'; }
 
-    public static function rank(array $member): int {
-        return max(array_map(fn ($r) => self::RANK[$r], array_merge(['mitglied'], self::roles($member))));
-    }
-
     /** "Vorstand, Redakteur" or "Mitglied". */
     public static function label(array $member): string {
         $roles = self::sortRoles(self::roles($member));
@@ -52,14 +51,26 @@ final class Permissions {
     public static function allows(?array $member, string $right): bool {
         if ($right === 'public') return true;
         if (!isset(self::RIGHTS[$right])) throw new \LogicException("unknown right '$right'");
-        return $member !== null && (bool) array_intersect(array_merge(['mitglied'], self::roles($member)), self::RIGHTS[$right]);
+        if ($member === null) return false;
+        // organizing a tournament lets a member write for a while; the Router sets the flag on every request
+        if ($right === 'posts.write' && ($member['organizes'] ?? false) === true) return true;
+        return in_array($right, self::rightsOfRoles($member), true);
+    }
+
+    private static function rightsOfRoles(array $member): array {
+        $roles = array_merge(['mitglied'], self::roles($member));
+        return array_keys(array_filter(self::RIGHTS, fn ($holders) => (bool) array_intersect($roles, $holders)));
     }
 
     /**
-     * The address is the key to an account. Address and status of others may only be changed
-     * from strictly above, otherwise the board could take over an admin account.
+     * The address is the key to an account. Address and status of others may only be changed by an
+     * admin, or by someone who has all rights of that person and at least one more; otherwise a
+     * takeover would hand out rights. The temporary right of organizers does not count.
      */
     public static function mayChangeIdentity(array $actor, array $target): bool {
-        return in_array('admin', self::roles($actor), true) || self::rank($actor) > self::rank($target);
+        if (in_array('admin', self::roles($actor), true)) return true;
+        $mine = self::rightsOfRoles($actor);
+        $theirs = self::rightsOfRoles($target);
+        return !array_diff($theirs, $mine) && (bool) array_diff($mine, $theirs);
     }
 }

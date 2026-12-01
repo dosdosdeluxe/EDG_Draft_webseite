@@ -104,6 +104,9 @@ final class Router {
         }
         $c->preToken = $c->readCookie('pre');
         $c->member = $this->app->sessions->member($c->readCookie('session'));
+        if ($c->member !== null) {
+            $c->member['organizes'] = $this->app->tournaments->organizerWindowOpen((int) $c->member['id'], $this->app->now());
+        }
 
         // over post_max_size PHP drops the whole form; without this the answer would be "form expired"
         if ($c->request->method === 'POST' && $c->request->post === [] && $c->request->files === []

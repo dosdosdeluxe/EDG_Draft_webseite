@@ -15,18 +15,24 @@ function setRoles(World $w, Browser $b, string $email, array $roles) {
     return $b->post('member-role', ['roles' => $roles, 'version' => (string) $m['version']], ['id' => $m['id']]);
 }
 
-test('address and status of others can only be changed from strictly above', function () {
+test('address and status of others need all of their rights and more', function () {
     $w = new World();
     $b = $w->browser()->loginAs(BOARD);
-    foreach ([ADMIN, BOARD2, BOARD] as $target) {
+    foreach ([ADMIN, BOARD2, BOARD, EDITOR] as $target) {
         $before = $w->member($target);
         same(403, saveMember($w, $b, $target, ['email' => 'neu@example.org'])->status, "email of $target");
         same(403, saveMember($w, $b, $target, ['status' => 'ruhend'])->status, "status of $target");
         same($before, $w->member($target));
     }
-    foreach ([CAPTAIN, EDITOR, MEMBER] as $target) {
+    foreach ([CAPTAIN, MEMBER] as $target) {
         same(302, saveMember($w, $b, $target, ['status' => 'ruhend'])->status, "status of $target");
     }
+});
+
+test('a board member who is also editor may change an editor', function () {
+    $w = new World();
+    $w->app->db->exec("INSERT INTO member_roles (member_id, role) VALUES (?, 'redakteur')", [$w->member(BOARD)['id']]);
+    same(302, saveMember($w, $w->browser()->loginAs(BOARD), EDITOR, ['status' => 'ruhend'])->status);
 });
 
 test('the board may change other fields of an admin', function () {

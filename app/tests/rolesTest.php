@@ -6,14 +6,17 @@ test('rights are the union of all roles', function () {
     same(403, $w->browser()->loginAs(EDITOR)->get('members')->status);
 });
 
-test('the highest role decides the rank', function () {
+test('with several roles the rights of all of them count', function () {
     $w = new World();
     $admin = $w->browser()->loginAs(ADMIN);
     setRoles($w, $admin, CAPTAIN, ['spielfuehrer', 'redakteur']);
     setRoles($w, $admin, BOARD2, ['vorstand', 'redakteur']);
     $b = $w->browser()->loginAs(BOARD);
-    same(302, saveMember($w, $b, CAPTAIN, ['status' => 'ruhend'])->status);
+    same(403, saveMember($w, $b, CAPTAIN, ['status' => 'ruhend'])->status, 'captain who also writes');
     same(403, saveMember($w, $b, BOARD2, ['status' => 'ruhend'])->status);
+    setRoles($w, $admin, CAPTAIN, ['spielfuehrer']);
+    $b->refreshCsrf();
+    same(302, saveMember($w, $b, CAPTAIN, ['status' => 'ruhend'])->status, 'captain only');
 });
 
 test('the admin assigns several roles and the highest one is kept as main role', function () {
