@@ -92,7 +92,8 @@ Der Zugang steht nur in der Fußzeile, nicht in der Hauptnavigation.
 
 Unter `app/` liegt ein Prototyp mit **erfundenen Daten**: Anmeldung mit E-Mail-Adresse
 und Passwort (Vorstand und Admin zusätzlich mit Code per Mail), Einladung,
-„Passwort vergessen?“, Testpostfach, Mitgliederprofil mit Einwilligungen und Datenexport sowie
+„Passwort vergessen?“, Verwaltung mit mehreren Rollen je Mitglied, Import der
+Mitgliederliste als CSV, Rundmail mit Abmeldelink, Testpostfach, Mitgliederprofil mit Einwilligungen und Datenexport sowie
 Mitgliederverwaltung. Er ist in PHP mit SQLite
 geschrieben, kommt ohne JavaScript aus und gehört nur in den passwortgeschützten
 Dev-Bereich. Für den Echtbetrieb ist er nicht gedacht. Stand und Grenzen stehen in

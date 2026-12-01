@@ -29,11 +29,12 @@ $counts = $rows === null ? [] : array_count_values(array_column($rows, 'state'))
     </ul>
     <div class="table-scroll" role="region" tabindex="0" aria-label="Geprüfte Zeilen der Datei, seitlich scrollbar">
       <table class="app-tabelle">
-        <thead><tr><th scope="col">Zeile</th><th scope="col">Name</th><th scope="col">E-Mail</th><th scope="col">Ergebnis</th></tr></thead>
+        <thead><tr><th scope="col">Zeile</th><th scope="col">Ergebnis</th><th scope="col">Name</th><th scope="col">E-Mail</th></tr></thead>
         <tbody>
         <?php foreach ($rows as $r): [$class, $sign, $word] = $labels[$r['state']]; ?>
-          <tr><td>Zeile <?= (int) $r['line'] ?></td><td><?= e(trim($r['last_name'] . ', ' . $r['first_name'], ', ')) ?></td><td><?= e($r['email']) ?></td>
-              <td><span class="badge <?= $class ?>"><span aria-hidden="true"><?= $sign ?></span> <?= e($word) ?></span><?php if ($r['problem'] !== ''): ?><br><?= e($r['problem']) ?><?php endif ?></td></tr>
+          <tr><td>Zeile <?= (int) $r['line'] ?></td>
+              <td><span class="badge <?= $class ?>"><span aria-hidden="true"><?= $sign ?></span> <?= e($word) ?></span><?php if ($r['problem'] !== ''): ?><br><?= e($r['problem']) ?><?php endif ?></td>
+              <td><?= e(trim($r['last_name'] . ', ' . $r['first_name'], ', ')) ?></td><td><?= e($r['email']) ?></td></tr>
         <?php endforeach ?>
         </tbody>
       </table>

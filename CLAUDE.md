@@ -89,7 +89,8 @@ Plan: `.planning/PLAN-PHASE2.md`, Fahrplan in `.planning/2026-12-01-entscheidung
 Fertig sind Etappe 1 (Testpostfach, Mitgliederverwaltung), Etappe 2 (Profil,
 Adressänderung, Einwilligungen, Datenexport) und die Anmeldung mit Passwort
 (Einladung, „Passwort vergessen?“, Code per Mail für Vorstand und Admin, Design in
-`.planning/2026-11-30-anmeldung-passwort-design.md`). **Nur erfundene Daten, nie Echtbetrieb** ohne
+`.planning/2026-11-30-anmeldung-passwort-design.md`) und Schritt 3 (Verwaltung, mehrere
+Rollen, CSV-Import, Rundmail mit Abmeldelink; `.planning/2026-12-01-design-schritt-3-verwaltung.md`). **Nur erfundene Daten, nie Echtbetrieb** ohne
 die Punkte unter "Risiken" im Plan.
 
 - Rechte stehen je Route in `app/src/routes.php`, geprüft wird nur in
@@ -108,6 +109,10 @@ die Punkte unter "Risiken" im Plan.
 - `app/tools/probe.php` ist der Servertest: hochladen, einmal aufrufen, löschen.
 - Kein Passwort in Seed, Testdaten oder Paket. `TEST_PASSWORD` und `password_cost => 4`
   gibt es nur in den Tests (Wegwerf-Datenbanken). Passwörter werden nie getrimmt.
+- Rollen stehen in `member_roles` (ohne `mitglied`, das ist jeder). `members.role` ist
+  nur die höchste Rolle; Rechte immer über `Permissions::allows()`, nie über `role` prüfen.
+- Vorlagen nur mit dem Write-Werkzeug neu anlegen, nicht per Shell: `message.php` ist die
+  allgemeine Meldungsvorlage und wurde einmal versehentlich überschrieben.
 
 ## Prüfen vor dem Abhaken
 

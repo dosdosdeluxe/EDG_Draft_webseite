@@ -179,6 +179,40 @@ test('a member changes a consent, downloads the data and moves to a new address'
   assert.deepEqual(probleme, []);
 });
 
+test('the board imports a member list and can invite the new members', async () => {
+  const { seite, probleme } = await neueSeite();
+  await anmelden(seite, app.url, KONTEN.vorstand);
+  await seite.goto(`${app.url}?r=members-import`);
+  await seite.setInputFiles('#datei', { name: 'liste.csv', mimeType: 'text/csv',
+    buffer: Buffer.from('﻿Vorname;Nachname;E-Mail;Handicap;Eintrittsjahr\nGerda;Grün;gerda.gruen@example.org;22,5;2018\n') });
+  await seite.getByRole('button', { name: 'Datei prüfen' }).click();
+  await seite.waitForURL(/batch=/);
+  assert.match(await seite.locator('main').innerText(), /Grün/);
+  await seite.getByRole('button', { name: '1 Mitglieder anlegen' }).click();
+  assert.match(await seite.locator('main').innerText(), /1 Mitglieder angelegt/);
+  await seite.getByRole('link', { name: 'Jetzt einladen' }).click();
+  assert.match(await seite.locator('main').innerText(), /Grün, Gerda/);
+  assert.deepEqual(probleme, []);
+});
+
+test('a message to members carries a link that unsubscribes without login', async () => {
+  const { seite } = await neueSeite();
+  await anmelden(seite, app.url, KONTEN.admin);
+  await seite.goto(`${app.url}?r=message-new`);
+  await seite.fill('#subject', 'Platzpflege am Samstag');
+  await seite.fill('#body', 'Wer hilft mit?');
+  await seite.getByRole('button', { name: 'Vorschau zeigen' }).click();
+  await seite.getByRole('button', { name: /Jetzt an \d+ Mitglieder senden/ }).click();
+  assert.match(await seite.locator('main').innerText(), /Die Nachricht ging an \d+ Mitglieder/);
+  await seite.goto(`${app.url}?r=postfach`);
+  const link = await seite.locator('.app-mail').filter({ hasText: 'Platzpflege am Samstag' }).filter({ hasText: 'k.roth@example.org' })
+    .first().locator('a').last().getAttribute('href');
+  const gast = await neueSeite();
+  await gast.seite.goto(link);
+  await gast.seite.getByRole('button', { name: 'Rundmails abbestellen' }).click();
+  assert.match(await gast.seite.locator('main').innerText(), /keine Rundmails mehr/);
+});
+
 test('with mail switched off there is no mailbox', async () => {
   const aus = mkdtempSync(join(PROJECT, 'build', 'daten-'));
   await app.close();

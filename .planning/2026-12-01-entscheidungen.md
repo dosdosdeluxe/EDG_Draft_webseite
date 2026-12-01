@@ -9,8 +9,8 @@ Antwort genügt in Kurzform, zum Beispiel „alles wie empfohlen“ oder „2 ne
 | Schritt | Inhalt | Stand |
 |---|---|---|
 | 1 | Etappe 2 (Profil, Einwilligungen, Export) committen | erledigt, `a2bda43` |
-| 2 | Anmeldung mit Passwort, Einladung, Zurücksetzen, Code für Vorstand und Admin | Design freigegeben, Plan fertig: `2026-12-01-plan-schritt-2-passwort.md` |
-| 3 | Verwaltung, Rollen, Mitglieder-Import, Nachricht an Mitglieder, Scorekarte streichen | Entwurf: `2026-12-01-design-schritt-3-verwaltung.md` |
+| 2 | Anmeldung mit Passwort, Einladung, Zurücksetzen, Code für Vorstand und Admin | umgesetzt und geprüft (Zweig `feat/passwort-anmeldung`) |
+| 3 | Verwaltung, Rollen, Mitglieder-Import, Nachricht an Mitglieder, Scorekarte streichen | umgesetzt (Zweig `feat/verwaltung`) |
 | 4 | Avatar und Farbprofile | Design wartet auf Freigabe: `2026-11-30-avatar-farbprofile-design.md` |
 | 5 | Turniere mit Veranstalterrechten | Entwurf: `2026-12-01-design-schritt-5-turniere.md` |
 | 6 | Beiträge und Inhalte | Entwurf: `2026-12-01-design-schritt-6-beitraege.md` |

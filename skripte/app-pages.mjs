@@ -163,11 +163,30 @@ async function ansichten(neueSeite, url, besuche) {
   await s.goto(`${url}?r=member&id=3`);
   await s.fill('#phone', '0170 5550000'); await s.click('text=Speichern'); await besuche(s, 'vorstand: gespeichert');
   await s.goto(`${url}?r=member&id=9999`); await besuche(s, 'vorstand: unbekanntes Mitglied');
+  await s.goto(`${url}?r=admin`); await besuche(s, 'vorstand: Verwaltung');
+  await s.goto(`${url}?r=members-import`); await besuche(s, 'vorstand: Import');
+  await ungeprueftSenden(s, s.getByRole('button', { name: 'Datei prüfen' })); await besuche(s, 'vorstand: Import ohne Datei');
+  await s.setInputFiles('#datei', { name: 'mitglieder.csv', mimeType: 'text/csv', buffer: Buffer.from(
+    'Vorname;Nachname;E-Mail;Status\nNeu;Person;neu.person@example.org;\nAndreas;Berger;a.berger@example.org;ruhend\nKaputt;Zeile;keine-adresse;\n') });
+  await s.getByRole('button', { name: 'Datei prüfen' }).click(); await s.waitForURL(/batch=/); await besuche(s, 'vorstand: Import-Vorschau');
+  await s.getByRole('button', { name: /Mitglieder anlegen/ }).click(); await besuche(s, 'vorstand: Import erledigt');
+  await s.goto(`${url}?r=members-import&batch=99999`); await besuche(s, 'vorstand: Import abgelaufen');
+  await s.goto(`${url}?r=message-new`); await besuche(s, 'vorstand: Nachricht schreiben');
+  await ungeprueftSenden(s, s.getByRole('button', { name: 'Vorschau zeigen' })); await besuche(s, 'vorstand: Nachricht unvollständig');
+  await s.fill('#subject', 'Saisonabschluss'); await s.fill('#body', 'Liebe Mitglieder,\nam Samstag feiern wir.');
+  await s.getByRole('button', { name: 'Vorschau zeigen' }).click(); await besuche(s, 'vorstand: Nachricht Vorschau');
+  await s.getByRole('button', { name: /Jetzt an/ }).click(); await besuche(s, 'vorstand: Nachricht verschickt');
+  await s.goto(`${url}?r=postfach`);
+  const abmelden = await s.locator('.app-mail').filter({ hasText: 'Saisonabschluss' }).first().locator('a').last().getAttribute('href');
+  const gast = await neueSeite();
+  await gast.goto(abmelden); await besuche(gast, 'anonym: Rundmail abbestellen');
+  await gast.getByRole('button', { name: 'Rundmails abbestellen' }).click(); await besuche(gast, 'anonym: abbestellt');
+  await gast.goto(`${url}?r=unsubscribe&m=1&k=falsch`); await besuche(gast, 'anonym: ungültiger Abmeldelink');
 
   s = await neueSeite();
   await anmelden(s, url, KONTEN.admin);
   await s.goto(`${url}?r=member&id=13`); await besuche(s, 'admin: Detail mit Rollenwahl');
-  await s.selectOption('#role', 'mitglied'); await s.click('text=Rolle ändern');
+  await s.uncheck('input[name="roles[]"][value="admin"]'); await s.getByRole('button', { name: 'Rollen speichern' }).click();
   await s.goto(`${url}?r=members`); await besuche(s, 'admin: Warnung nur ein Admin');
 }
 
