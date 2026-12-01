@@ -12,8 +12,9 @@ test('migration 002 keeps address changes and drops login links, codes, sessions
     $db->exec("INSERT INTO outbox (kind, member_id, recipient, subject, body, created_at) VALUES ('login', 1, 'a@example.org', 'S', 'B', 1), ('email_confirm', 1, 'n@example.org', 'S', 'B', 1)");
     $db->migrate(__DIR__ . '/../migrations', fn () => null);
     same(2, (int) $db->value('PRAGMA user_version'));
-    same([['purpose' => 'email_change', 'new_email' => 'n@example.org', 'token_hash' => 'h2', 'created_at' => 3, 'expires_at' => 4]],
-        $db->all('SELECT purpose, new_email, token_hash, created_at, expires_at FROM login_requests'));
+    // PHP 8.0 returns SQLite integers as strings
+    same([['email_change', 'n@example.org', 'h2', 3, 4]], array_map(fn ($r) => [$r['purpose'], $r['new_email'], $r['token_hash'], (int) $r['created_at'], (int) $r['expires_at']],
+        $db->all('SELECT purpose, new_email, token_hash, created_at, expires_at FROM login_requests')));
     same(0, (int) $db->value('SELECT COUNT(*) FROM sessions'));
     same(['email_confirm'], array_column($db->all('SELECT kind FROM outbox'), 'kind'));
     $columns = array_column($db->all('PRAGMA table_info(members)'), 'name');
