@@ -2,7 +2,7 @@
 <section class="section"><div class="wrap wrap--schmal">
   <h1>Guten Tag, <?= e(trim($me['first_name'] . ' ' . $me['last_name'])) ?></h1>
   <?php if ($passwordSet): ?><p class="meldung meldung--ok" role="status"><span aria-hidden="true">&#10003;</span> Ihr Passwort ist gespeichert. Sie sind angemeldet.</p><?php endif ?>
-  <p class="app-einleitung">Sie sind angemeldet als <strong><?= e($me['email']) ?></strong>. Ihre Rolle: <?= e(Permissions::ROLES[$me['role']]) ?>.</p>
+  <p class="app-einleitung">Sie sind angemeldet als <strong><?= e($me['email']) ?></strong>. Ihre Rollen: <?= e(Permissions::label($me)) ?>.</p>
   <?php if (Permissions::allows($me, 'members.manage')): ?>
     <p class="app-knoepfe"><a class="btn btn--primary" href="?r=members">Mitglieder verwalten</a></p>
   <?php endif ?>

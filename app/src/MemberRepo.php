@@ -27,11 +27,23 @@ final class MemberRepo {
     public function __construct(App $app) { $this->app = $app; }
 
     public function find(int $id): ?array {
-        return $this->app->db->one('SELECT m.*, ' . self::CURRENT . ' AS hcpi_tenths FROM members m WHERE id = ?', [$id]);
+        $m = $this->app->db->one('SELECT m.*, ' . self::CURRENT . ' AS hcpi_tenths FROM members m WHERE id = ?', [$id]);
+        if ($m) $m['roles'] = $this->roles($id);
+        return $m;
     }
 
     public function all(): array {
-        return $this->app->db->all('SELECT m.*, ' . self::CURRENT . ' AS hcpi_tenths FROM members m ORDER BY last_name, first_name');
+        $byMember = [];
+        foreach ($this->app->db->all('SELECT member_id, role FROM member_roles') as $r) $byMember[(int) $r['member_id']][] = $r['role'];
+        return array_map(function (array $m) use ($byMember) {
+            $m['roles'] = Permissions::sortRoles($byMember[(int) $m['id']] ?? []);
+            return $m;
+        }, $this->app->db->all('SELECT m.*, ' . self::CURRENT . ' AS hcpi_tenths FROM members m ORDER BY last_name, first_name'));
+    }
+
+    /** Extra roles, highest first. */
+    public function roles(int $id): array {
+        return Permissions::sortRoles(array_column($this->app->db->all('SELECT role FROM member_roles WHERE member_id = ?', [$id]), 'role'));
     }
 
     /** Filtering happens in PHP: SQLite compares umlauts case sensitively. */
@@ -59,13 +71,19 @@ final class MemberRepo {
             [$f['first_name'], $f['last_name'], $f['email'], $f['phone'] === '' ? null : $f['phone'], $f['joined_on'], $f['status'], $id, $version]) === 1;
     }
 
-    public function setRole(int $id, int $version, string $role): bool {
-        return $this->app->db->exec('UPDATE members SET role = ?, version = version + 1 WHERE id = ? AND version = ?', [$role, $id, $version]) === 1;
+    /** Replaces all extra roles; members.role becomes the highest. False if the record was saved in the meantime. */
+    public function setRoles(int $id, int $version, array $roles): bool {
+        $db = $this->app->db;
+        if ($db->exec('UPDATE members SET role = ?, version = version + 1 WHERE id = ? AND version = ?', [Permissions::highest($roles), $id, $version]) !== 1) return false;
+        $db->exec('DELETE FROM member_roles WHERE member_id = ?', [$id]);
+        foreach ($roles as $role) $db->exec('INSERT INTO member_roles (member_id, role) VALUES (?, ?)', [$id, $role]);
+        return true;
     }
 
     /** Admins who can still log in. */
     public function adminCount(int $exceptId = 0): int {
-        return (int) $this->app->db->value("SELECT COUNT(*) FROM members WHERE role = 'admin' AND status <> 'ausgetreten' AND id <> ?", [$exceptId]);
+        return (int) $this->app->db->value("SELECT COUNT(*) FROM member_roles r JOIN members m ON m.id = r.member_id
+            WHERE r.role = 'admin' AND m.status <> 'ausgetreten' AND m.id <> ?", [$exceptId]);
     }
 
     public function handicapHistory(int $id): array {

@@ -9,10 +9,10 @@ function saveMember(World $w, Browser $b, string $email, array $changes) {
     $b->refreshCsrf();
     return $b->post('member-save', $fields, ['id' => $m['id']]);
 }
-function setRole(World $w, Browser $b, string $email, string $role) {
+function setRoles(World $w, Browser $b, string $email, array $roles) {
     $m = $w->member($email);
     $b->refreshCsrf();
-    return $b->post('member-role', ['role' => $role, 'version' => (string) $m['version']], ['id' => $m['id']]);
+    return $b->post('member-role', ['roles' => $roles, 'version' => (string) $m['version']], ['id' => $m['id']]);
 }
 
 test('address and status of others can only be changed from strictly above', function () {
@@ -53,8 +53,8 @@ test('an admin may change everyone, also the other admin', function () {
 test('the last admin cannot be demoted or removed', function () {
     $w = new World();
     $b = $w->browser()->loginAs(ADMIN);
-    same(302, setRole($w, $b, ADMIN2, 'mitglied')->status);
-    same(422, setRole($w, $b, ADMIN, 'vorstand')->status);
+    same(302, setRoles($w, $b, ADMIN2, [])->status);
+    same(422, setRoles($w, $b, ADMIN, ['vorstand'])->status);
     same(422, saveMember($w, $b, ADMIN, ['status' => 'ausgetreten'])->status);
     same('admin', $w->member(ADMIN)['role']);
     same('aktiv', $w->member(ADMIN)['status']);
@@ -64,13 +64,13 @@ test('fewer than two admins show a warning', function () {
     $w = new World();
     $b = $w->browser()->loginAs(ADMIN);
     lacks('nur ein Admin', $b->get('members')->body);
-    setRole($w, $b, ADMIN2, 'mitglied');
+    setRoles($w, $b, ADMIN2, []);
     contains('nur ein Admin', $b->get('members')->body);
 });
 
 test('an invalid role is refused', function () {
     $w = new World();
-    same(422, setRole($w, $w->browser()->loginAs(ADMIN), MEMBER, 'kaiser')->status);
+    same(422, setRoles($w, $w->browser()->loginAs(ADMIN), MEMBER, ['kaiser'])->status);
 });
 
 test('an address change ends sessions and links, informs the old address and is logged', function () {

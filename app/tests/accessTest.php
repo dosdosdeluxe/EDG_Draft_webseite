@@ -72,6 +72,7 @@ test('the role is read again on every request', function () {
     $b = $w->browser()->loginAs(BOARD);
     same(200, $b->get('members')->status);
     $w->app->db->exec("UPDATE members SET role = 'mitglied' WHERE email = ?", [BOARD]);
+    $w->app->db->exec('DELETE FROM member_roles WHERE member_id = ?', [$w->member(BOARD)['id']]);
     same(403, $b->get('members')->status);
 });
 

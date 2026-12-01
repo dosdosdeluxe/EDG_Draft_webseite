@@ -36,7 +36,7 @@
           <td><?= e(hcpi($m['hcpi_tenths'])) ?></td>
           <td><?= e($m['email']) ?></td>
           <td><?= e(substr($m['joined_on'], 0, 4)) ?></td>
-          <td><?= e(Permissions::ROLES[$m['role']]) ?></td>
+          <td><?= e(Permissions::label($m)) ?></td>
           <td><?= self::partial('status', ['status' => $m['status']]) ?></td>
         </tr>
       <?php endforeach ?>

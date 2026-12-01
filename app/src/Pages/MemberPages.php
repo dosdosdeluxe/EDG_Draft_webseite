@@ -140,7 +140,7 @@ final class MemberPages {
             $members = $c->app->members;
             $id = (int) $m['id'];
             $by = (int) $c->member['id'];
-            if ($statusChanged && $f['status'] === 'ausgetreten' && $m['role'] === 'admin' && $members->adminCount($id) === 0) {
+            if ($statusChanged && $f['status'] === 'ausgetreten' && in_array('admin', $m['roles'], true) && $members->adminCount($id) === 0) {
                 return ['last-admin', null];
             }
             if (!$members->update($id, (int) $c->request->input('version'), $f)) return ['stale', null];
@@ -175,13 +175,20 @@ final class MemberPages {
     public static function setRole(Context $c): Response {
         $m = self::target($c);
         if (!$m) return self::notFound($c);
-        $role = $c->request->input('role');
-        if (!isset(Permissions::ROLES[$role])) return self::show($c, $m, ['Bitte eine Rolle wählen.'], 422);
-        $problem = $c->app->db->transaction(function () use ($c, $m, $role): ?string {
+        $roles = array_values(array_unique($c->request->inputList('roles')));
+        foreach ($roles as $role) {
+            if (!in_array($role, Permissions::EXTRA_ROLES, true)) return self::show($c, $m, ['Diese Rolle gibt es nicht.'], 422);
+        }
+        $roles = Permissions::sortRoles($roles);
+        $problem = $c->app->db->transaction(function () use ($c, $m, $roles): ?string {
             $id = (int) $m['id'];
-            if ($m['role'] === 'admin' && $role !== 'admin' && $c->app->members->adminCount($id) === 0) return 'last-admin';
-            if (!$c->app->members->setRole($id, (int) $c->request->input('version'), $role)) return 'stale';
-            $c->app->audit->log('role_change', (int) $c->member['id'], $id, "{$m['role']} > $role");
+            $old = $m['roles'];
+            if (in_array('admin', $old, true) && !in_array('admin', $roles, true) && $c->app->members->adminCount($id) === 0) return 'last-admin';
+            if (!$c->app->members->setRoles($id, (int) $c->request->input('version'), $roles)) return 'stale';
+            // a session started without the code must not gain board or admin rights
+            if (array_diff(array_intersect($roles, Auth::SECOND_FACTOR_ROLES), $old)) $c->app->sessions->endAll($id);
+            $c->app->audit->log('role_change', (int) $c->member['id'], $id,
+                implode(',', $old ?: ['mitglied']) . ' > ' . implode(',', $roles ?: ['mitglied']));
             return null;
         });
         if ($problem === 'last-admin') return self::show($c, $m, ['Mindestens ein Admin muss bleiben.'], 422);
@@ -243,7 +250,7 @@ final class MemberPages {
         foreach ($c->app->members->all() as $m) {
             $cells = array_map([self::class, 'cell'], [
                 $m['last_name'], $m['first_name'], $m['email'], (string) $m['phone'], germanDate($m['joined_on']),
-                MemberRepo::STATUS[$m['status']], Permissions::ROLES[$m['role']],
+                MemberRepo::STATUS[$m['status']], Permissions::label($m),
             ]);
             $cells[] = self::cell($m['hcpi_tenths'] === null ? '' : hcpi($m['hcpi_tenths']), false);
             $rows[] = implode(';', $cells);

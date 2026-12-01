@@ -5,7 +5,7 @@ $locked = $identityEditable ? '' : ' readonly aria-describedby="rang-hinweis"';
 <section class="section"><div class="wrap wrap--schmal">
   <p><a href="?r=members">Zurück zur Mitgliederliste</a></p>
   <h1><?= e(trim($m['first_name'] . ' ' . $m['last_name'])) ?></h1>
-  <p><?= self::partial('status', ['status' => $m['status']]) ?> Rolle: <?= e(Permissions::ROLES[$m['role']]) ?> &middot; Vorgabe <?= e(hcpi($m['hcpi_tenths'])) ?></p>
+  <p><?= self::partial('status', ['status' => $m['status']]) ?> Rollen: <?= e(Permissions::label($m)) ?> &middot; Vorgabe <?= e(hcpi($m['hcpi_tenths'])) ?></p>
   <?php if ($saved): ?><p class="meldung meldung--ok" role="status"><span aria-hidden="true">&#10003;</span> Gespeichert.</p><?php endif ?>
   <?php if ($invited): ?><p class="meldung meldung--ok" role="status"><span aria-hidden="true">&#9993;</span> Einladung verschickt.</p><?php endif ?>
   <?php if ($errors): ?>
@@ -59,11 +59,13 @@ $locked = $identityEditable ? '' : ' readonly aria-describedby="rang-hinweis"';
   <form class="app-karte" method="post" action="?r=member-role&amp;id=<?= $id ?>">
     <?= $csrfField ?>
     <input type="hidden" name="version" value="<?= (int) $m['version'] ?>">
-    <h2>Rolle</h2>
-    <div class="feld"><label for="role">Rolle</label><select id="role" name="role">
-      <?php foreach (Permissions::ROLES as $key => $label): ?><option value="<?= e($key) ?>"<?= $m['role'] === $key ? ' selected' : '' ?>><?= e($label) ?></option><?php endforeach ?>
-    </select></div>
-    <button class="btn btn--primary" type="submit">Rolle ändern</button>
+    <fieldset class="app-rollen">
+      <legend><h2>Rollen (Mitglied ist jeder)</h2></legend>
+      <?php foreach (Permissions::EXTRA_ROLES as $key): ?>
+        <label class="schalter"><input type="checkbox" name="roles[]" value="<?= e($key) ?>"<?= in_array($key, $m['roles'], true) ? ' checked' : '' ?>><span class="schalter__text"><strong><?= e(Permissions::ROLES[$key]) ?></strong></span></label>
+      <?php endforeach ?>
+    </fieldset>
+    <button class="btn btn--primary" type="submit">Rollen speichern</button>
   </form>
   <?php endif ?>
 

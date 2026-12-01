@@ -18,8 +18,10 @@ final class Session {
     /** The member behind a session cookie, read fresh so that role and status apply at once. */
     public function member(string $token): ?array {
         if ($token === '') return null;
-        return $this->app->db->one("SELECT m.*, s.id AS session_id, s.last_seen_at FROM sessions s JOIN members m ON m.id = s.member_id
+        $member = $this->app->db->one("SELECT m.*, s.id AS session_id, s.last_seen_at FROM sessions s JOIN members m ON m.id = s.member_id
             WHERE s.token_hash = ? AND s.expires_at > ? AND m.status <> 'ausgetreten'", [hash('sha256', $token), $this->app->now()]);
+        if ($member) $member['roles'] = $this->app->members->roles((int) $member['id']);
+        return $member;
     }
     public function touch(array $member): void {
         if ($this->app->now() - $member['last_seen_at'] < 3600) return;

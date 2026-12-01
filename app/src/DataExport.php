@@ -11,9 +11,10 @@ final class DataExport {
     public const SECTIONS = [
         'members' => ['title' => 'Stammdaten', 'columns' => [
             'id' => 'Mitgliedsnummer', 'first_name' => 'Vorname', 'last_name' => 'Nachname', 'email' => 'E-Mail-Adresse',
-            'phone' => 'Telefon', 'joined_on' => 'Eintrittsdatum', 'status' => 'Status', 'role' => 'Rolle',
+            'phone' => 'Telefon', 'joined_on' => 'Eintrittsdatum', 'status' => 'Status', 'role' => 'Höchste Rolle',
             'password_set_at' => 'Passwort festgelegt am',
         ], 'hidden' => ['version' => 'technical counter against overwriting', 'password_hash' => 'secret']],
+        'member_roles' => ['title' => 'Rollen', 'columns' => ['role' => 'Rolle'], 'hidden' => ['member_id' => 'the member']],
         'handicap_entries' => ['title' => 'Vorgabenverlauf', 'columns' => [
             'valid_from' => 'Gültig ab', 'hcpi_tenths' => 'Vorgabe', 'occasion' => 'Anlass',
             'recorded_by' => 'Eingetragen von', 'recorded_at' => 'Eingetragen am',
@@ -71,6 +72,7 @@ final class DataExport {
 
     private static function rows(App $app, string $table, int $id): array {
         if ($table === 'members') return $app->db->all('SELECT * FROM members WHERE id = ?', [$id]);
+        if ($table === 'member_roles') return $app->db->all('SELECT * FROM member_roles WHERE member_id = ? ORDER BY role', [$id]);
         if ($table === 'audit_log') {
             return $app->db->all('SELECT * FROM audit_log WHERE actor_id = ? OR subject_member_id = ? ORDER BY id', [$id, $id]);
         }

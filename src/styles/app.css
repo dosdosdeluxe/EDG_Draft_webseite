@@ -45,6 +45,8 @@
 .app-tabelle { min-width: 860px; }
 .app-tabelle td a { display: inline-flex; align-items: center; min-height: var(--touch); font-weight: 700; }
 .app-verlauf { min-width: 460px; }
+.app-rollen { border: 0; padding: 0; margin: 0 0 20px; min-width: 0; }
+.app-rollen legend { padding: 0; margin-bottom: 4px; }
 
 .app-einwilligungen { list-style: none; display: grid; gap: 10px; margin-top: 14px; }
 .app-einwilligungen li {

@@ -12,6 +12,8 @@ function seed(App $app): void {
     $insert = function (array $m) use ($db, $app): void {
         $db->exec('INSERT INTO members (id, first_name, last_name, email, phone, joined_on, status, role) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
             [$m['id'], $m['first_name'], $m['last_name'], $m['email'], $m['phone'], $m['joined_on'], $m['status'], $m['role']]);
+        $id = $m['id'] ?? $db->lastId();
+        if ($m['role'] !== 'mitglied') $db->exec('INSERT INTO member_roles (member_id, role) VALUES (?, ?)', [$id, $m['role']]);
         foreach ($m['handicaps'] as [$from, $tenths, $occasion]) {
             $db->exec('INSERT INTO handicap_entries (member_id, valid_from, hcpi_tenths, occasion, recorded_by, recorded_at) VALUES (?, ?, ?, ?, NULL, ?)',
                 [$m['id'], $from, $tenths, $occasion, $app->now()]);

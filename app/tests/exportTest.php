@@ -107,7 +107,7 @@ test('what the own actions changed about others stays out of the export', functi
     $w = new World();
     $admin = $w->browser()->loginAs(ADMIN);
     $other = $w->member(MEMBER2);
-    $admin->post('member-role', ['role' => 'vorstand', 'version' => (string) $other['version']], ['id' => $other['id']]);
+    $admin->post('member-role', ['roles' => ['vorstand'], 'version' => (string) $other['version']], ['id' => $other['id']]);
     same('vorstand', $w->member(MEMBER2)['role']);
     $admin->refreshCsrf();
     $html = $admin->post('profile-export')->body;
