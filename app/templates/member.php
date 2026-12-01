@@ -7,6 +7,7 @@ $locked = $identityEditable ? '' : ' readonly aria-describedby="rang-hinweis"';
   <h1><?= e(trim($m['first_name'] . ' ' . $m['last_name'])) ?></h1>
   <p><?= self::partial('status', ['status' => $m['status']]) ?> Rolle: <?= e(Permissions::ROLES[$m['role']]) ?> &middot; Vorgabe <?= e(hcpi($m['hcpi_tenths'])) ?></p>
   <?php if ($saved): ?><p class="meldung meldung--ok" role="status"><span aria-hidden="true">&#10003;</span> Gespeichert.</p><?php endif ?>
+  <?php if ($invited): ?><p class="meldung meldung--ok" role="status"><span aria-hidden="true">&#9993;</span> Einladung verschickt.</p><?php endif ?>
   <?php if ($errors): ?>
     <div class="meldung meldung--fehler" role="alert"><p><span aria-hidden="true">&#9888;</span> Nicht gespeichert:</p><ul>
       <?php foreach ($errors as $error): ?><li><?= e($error) ?></li><?php endforeach ?>
@@ -35,6 +36,24 @@ $locked = $identityEditable ? '' : ' readonly aria-describedby="rang-hinweis"';
     </div>
     <button class="btn btn--primary" type="submit">Speichern</button>
   </form>
+
+  <div class="app-karte">
+    <h2>Zugang</h2>
+    <p>
+    <?php if ($access['state'] === 'left'): ?><span aria-hidden="true">&#10007;</span> Ausgetreten: kein Zugang
+    <?php elseif ($access['state'] === 'password'): ?><span aria-hidden="true">&#10003;</span> Passwort festgelegt am <?= e(localDate($access['at'])) ?>
+    <?php elseif ($access['state'] === 'invited'): ?><span aria-hidden="true">&#9993;</span> Eingeladen am <?= e(localDate($access['at'])) ?>, Link gültig bis <?= e(localDate($access['until'])) ?>
+    <?php elseif ($access['state'] === 'expired'): ?><span aria-hidden="true">&#9888;</span> Einladung vom <?= e(localDate($access['at'])) ?> abgelaufen
+    <?php else: ?><span aria-hidden="true">&#8211;</span> Noch kein Passwort, nicht eingeladen<?php endif ?>
+    </p>
+    <?php if (in_array($access['state'], ['none', 'invited', 'expired'], true)): ?>
+    <form method="post" action="?r=member-invite&amp;id=<?= $id ?>" class="app-knoepfe">
+      <?= $csrfField ?>
+      <button class="btn btn--ghost" type="submit"><?= $access['state'] === 'invited' ? 'Einladung erneut senden' : 'Einladung senden' ?></button>
+      <?php if ($access['state'] === 'invited'): ?><span class="hilfe">Der bisherige Link wird damit ungültig.</span><?php endif ?>
+    </form>
+    <?php endif ?>
+  </div>
 
   <?php if ($mayAssignRoles): ?>
   <form class="app-karte" method="post" action="?r=member-role&amp;id=<?= $id ?>">

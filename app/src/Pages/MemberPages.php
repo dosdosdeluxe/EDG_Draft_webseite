@@ -12,6 +12,7 @@ final class MemberPages {
             'total' => count($all),
             'counts' => array_count_values(array_column($all, 'status')),
             'admins' => $c->app->members->adminCount(),
+            'invitedCount' => preg_match('/^\d{1,5}$/', $c->request->param('eingeladen')) ? (int) $c->request->param('eingeladen') : null,
         ]);
     }
 
@@ -37,8 +38,45 @@ final class MemberPages {
             'mayEndSessions' => Permissions::allows($c->member, 'sessions.revoke'),
             'mayExportData' => Permissions::allows($c->member, 'members.export_data'),
             'saved' => $c->request->param('ok') === '1',
+            'invited' => $c->request->param('eingeladen') === '1',
+            'access' => self::access($c, $m),
             'today' => $c->app->today(),
         ], $status);
+    }
+
+    /** What stands between this member and the member area. */
+    private static function access(Context $c, array $m): array {
+        if ($m['status'] === 'ausgetreten') return ['state' => 'left'];
+        if ($m['password_hash'] !== null) return ['state' => 'password', 'at' => (int) $m['password_set_at']];
+        $invite = $c->app->auth->latestInvite((int) $m['id']);
+        if ($invite && $invite['used_at'] === null) {
+            return (int) $invite['expires_at'] > $c->app->now()
+                ? ['state' => 'invited', 'at' => (int) $invite['created_at'], 'until' => (int) $invite['expires_at']]
+                : ['state' => 'expired', 'at' => (int) $invite['created_at']];
+        }
+        return ['state' => 'none'];
+    }
+
+    public static function invite(Context $c): Response {
+        $m = self::target($c);
+        if (!$m) return self::notFound($c);
+        if ($m['status'] === 'ausgetreten') return self::show($c, $m, ['Ausgetretene Mitglieder bekommen keine Einladung.'], 422);
+        if ($m['password_hash'] !== null) return self::show($c, $m, ['Dieses Mitglied hat schon ein Passwort.'], 422);
+        $mail = $c->app->auth->invite($m, (int) $c->member['id']);
+        $response = Response::redirect("?r=member&id={$m['id']}&eingeladen=1");
+        if ($mail !== null) $response->after[] = fn () => $c->app->mailer->deliver($mail);
+        return $response;
+    }
+
+    public static function inviteAllForm(Context $c): Response {
+        return $c->page('members-invite', 'Einladungen verschicken', ['candidates' => $c->app->auth->inviteCandidates()]);
+    }
+
+    public static function inviteAll(Context $c): Response {
+        $mails = $c->app->auth->inviteAll((int) $c->member['id']);
+        $response = Response::redirect('?r=members&eingeladen=' . count($mails));
+        foreach (array_filter($mails) as $mail) $response->after[] = fn () => $c->app->mailer->deliver($mail);
+        return $response;
     }
 
     private static function done(array $m): Response { return Response::redirect("?r=member&id={$m['id']}&ok=1"); }

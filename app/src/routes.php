@@ -37,6 +37,9 @@ function routes(): array {
         'POST member-handicap' => ['members.manage', [$members, 'addHandicap']],
         'POST member-consent-revoke' => ['members.manage', [$members, 'revokeConsent']],
         'POST members-csv' => ['members.manage', [$members, 'csv']],
+        'POST member-invite' => ['members.manage', [$members, 'invite']],
+        'GET members-invite' => ['members.manage', [$members, 'inviteAllForm']],
+        'POST members-invite' => ['members.manage', [$members, 'inviteAll']],
         'POST member-role' => ['roles.assign', [$members, 'setRole']],
         'POST member-sessions-end' => ['sessions.revoke', [$members, 'endSessions']],
     ];

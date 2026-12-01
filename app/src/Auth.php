@@ -211,6 +211,47 @@ final class Auth {
         });
     }
 
+    /** One invitation per member: a new one closes the old link. Not counted against the public mail limits. */
+    private function sendInvite(array $member, int $by): ?int {
+        $id = (int) $member['id'];
+        $this->closeRequests($id, ['invite']);
+        $token = App::randomToken();
+        $now = $this->app->now();
+        $this->app->db->exec("INSERT INTO login_requests (member_id, email_key, purpose, token_hash, created_at, expires_at) VALUES (?, ?, 'invite', ?, ?, ?)",
+            [$id, $this->emailKey($member['email']), hash('sha256', $token), $now, $now + self::INVITE_VALID]);
+        $this->app->audit->log('invite_sent', $by, $id);
+        return $this->app->mailer->queue('invite', $id, $member['email'], 'Einladung in den Mitgliederbereich der Eagle Golfers',
+            'Guten Tag ' . trim($member['first_name'] . ' ' . $member['last_name']) . ",\n\n"
+            . "der Verein hat einen Mitgliederbereich. Dort sehen Sie Ihre Daten und Vorgaben und entscheiden selbst über Ihre Einwilligungen.\n\n"
+            . "Mit diesem Link legen Sie Ihr Passwort fest:\n" . $this->setLink($token) . "\n\n"
+            . "Der Link gilt 14 Tage. Danach können Sie auf der Anmeldeseite über „Passwort vergessen?“ jederzeit einen neuen anfordern.\n");
+    }
+
+    /** The caller makes sure the member has no password and has not left. */
+    public function invite(array $member, int $by): ?int {
+        return $this->app->db->transaction(fn () => $this->sendInvite($member, $by));
+    }
+
+    /** Active and dormant members without password and without a valid invitation. */
+    public function inviteCandidates(): array {
+        return $this->app->db->all("SELECT m.* FROM members m WHERE m.status IN ('aktiv', 'ruhend') AND m.password_hash IS NULL
+            AND NOT EXISTS (SELECT 1 FROM login_requests r WHERE r.member_id = m.id AND r.purpose = 'invite' AND r.used_at IS NULL AND r.expires_at > ?)
+            ORDER BY m.last_name, m.first_name", [$this->app->now()]);
+    }
+
+    /** @return array<int,int|null> one entry per invited member: the mail to deliver, if any */
+    public function inviteAll(int $by): array {
+        return $this->app->db->transaction(function () use ($by) {
+            $mails = [];
+            foreach ($this->inviteCandidates() as $member) $mails[] = $this->sendInvite($member, $by);
+            return $mails;
+        });
+    }
+
+    public function latestInvite(int $memberId): ?array {
+        return $this->app->db->one("SELECT * FROM login_requests WHERE member_id = ? AND purpose = 'invite' ORDER BY id DESC LIMIT 1", [$memberId]);
+    }
+
     private function setLink(string $token): string { return $this->app->config->baseUrl() . '?r=password-set&t=' . $token; }
 
     /** The member behind an open invitation or reset link, with request_id and link_purpose. */

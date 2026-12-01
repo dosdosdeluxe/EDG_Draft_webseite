@@ -46,7 +46,7 @@ final class DataExport {
         'login' => 'Anmeldung', 'logout' => 'Abmeldung', 'logout_all' => 'Überall abgemeldet', 'member_change' => 'Stammdaten geändert (Verwaltung)',
         'profile_change' => 'Eigene Daten geändert', 'email_change' => 'E-Mail-Adresse geändert', 'role_change' => 'Rolle geändert',
         'handicap_add' => 'Vorgabe eingetragen', 'consent_withdraw' => 'Widerruf eingetragen', 'sessions_end' => 'Anmeldungen beendet',
-        'members_export' => 'Mitgliederliste exportiert', 'data_export' => 'Datenexport', 'password_set' => 'Passwort festgelegt',
+        'members_export' => 'Mitgliederliste exportiert', 'data_export' => 'Datenexport', 'password_set' => 'Passwort festgelegt', 'invite_sent' => 'Einladung verschickt',
     ];
 
     /** Stored codes in words, per column. */
@@ -109,6 +109,9 @@ final class DataExport {
             return (int) $value === $id ? 'Sie' : 'anderes Mitglied';
         }
         if ($column === 'details' && (int) ($row['subject_member_id'] ?? 0) !== $id) return '–';
+        if ($column === 'details' && ($row['action'] ?? '') === 'password_set') {
+            return ['invite' => 'über eine Einladung', 'reset' => 'über „Passwort vergessen“'][$value] ?? (string) $value;
+        }
         if ($value === null || $value === '') return '–';
         if (isset(self::WORDS[$column])) return self::WORDS[$column][$value] ?? (string) $value;
         switch ($column) {

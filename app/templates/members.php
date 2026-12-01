@@ -2,6 +2,7 @@
 <section class="section"><div class="wrap">
   <h1>Mitgliederverwaltung</h1>
   <?php if ($admins < 2): ?><p class="meldung meldung--warnung" role="status"><span aria-hidden="true">&#9888;</span> Achtung: Es gibt nur ein Admin-Konto. Geht der Zugang verloren, kann niemand mehr Rollen vergeben.</p><?php endif ?>
+  <?php if ($invitedCount !== null): ?><p class="meldung meldung--ok" role="status"><span aria-hidden="true">&#9993;</span> <?= (int) $invitedCount ?> Einladungen verschickt.</p><?php endif ?>
   <ul class="app-zahlen">
     <li><strong><?= (int) $total ?></strong> Mitglieder gesamt</li>
     <li><strong><?= (int) ($counts['aktiv'] ?? 0) ?></strong> aktiv</li>
@@ -46,5 +47,6 @@
 
   <form method="post" action="?r=members-csv" class="app-knoepfe">
     <?= $csrfField ?><button class="btn btn--ghost" type="submit">Alle als CSV herunterladen</button>
+    <a class="btn btn--ghost" href="?r=members-invite">Einladungen verschicken</a>
   </form>
 </div></section>

@@ -20,6 +20,7 @@ function expectedAccess(): array {
         'GET members' => $board, 'GET member' => $board,
         'POST member-save' => $board, 'POST member-handicap' => $board,
         'POST member-consent-revoke' => $board, 'POST members-csv' => $board,
+        'POST member-invite' => $board, 'GET members-invite' => $board, 'POST members-invite' => $board,
         'POST member-role' => $admin, 'POST member-sessions-end' => $admin,
     ];
 }
