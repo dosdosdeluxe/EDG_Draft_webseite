@@ -20,6 +20,14 @@ test('bootstrap_admin_email adds one admin and a restart does not seed again', f
     same(31, (int) $w->value('SELECT COUNT(*) FROM members'));
 });
 
+test('the seed has one published and one waiting post without photos', function () {
+    $w = new World();
+    same(['veroeffentlicht', 'wartet'], array_column($w->rows('SELECT status FROM posts ORDER BY status'), 'status'));
+    same(0, (int) $w->value('SELECT COUNT(*) FROM media'));
+    same(0, (int) $w->value('SELECT COUNT(*) FROM posts WHERE author_id IN (3, 6)'), 'MEMBER and MEMBER2 have no posts');
+    same([], Edg\Posts::errors(['video_url' => ''] + $w->row("SELECT title, body FROM posts WHERE status = 'wartet'")));
+});
+
 test('the schema version is recorded', function () {
     same(6, (int) (new World())->value('PRAGMA user_version'));
 });

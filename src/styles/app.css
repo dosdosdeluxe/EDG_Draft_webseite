@@ -141,3 +141,4 @@
 .app-foto { border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 18px; margin: 0 0 22px; min-width: 0; }
 .app-foto legend { font-weight: 600; padding: 0 6px; }
 .app-foto img { display: block; margin-bottom: 14px; }
+article.app-beitrag img { display: block; margin: 12px 0; }

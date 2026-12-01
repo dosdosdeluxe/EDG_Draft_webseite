@@ -231,6 +231,11 @@ test('the library lists every photo with its use and the space taken', function 
     contains('Vier am Abschlag', $html);
     contains('Beschreibung fehlt', $html);
     contains('Nirgends verwendet', $html);
+    contains('2 Fotos, zusammen', $html);
+    savePost($w, $b, "foto-entfernen-{$one['id']}", [], $id);
+    $b->refreshCsrf();
+    $b->post('media-delete', [], ['id' => $two['id']]);
+    contains('1 Foto, zusammen', $b->get('media-library')->body);
 });
 
 test('used photos cannot be deleted', function () {

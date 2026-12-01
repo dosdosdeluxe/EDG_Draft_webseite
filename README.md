@@ -95,7 +95,8 @@ und Passwort (Vorstand und Admin zusätzlich mit Code per Mail), Einladung,
 „Passwort vergessen?“, Verwaltung mit mehreren Rollen je Mitglied, Import der
 Mitgliederliste als CSV, Rundmail mit Abmeldelink, Avatar (Motiv oder eigenes Foto) und drei
 Farbprofile für den Mitgliederbereich, Turniere (Anmeldung mit Warteliste, Einladung,
-Erinnerung, Starter-CSV, Veranstalter), Testpostfach, Mitgliederprofil mit Einwilligungen und Datenexport sowie
+Erinnerung, Starter-CSV, Veranstalter), Beiträge mit Fotos samt Freigabe, „Aktuelles“
+und Medienbibliothek, Testpostfach, Mitgliederprofil mit Einwilligungen und Datenexport sowie
 Mitgliederverwaltung. Er ist in PHP mit SQLite
 geschrieben, kommt ohne JavaScript aus und gehört nur in den passwortgeschützten
 Dev-Bereich. Für den Echtbetrieb ist er nicht gedacht. Stand und Grenzen stehen in
@@ -109,10 +110,14 @@ npm run pruefen:app
 ```
 
 Testkonten: `h.wagner@example.org` (Admin), `k.petersen@example.org` (Vorstand),
-`a.berger@example.org` (Mitglied). Sie haben kein Passwort: Auf der Anmeldeseite
+`a.berger@example.org` (Mitglied), `m.schulz@example.org` (Redakteur). Sie haben kein Passwort: Auf der Anmeldeseite
 „Passwort vergessen?“ wählen, den Link im Testpostfach öffnen und ein Passwort
 festlegen. Die E-Mails landen im Testpostfach der App.
 Zurücksetzen: Ordner `var/` löschen.
+
+„Aktuelles“ (`?r=news`) braucht keine Anmeldung, liegt aber wie die ganze App nur im
+Entwurfspaket hinter dem Dev-Passwort. Die statische Website verlinkt es deshalb nicht.
+Beiträge lassen sich offline nehmen, aber noch nicht löschen.
 
 Ist kein PHP installiert, genügt PHP WebAssembly in einem Ordner außerhalb des
 Projekts (rund 480 MB):

@@ -93,7 +93,9 @@ Adressänderung, Einwilligungen, Datenexport) und die Anmeldung mit Passwort
 Rollen, CSV-Import, Rundmail mit Abmeldelink; `.planning/2026-12-01-design-schritt-3-verwaltung.md`) und Schritt 4
 (Avatar und Farbprofile; `.planning/2026-11-30-avatar-farbprofile-design.md`) und Schritt 5
 (Turniere: Anmeldung mit Warteliste, Einladung und Erinnerung ohne Cron, Starter-CSV,
-Veranstalter; `.planning/2026-12-01-design-schritt-5-turniere.md`). **Nur erfundene Daten, nie Echtbetrieb** ohne
+Veranstalter; `.planning/2026-12-01-design-schritt-5-turniere.md`) und Schritt 6
+(Beiträge mit Fotos, Freigabe, „Aktuelles“, Medienbibliothek;
+`.planning/2026-12-01-design-schritt-6-beitraege.md`). **Nur erfundene Daten, nie Echtbetrieb** ohne
 die Punkte unter "Risiken" im Plan.
 
 - Rechte stehen je Route in `app/src/routes.php`, geprüft wird nur in
@@ -112,6 +114,16 @@ die Punkte unter "Risiken" im Plan.
 - `app/tools/probe.php` ist der Servertest: hochladen, einmal aufrufen, löschen.
 - Kein Passwort in Seed, Testdaten oder Paket. `TEST_PASSWORD` und `password_cost => 4`
   gibt es nur in den Tests (Wegwerf-Datenbanken). Passwörter werden nie getrimmt.
+- Ein Foto ist nur öffentlich, wenn sein Beitrag veröffentlicht ist **und** Beschreibung und
+  Einverständnis da sind (`Media::visibleTo`, `Media::publicPhotos`). Bilder liegen in
+  `.ht-edg-media` neben der Datenbank und gehen nur über die Route `media` raus. Öffentliche
+  Seiten nutzen `Context::publicPage` (kein Cookie).
+- Wer welchen Beitrag sehen und ändern darf, steht in `Posts::maySee`/`mayEdit`. Das Recht
+  `posts.write` haben auch Veranstalter im Zeitfenster (`member['organizes']`, setzt der Router).
+- Adresse und Status anderer ändert nur ein Admin oder wer alle Rechte der Person hat und
+  mindestens eines mehr (`Permissions::mayChangeIdentity`). Ein neues Recht ändert damit auch,
+  wer wen bearbeiten darf.
+- SQL: PDO bindet alles als Text, `'1' = 1` ist in SQLite falsch. Ja/Nein in PHP entscheiden.
 - Rollen stehen in `member_roles` (ohne `mitglied`, das ist jeder). `members.role` ist
   nur die höchste Rolle; Rechte immer über `Permissions::allows()`, nie über `role` prüfen.
 - Farbprofile setzen nur CSS-Variablen in `src/styles/app.css` über `data-profil` am `<html>`
@@ -202,10 +214,12 @@ Offen:
 - **Satzung** steht als Entwurf auf der Seite (Wortlaut Stand 2021), gültige Fassung
   vom Vorstand bestätigen lassen. Fristen in `organisatorisches.json` dagegen prüfen.
 - **`public/bilder/` ist leer**, die Galerie zeigt nichts.
-- **Mitgliederbereich:** Prototyp Etappe 1 und 2 fertig und lokal geprüft, auf
-  Alfahosting **noch ungetestet** (Etappe 0). Turnier (Etappe 3) fehlt.
+- **Mitgliederbereich:** Prototyp bis Fahrplan-Schritt 6 (Anmeldung, Verwaltung, Avatar,
+  Turniere, Beiträge) gebaut und lokal geprüft, auf Alfahosting **noch ungetestet**
+  (`probe.php`). Offen: Schritt 7 (KI-Korrektur) und 8 (Matchplay-Ergebnisse), Beiträge
+  löschen.
   Die Vorschauseiten bleiben Attrappen. Die echten Daten werden
   derzeit in einer Eingabemaske ausserhalb des Repositories gepflegt und von
   Hand in die JSON-Dateien übernommen.
-- **Golf-Starterlisten-Tool** steht noch aus. Offene Frage: Eagles- oder
-  Eintracht-Frankfurt-Gestaltung.
+- **Golf-Starterlisten-Tool** liegt in `~/Claude/Projects/Golf Starterlisten Tool` und
+  importiert die Starter-CSV. Offen: Das Handout nennt noch „letzte 10 Jahre“.

@@ -231,6 +231,58 @@ test('a member chooses colors, a motif and an own photo', async () => {
   assert.deepEqual(probleme, [], 'CSP oder fehlende Dateien');
 });
 
+test('an organizer hands in a post with a photo, an editor publishes it, offline hides the photo', async () => {
+  const leitung = await neueSeite();
+  await anmelden(leitung.seite, app.url, KONTEN.spielfuehrer);
+  const tag = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+  await leitung.seite.goto(`${app.url}?r=tournament-edit`);
+  for (const [feld, wert] of [['#name', 'Beitragsturnier'], ['#play_date', tag], ['#venue', 'Testplatz'], ['#capacity', '4'], ['#deadline_on', tag]]) await leitung.seite.fill(feld, wert);
+  await leitung.seite.getByRole('button', { name: 'Turnier speichern' }).click();
+  await leitung.seite.waitForURL(/r=tournament&id=\d+/);
+  await leitung.seite.selectOption('#organizer', { label: 'Berger, A.' });
+  await leitung.seite.getByRole('button', { name: 'Hinzufügen' }).click();
+  await leitung.seite.waitForLoadState('load');
+
+  const autor = await neueSeite();
+  await anmelden(autor.seite, app.url, KONTEN.mitglied);
+  await autor.seite.goto(`${app.url}?r=post-edit`);
+  await autor.seite.fill('#title', 'Bericht vom Beitragsturnier');
+  await autor.seite.fill('#body', 'Es war ein schöner Tag.');
+  await autor.seite.selectOption('#tournament_id', { label: await autor.seite.locator('#tournament_id option', { hasText: 'Beitragsturnier' }).innerText() });
+  await autor.seite.setInputFiles('#foto', TESTFOTO);
+  await autor.seite.getByRole('button', { name: 'Foto hochladen' }).click();
+  await autor.seite.waitForURL(/r=post-edit&id=\d+/);
+  const id = new URL(autor.seite.url()).searchParams.get('id');
+  await autor.seite.locator('input[name^="alt["]').fill('Ein roter Punkt');
+  await autor.seite.locator('input[name^="einverstanden["]').check();
+  await autor.seite.getByRole('button', { name: 'Zur Freigabe senden' }).click();
+  await autor.seite.waitForURL(/ok=eingereicht/);
+
+  const gast = await neueSeite();
+  assert.equal((await gast.seite.goto(`${app.url}?r=news-post&id=${id}`)).status(), 404, 'not public while waiting');
+
+  const redaktion = await neueSeite();
+  await anmelden(redaktion.seite, app.url, KONTEN.redakteur);
+  await redaktion.seite.goto(`${app.url}?r=post-preview&id=${id}`);
+  await redaktion.seite.getByRole('button', { name: 'Freigeben und veröffentlichen' }).click();
+  await redaktion.seite.waitForURL(/ok=veroeffentlicht/);
+
+  await gast.seite.goto(`${app.url}?r=news-post&id=${id}`);
+  const bild = gast.seite.locator('figure img');
+  await bild.waitFor();
+  await bild.scrollIntoViewIfNeeded();
+  await gast.seite.waitForFunction(() => document.querySelector('figure img')?.complete);
+  assert.ok(await bild.evaluate((b) => b.naturalWidth > 0), 'the photo loads under the real Content Security Policy');
+  assert.deepEqual(await gast.kontext.cookies(), [], 'no cookie for visitors');
+  const adresse = await bild.evaluate((b) => b.src);
+  assert.deepEqual(gast.probleme, []);
+
+  await redaktion.seite.goto(`${app.url}?r=post-preview&id=${id}`);
+  await redaktion.seite.getByRole('button', { name: 'Offline nehmen' }).click();
+  await redaktion.seite.waitForURL(/ok=offline/);
+  assert.equal((await gast.kontext.request.get(adresse)).status(), 404, 'the address of the photo is dead');
+});
+
 test('motif names are not cut off on narrow phones', async () => {
   for (const width of [320, 390]) {
     const kontext = await browser.newContext({ viewport: { width, height: 900 } });

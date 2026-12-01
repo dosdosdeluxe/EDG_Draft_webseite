@@ -23,6 +23,10 @@ line('upload_max_filesize', ini_get('upload_max_filesize'));
 line('post_max_size', ini_get('post_max_size'));
 $toBytes = function (string $v): int { $n = (int) $v; $u = strtolower(substr(trim($v), -1)); return $u === 'g' ? $n << 30 : ($u === 'm' ? $n << 20 : ($u === 'k' ? $n << 10 : $n)); };
 line('Upload bis 5 MB möglich', min($toBytes((string) ini_get('upload_max_filesize')), $toBytes((string) ini_get('post_max_size'))) >= 5 * 1024 * 1024 + 65536);
+line('Upload bis 15 MB möglich', min($toBytes((string) ini_get('upload_max_filesize')), $toBytes((string) ini_get('post_max_size'))) >= 15 * 1024 * 1024 + 65536);
+// Schritt 6: Fotos von Beiträgen liegen neben der Datenbank; der Wert gilt für das Laufwerk, nicht zwingend für den Tarif
+$free = function_exists('disk_free_space') ? @disk_free_space(__DIR__) : false;
+line('freier Speicher (Laufwerk)', $free === false ? 'unbekannt' : round($free / 1073741824, 1) . ' GB');
 line('GD gebündelt', defined('GD_BUNDLED') && GD_BUNDLED ? 'ja' : 'nein (Speicher der Bilder zählt nicht zum memory_limit)');
 line('max_execution_time', ini_get('max_execution_time'));
 line('memory_limit', ini_get('memory_limit'));

@@ -8,7 +8,7 @@
       <?php foreach ($errors as $error): ?><li><?= e($error) ?></li><?php endforeach ?>
     </ul></div>
   <?php endif ?>
-  <p class="app-einleitung"><?= count($media) ?> Fotos, zusammen <?= e(number_format($used / 1048576, 1, ',', '.')) ?> MB.</p>
+  <p class="app-einleitung"><?= count($media) ?> <?= count($media) === 1 ? 'Foto' : 'Fotos' ?>, zusammen <?= e(number_format($used / 1048576, 1, ',', '.')) ?> MB.</p>
   <?php if (!$media): ?><p>Noch keine Fotos.</p><?php endif ?>
   <div class="cards">
     <?php foreach ($media as $m): $mid = (int) $m['id']; $uses = (int) $m['uses']; ?>

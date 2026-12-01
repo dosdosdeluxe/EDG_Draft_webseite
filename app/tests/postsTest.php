@@ -39,7 +39,7 @@ test('an editor publishes directly', function () {
 });
 
 test('an organizer can only submit, and only inside the window', function () {
-    $w = new World();
+    $w = (new World())->withoutSeedPosts();
     $t = organizedTournament($w);
     foreach (['2027-04-02 12:00:00' => 403, '2027-04-03 00:00:00' => 200, '2027-04-17 23:59:00' => 200, '2027-04-18 00:00:00' => 403] as $when => $status) {
         $w->now = berlin($when);
@@ -89,7 +89,7 @@ test('a submitted post is locked for its author', function () {
 });
 
 test('drafts of others are hidden, also from publishers; a post taken offline stays reachable', function () {
-    $w = new World();
+    $w = (new World())->withoutSeedPosts();
     $admin = $w->browser()->loginAs(ADMIN);
     $id = newPost($w, $admin);
     $editor = $w->browser()->loginAs(EDITOR);

@@ -198,11 +198,16 @@ Einmalig einrichten:
 4. Geht kein Ordner außerhalb: einen Ordner mit Zufallsnamen in mitglieder/
    anlegen und darin eine .htaccess mit "Require all denied".
 
+Sichern: die Datenbank UND den Ordner .ht-edg-media daneben (Fotos der
+Beiträge, versteckter Ordner). Ohne ihn fehlen nach dem Zurückspielen alle Bilder.
+
 Nach dem Upload prüfen, und zwar NACH der Dev-Anmeldung im Browser:
 - .../mitglieder/index.php zeigt die Anmeldung
 - .../mitglieder/intern/src/Auth.php und .../mitglieder/intern/seed/mitglieder.json
   werden abgelehnt (403), ebenso .../mitglieder/private-path.php
 - liegt die Datenbank in mitglieder/: auch sie wird abgelehnt
+- liegt der Datenordner in mitglieder/: nach dem ersten Foto-Upload auch die
+  Bilddatei darin direkt aufrufen, sie muss abgelehnt werden (403)
 - in einem privaten Fenster OHNE Dev-Anmeldung kommt die Passwortabfrage
 
 FEHLER 500 NACH DEM UPLOAD

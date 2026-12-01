@@ -63,6 +63,8 @@ final class World {
             }
         );
     }
+    /** For tests that count posts: the seed brings two. */
+    public function withoutSeedPosts(): self { $this->app->db->exec('DELETE FROM posts'); return $this; }
     public function browser(array $server = []): Browser { return new Browser($this, $server); }
     public function wait(int $seconds): void { $this->now += $seconds; }
     public function rows(string $sql, array $params = []): array { return $this->app->db->all($sql, $params); }

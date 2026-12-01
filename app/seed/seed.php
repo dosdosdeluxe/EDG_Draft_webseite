@@ -59,6 +59,19 @@ function seed(App $app): void {
     $tournament('Eagle Tour Stop 5 (Testdaten)', -60, 12, 'offen', [1, 2, 5, 7, 9, 12, 13, 15]);
     $tournament('Winter-Vierer (Testdaten)', 40, 12, 'offen', []);
 
+    // Test posts, one public and one waiting for review. Authors are looked up by their role.
+    $post = function (string $role, string $status, string $title, string $body) use ($db, $app): void {
+        $author = $db->value('SELECT member_id FROM member_roles WHERE role = ? ORDER BY member_id LIMIT 1', [$role]);
+        if (!$author) return;
+        $at = $app->now() - 3600;
+        $db->exec('INSERT INTO posts (author_id, title, body, status, created_at, updated_at, submitted_at, published_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            [$author, $title, $body, $status, $at, $at, $status === 'wartet' ? $at : null, $status === 'veroeffentlicht' ? $at : null]);
+    };
+    $post('redakteur', 'veroeffentlicht', 'Saisonstart in Gernsheim (Testbeitrag)',
+        "Bei bestem Wetter sind wir in die Saison gestartet. Die Grüns waren schnell, die Stimmung gut.\n\nNach der Runde saßen wir noch lange zusammen.");
+    $post('spielfuehrer', 'wartet', 'Rückblick auf den fünften Stop (Testbeitrag)',
+        'Acht Mitglieder waren dabei. Dieser Beitrag wartet auf die Freigabe.');
+
     $admin = $app->config->bootstrapAdmin();
     if ($admin !== '' && Config::isValidEmail($admin) && !$db->value('SELECT 1 FROM members WHERE email = ?', [$admin])) {
         $insert([

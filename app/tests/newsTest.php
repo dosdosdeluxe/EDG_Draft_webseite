@@ -9,7 +9,7 @@ function postWithPhoto(World $w, Browser $b): array {
 function photoStatus(Browser $b, int $media): int { return $b->get('media', ['id' => $media])->status; }
 
 test('only published posts are public', function () {
-    $w = new World();
+    $w = (new World())->withoutSeedPosts();
     $b = $w->browser()->loginAs(EDITOR);
     $ids = [];
     foreach (['entwurf', 'wartet', 'abgelehnt', 'veroeffentlicht'] as $status) {
@@ -118,7 +118,7 @@ test('the author is shortened and the text is laid out safely', function () {
 });
 
 test('eleven posts make two pages, newest first', function () {
-    $w = new World();
+    $w = (new World())->withoutSeedPosts();
     contains('Noch keine Beiträge.', $w->browser()->get('news')->body);
     $b = $w->browser()->loginAs(EDITOR);
     for ($i = 1; $i <= 11; $i++) { $w->wait(60); newPost($w, $b, 'veroeffentlichen', ['title' => "Nummer $i."]); }

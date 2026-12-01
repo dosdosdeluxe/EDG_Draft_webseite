@@ -95,6 +95,57 @@ async function falschesPasswort(seite, email) {
   await seite.waitForLoadState('load');
 }
 
+/** Beiträge: schreiben mit Foto, freigeben, ablehnen, Aktuelles, Medienbibliothek, samt Leer- und Fehlerzuständen. */
+async function beitraege(neueSeite, url, besuche) {
+  const gast = await neueSeite();
+  await gast.goto(`${url}?r=news`); await besuche(gast, 'anonym: Aktuelles');
+  await gast.locator('article h2 a').first().click(); await besuche(gast, 'anonym: Beitrag');
+  await gast.goto(`${url}?r=news-post&id=9999`); await besuche(gast, 'anonym: unbekannter Beitrag');
+
+  const s = await neueSeite();
+  await anmelden(s, url, KONTEN.redakteur);
+  await s.goto(`${url}?r=media-library`); await besuche(s, 'redakteur: Medienbibliothek leer');
+  await s.goto(`${url}?r=posts`); await besuche(s, 'redakteur: Beiträge');
+  await s.locator('table a', { hasText: 'fünften Stop' }).first().click(); await besuche(s, 'redakteur: Freigabe ansehen');
+  await s.fill('#grund', 'Bitte ergänze die Ergebnisse.');
+  await s.getByRole('button', { name: 'Ablehnen' }).click(); await besuche(s, 'redakteur: abgelehnt');
+
+  await s.goto(`${url}?r=post-edit`); await besuche(s, 'redakteur: Beitrag schreiben');
+  await ungeprueftSenden(s, s.getByRole('button', { name: 'Als Entwurf speichern' })); await besuche(s, 'redakteur: Beitrag unvollständig');
+  await s.fill('#title', 'Prüfbeitrag mit einer ziemlich langen Überschrift Donaudampfschifffahrtsgesellschaft');
+  await s.fill('#body', 'Erster Absatz.\n\nZweiter Absatz.');
+  await s.fill('#video_url', 'https://example.org/video');
+  await s.setInputFiles('#foto', TESTFOTO);
+  await s.getByRole('button', { name: 'Foto hochladen' }).click(); await s.waitForURL(/r=post-edit&id=\d+/); await besuche(s, 'redakteur: Foto hochgeladen');
+  const beitrag = new URL(s.url()).searchParams.get('id');
+  await s.getByRole('button', { name: 'Veröffentlichen' }).click(); await besuche(s, 'redakteur: Foto ohne Angaben');
+  await s.getByRole('button', { name: 'Speichern und Vorschau' }).click(); await besuche(s, 'redakteur: Vorschau unvollständig');
+  await s.goto(`${url}?r=post-edit&id=${beitrag}`);
+  await s.locator('input[name^="alt["]').fill('Ein roter Punkt');
+  await s.locator('input[name^="einverstanden["]').check();
+  await s.getByRole('button', { name: 'Veröffentlichen' }).click(); await s.waitForURL(/r=posts&ok=/); await besuche(s, 'redakteur: veröffentlicht');
+  await gast.goto(`${url}?r=news`); await besuche(gast, 'anonym: Aktuelles mit Foto');
+  await gast.goto(`${url}?r=news-post&id=${beitrag}`); await besuche(gast, 'anonym: Beitrag mit Foto und Video');
+  await s.goto(`${url}?r=media-library`); await besuche(s, 'redakteur: Medienbibliothek');
+  await s.goto(`${url}?r=post-edit&id=${beitrag}`);
+  await s.getByRole('button', { name: /^Foto entfernen/ }).click(); await besuche(s, 'redakteur: Foto entfernt');
+  await s.goto(`${url}?r=media-library`); await besuche(s, 'redakteur: Foto nirgends verwendet');
+  await s.getByRole('button', { name: /^Endgültig löschen/ }).click(); await besuche(s, 'redakteur: Foto gelöscht');
+  // alles offline: Aktuelles ist leer
+  for (const id of [beitrag, '1', '2']) {
+    await s.goto(`${url}?r=post-preview&id=${id}`);
+    const offline = s.getByRole('button', { name: 'Offline nehmen' });
+    if (await offline.count()) await offline.click();
+  }
+  await gast.goto(`${url}?r=news`); await besuche(gast, 'anonym: Aktuelles leer');
+  for (const profil of ['grau', 'modern']) {
+    await farbprofil(s, url, profil);
+    await s.goto(`${url}?r=post-edit&id=${beitrag}`); await besuche(s, `${profil}: Beitrag bearbeiten`);
+    await s.goto(`${url}?r=posts`); await besuche(s, `${profil}: Beiträge`);
+  }
+  await farbprofil(s, url, 'klassisch');
+}
+
 async function ansichten(neueSeite, url, besuche) {
   vergessen(url);
   let s = await neueSeite();
@@ -150,6 +201,8 @@ async function ansichten(neueSeite, url, besuche) {
   await s.goto(turnier.replace('r=tournament&', 'r=tournament-edit&')); await besuche(s, 'spielführer: Turnier bearbeiten');
   await s.goto(`${url}?r=tournament&id=99999`); await besuche(s, 'spielführer: unbekanntes Turnier');
   await s.goto(turnier); await s.getByRole('button', { name: 'Turnier absagen' }).click(); await besuche(s, 'spielführer: Turnier abgesagt');
+
+  await beitraege(neueSeite, url, besuche);
 
   // Profil; die Adressänderung zuletzt, sie beendet die Anmeldung
   s = await neueSeite();
@@ -273,8 +326,8 @@ export async function appPruefen(durchlaeufe, pruefe) {
         rmSync(daten, { recursive: true, force: true });
       }
       // Jede GET-Route der App muss besucht worden sein.
-      // avatar liefert ein Bild, keine Seite; dass es lädt, prüft skripte/e2e/anmeldung.test.mjs
-      const ohneSeite = ['avatar'];
+      // avatar und media liefern ein Bild, keine Seite; dass sie laden, prüft skripte/e2e/anmeldung.test.mjs
+      const ohneSeite = ['avatar', 'media'];
       const routen = [...readFileSync(join(PROJECT, 'app/src/routes.php'), 'utf8').matchAll(/'GET ([a-z-]+)'/g)].map((m) => m[1]).filter((r) => !ohneSeite.includes(r));
       for (const r of routen.filter((r) => !besucht.has(r))) {
         console.log(`FEHLER GET-Route "${r}" wird nicht geprüft (skripte/app-pages.mjs ergänzen)`);

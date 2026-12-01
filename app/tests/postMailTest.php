@@ -10,6 +10,7 @@ function anyForm(World $w) {
 }
 /** A post of the organizer MEMBER that waits for review since "now". @return array{0:int,1:int} post and tournament */
 function waitingPost(World $w): array {
+    $w->withoutSeedPosts();
     $t = organizedTournament($w);
     $w->now = berlin('2027-04-10 12:00:00');
     return [newPost($w, $w->browser()->loginAs(MEMBER), 'einreichen', ['tournament_id' => (string) $t]), $t];
