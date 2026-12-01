@@ -7,6 +7,7 @@ $counts = array_count_values(array_column($entries, 'state'));
   <p><a href="?r=tournaments">Zurück zu den Turnieren</a></p>
   <h1><?= e($t['name']) ?></h1>
   <?php if ($saved): ?><p class="meldung meldung--ok" role="status"><span aria-hidden="true">&#10003;</span> Gespeichert.</p><?php endif ?>
+  <?php if ($invited !== null): ?><p class="meldung meldung--ok" role="status"><span aria-hidden="true">&#9993;</span> <?= (int) $invited ?> Einladungen verschickt.</p><?php endif ?>
   <?php if ($errors): ?>
     <div class="meldung meldung--fehler" role="alert"><p><span aria-hidden="true">&#9888;</span> Nicht gespeichert:</p><ul>
       <?php foreach ($errors as $error): ?><li><?= e($error) ?></li><?php endforeach ?>
@@ -21,6 +22,18 @@ $counts = array_count_values(array_column($entries, 'state'));
   </ul>
   <?php if (!$cancelled): ?>
     <p class="app-knoepfe"><a class="btn btn--ghost" href="?r=tournament-edit&amp;id=<?= $id ?>">Bearbeiten</a></p>
+  <?php endif ?>
+
+  <?php if ($t['status'] === 'offen'): ?>
+  <h2 class="app-zwischen">Einladung und Erinnerung</h2>
+  <p>Die Einladung geht an alle aktiven Mitglieder, die Rundmails zugestimmt haben und noch nicht angemeldet oder eingeladen sind. Anmelden kann sich jedes aktive Mitglied, auch ohne Einladung.</p>
+  <p><span aria-hidden="true">&#9719;</span> <?= e($reminder) ?></p>
+  <div class="app-knoepfe">
+    <form method="post" action="?r=tournament-invite&amp;id=<?= $id ?>"><?= $csrfField ?><button class="btn btn--primary" type="submit">Einladungen verschicken</button></form>
+    <?php if ($t['remind'] && $t['reminded_at'] === null): ?>
+    <form method="post" action="?r=tournament-remind&amp;id=<?= $id ?>"><?= $csrfField ?><button class="btn btn--ghost" type="submit">Erinnerung jetzt senden</button></form>
+    <?php endif ?>
+  </div>
   <?php endif ?>
 
   <h2 class="app-zwischen">Anmeldungen</h2>

@@ -30,6 +30,8 @@ final class TournamentPages {
             't' => $t, 'organizers' => $organizers, 'candidates' => $candidates, 'errors' => $errors,
             'entries' => $c->app->entries->ofTournament((int) $t['id']),
             'saved' => $c->request->param('ok') === '1',
+            'invited' => preg_match('/^\d{1,5}$/', $c->request->param('eingeladen')) ? (int) $c->request->param('eingeladen') : null,
+            'reminder' => $c->app->entries->reminderState($t),
         ], $status);
     }
 
@@ -101,6 +103,26 @@ final class TournamentPages {
         $mails = $c->app->entries->cancelTournament((int) $t['id'], (int) $c->member['id']);
         $response = Response::redirect("?r=tournament&id={$t['id']}&ok=1");
         foreach (array_filter($mails) as $mail) $response->after[] = fn () => $c->app->mailer->deliver($mail);
+        return $response;
+    }
+
+    public static function invite(Context $c): Response {
+        $t = self::target($c);
+        if (!$t) return self::notFound($c);
+        $result = $c->app->entries->invite((int) $t['id'], (int) $c->member['id']);
+        if ($result['error'] !== null) return self::show($c, $t, [$result['error']], 422);
+        $response = Response::redirect("?r=tournament&id={$t['id']}&eingeladen=" . count($result['mails']));
+        foreach (array_filter($result['mails']) as $mail) $response->after[] = fn () => $c->app->mailer->deliver($mail);
+        return $response;
+    }
+
+    public static function remind(Context $c): Response {
+        $t = self::target($c);
+        if (!$t) return self::notFound($c);
+        $result = $c->app->entries->remindNow((int) $t['id']);
+        if ($result['error'] !== null) return self::show($c, $t, [$result['error']], 422);
+        $response = Response::redirect("?r=tournament&id={$t['id']}&ok=1");
+        foreach (array_filter($result['mails']) as $mail) $response->after[] = fn () => $c->app->mailer->deliver($mail);
         return $response;
     }
 

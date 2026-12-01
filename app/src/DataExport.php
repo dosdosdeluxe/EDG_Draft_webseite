@@ -62,7 +62,7 @@ final class DataExport {
         'profile_change' => 'Eigene Daten geändert', 'email_change' => 'E-Mail-Adresse geändert', 'role_change' => 'Rolle geändert',
         'handicap_add' => 'Vorgabe eingetragen', 'consent_withdraw' => 'Widerruf eingetragen', 'sessions_end' => 'Anmeldungen beendet',
         'members_export' => 'Mitgliederliste exportiert', 'data_export' => 'Datenexport', 'password_set' => 'Passwort festgelegt', 'invite_sent' => 'Einladung verschickt', 'password_change' => 'Passwort geändert', 'members_import' => 'Mitglieder importiert', 'message_sent' => 'Nachricht an Mitglieder verschickt', 'organizer_add' => 'Als Veranstalter eingetragen',
-        'organizer_remove' => 'Als Veranstalter entfernt', 'tournament_cancel' => 'Turnier abgesagt', 'entry_remove' => 'Anmeldung durch die Turnierleitung entfernt',
+        'organizer_remove' => 'Als Veranstalter entfernt', 'tournament_cancel' => 'Turnier abgesagt', 'entry_remove' => 'Anmeldung durch die Turnierleitung entfernt', 'tournament_invite' => 'Turniereinladungen verschickt',
     ];
 
     /** Stored codes in words, per column. */
@@ -73,7 +73,8 @@ final class DataExport {
         'channel' => ['mailbox' => 'Testpostfach', 'real' => 'per E-Mail verschickt', 'failed' => 'Versand fehlgeschlagen'],
     ];
     private const MAIL_KINDS = ['login' => 'Anmeldung', 'email_confirm' => 'Neue Adresse bestätigen', 'email_changed' => 'Hinweis auf geänderte Adresse',
-        'password_reset' => 'Neues Passwort', 'password_changed' => 'Hinweis auf neues Passwort', 'invite' => 'Einladung', 'login_code' => 'Anmeldecode', 'rundmail' => 'Rundmail'];
+        'password_reset' => 'Neues Passwort', 'password_changed' => 'Hinweis auf neues Passwort', 'invite' => 'Einladung', 'login_code' => 'Anmeldecode', 'rundmail' => 'Rundmail', 'tournament_invite' => 'Turniereinladung',
+        'tournament_reminder' => 'Erinnerung an ein Turnier', 'tournament_promoted' => 'Nachgerückt', 'tournament_cancelled' => 'Turnier abgesagt'];
 
     public static function download(Context $c, int $memberId): Response {
         // logged first, so that the file names its own creation

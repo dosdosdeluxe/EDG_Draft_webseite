@@ -124,9 +124,13 @@ final class Router {
             }
             if ($c->member) $this->app->sessions->touch($c->member);
             $this->app->imports->purgeExpired();
+            // reminders without cron: any form sent sends the ones that are due
+            $due = $this->app->entries->sendDueReminders();
         } else {
             $this->app->db->queryOnly(true);
         }
-        return $handler($c);
+        $response = $handler($c);
+        foreach (array_filter($due ?? []) as $mail) $response->after[] = fn () => $this->app->mailer->deliver($mail);
+        return $response;
     }
 }

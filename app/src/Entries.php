@@ -127,6 +127,90 @@ final class Entries {
         });
     }
 
+    private function footer(array $m): string {
+        return "\n-- \nSie bekommen diese E-Mail, weil Sie Rundmails des Vereins zugestimmt haben. Abmelden: "
+            . $this->app->newsletter->unsubscribeLink((int) $m['id']) . "\n";
+    }
+
+    /**
+     * Invites active members whose newest newsletter decision is a yes and who have no entry yet.
+     * Anybody active may register without an invitation; the invitation is only the mailing.
+     * @return array{error:?string,mails:array}
+     */
+    public function invite(int $tournamentId, int $by): array {
+        return $this->app->db->transaction(function () use ($tournamentId, $by) {
+            $t = $this->app->tournaments->find($tournamentId);
+            if (!$t || $t['status'] !== 'offen') return ['error' => 'Einladen geht nur bei einem offenen Turnier.', 'mails' => []];
+            if ($this->app->today() > $t['deadline_on']) return ['error' => 'Nach dem Anmeldeschluss gibt es keine Einladung mehr.', 'mails' => []];
+            $now = $this->app->now();
+            $mails = [];
+            foreach ($this->app->newsletter->recipients(false) as $m) {
+                if ($this->entry($tournamentId, (int) $m['id'])) continue;
+                $this->app->db->exec("INSERT INTO entries (tournament_id, member_id, state, invited_at) VALUES (?, ?, 'eingeladen', ?)", [$tournamentId, $m['id'], $now]);
+                $mails[] = $this->mail($t, $m, 'tournament_invite', 'Einladung: ' . self::when($t),
+                    'wir laden Sie ein zu ' . self::when($t) . ' in ' . $t['venue'] . '.' . ($t['format'] !== '' ? ' Gespielt wird ' . $t['format'] . '.' : '')
+                    . ' Es gibt ' . (int) $t['capacity'] . " Plätze.\nAnmelden können Sie sich bis " . germanDate($t['deadline_on'])
+                    . " im Mitgliederbereich unter „Turniere“:\n" . $this->app->config->baseUrl() . "?r=my-tournaments\n" . $this->footer($m));
+            }
+            $this->app->audit->log('tournament_invite', $by, null, count($mails) . ' eingeladen: ' . $t['name']);
+            return ['error' => null, 'mails' => $mails];
+        });
+    }
+
+    /** Invited at least a day ago, no answer, active and still agreeing to newsletters. */
+    private function remindRecipients(int $tournamentId): array {
+        return $this->app->db->all("SELECT m.* FROM entries e JOIN members m ON m.id = e.member_id
+            WHERE e.tournament_id = ? AND e.state = 'eingeladen' AND e.invited_at <= ? AND m.status = 'aktiv'
+            AND (SELECT action FROM consent_events c WHERE c.member_id = m.id AND c.kind = 'rundmail' ORDER BY c.id DESC LIMIT 1) = 'erteilt'",
+            [$tournamentId, $this->app->now() - 86400]);
+    }
+
+    /** Sends the reminder of one tournament exactly once; the UPDATE lets only one request win. Inside a transaction. */
+    private function sendReminder(array $t): array {
+        if ($this->app->db->exec('UPDATE tournaments SET reminded_at = ? WHERE id = ? AND reminded_at IS NULL', [$this->app->now(), $t['id']]) !== 1) return [];
+        $mails = [];
+        foreach ($this->remindRecipients((int) $t['id']) as $m) {
+            $mails[] = $this->mail($t, $m, 'tournament_reminder', 'Erinnerung: Anmeldung für ' . $t['name'] . ' bis ' . germanDate($t['deadline_on']),
+                'die Anmeldung für ' . self::when($t) . ' läuft noch bis ' . germanDate($t['deadline_on']) . ".\nAnmelden: "
+                . $this->app->config->baseUrl() . "?r=my-tournaments\n" . $this->footer($m));
+        }
+        return $mails;
+    }
+
+    /** First day on which the reminder is due: two days before the deadline. */
+    public static function reminderFrom(array $t): string {
+        return (new \DateTimeImmutable($t['deadline_on']))->modify('-2 days')->format('Y-m-d');
+    }
+
+    /** Runs on every form sent: sends the reminders that are due. No cron needed. */
+    public function sendDueReminders(): array {
+        $today = $this->app->today();
+        $mails = [];
+        foreach ($this->app->db->all("SELECT * FROM tournaments WHERE status = 'offen' AND remind = 1 AND reminded_at IS NULL AND deadline_on >= ?", [$today]) as $t) {
+            if ($today < self::reminderFrom($t)) continue;
+            $mails = array_merge($mails, $this->app->db->transaction(fn () => $this->sendReminder($t)));
+        }
+        return $mails;
+    }
+
+    /** @return array{error:?string,mails:array} */
+    public function remindNow(int $tournamentId): array {
+        return $this->app->db->transaction(function () use ($tournamentId) {
+            $t = $this->app->tournaments->find($tournamentId);
+            if (!$t || $t['status'] !== 'offen' || $this->app->today() > $t['deadline_on']) return ['error' => 'Erinnern geht nur bei einem offenen Turnier vor dem Anmeldeschluss.', 'mails' => []];
+            if ($t['reminded_at'] !== null) return ['error' => 'Die Erinnerung ist schon verschickt.', 'mails' => []];
+            return ['error' => null, 'mails' => $this->sendReminder($t)];
+        });
+    }
+
+    /** For the tournament page: off, due from …, sent on …, missed. */
+    public function reminderState(array $t): string {
+        if (!$t['remind']) return 'Keine Erinnerung vorgesehen';
+        if ($t['reminded_at'] !== null) return 'Erinnerung gesendet am ' . localDate((int) $t['reminded_at']);
+        if ($this->app->today() > $t['deadline_on']) return 'Erinnerung verpasst: Im Zeitraum wurde die App nicht benutzt.';
+        return 'Erinnerung fällig ab ' . germanDate(self::reminderFrom($t)) . ', beim nächsten Aufruf der App';
+    }
+
     /** Open tournaments from today on, with the member's own entry and the place on the waiting list. */
     public function forMember(int $memberId): array {
         return $this->app->db->all("SELECT t.*, e.state AS my_state, e.seq AS my_seq,
