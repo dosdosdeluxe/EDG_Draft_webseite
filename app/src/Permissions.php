@@ -13,6 +13,7 @@ final class Permissions {
         'admin.area' => ['vorstand', 'admin'],
         'members.manage' => ['vorstand', 'admin'],
         'members.import' => ['vorstand', 'admin'],
+        'members.message' => ['vorstand', 'admin'],
         'roles.assign' => ['admin'],
         'sessions.revoke' => ['admin'],
         'members.export_data' => ['admin'],

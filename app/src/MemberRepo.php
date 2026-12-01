@@ -141,9 +141,9 @@ final class MemberRepo {
     }
 
     /** Only for the member's own decision, so there is one id for "who" and "about whom". */
-    public function recordOwnConsent(int $id, string $kind, string $action): void {
-        $this->app->db->exec("INSERT INTO consent_events (member_id, kind, action, at, source, recorded_by, text_version) VALUES (?, ?, ?, ?, 'mitglied', ?, ?)",
-            [$id, $kind, $action, $this->app->now(), $id, self::CONSENT_TEXT_VERSION]);
+    public function recordOwnConsent(int $id, string $kind, string $action, string $source = 'mitglied'): void {
+        $this->app->db->exec('INSERT INTO consent_events (member_id, kind, action, at, source, recorded_by, text_version) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            [$id, $kind, $action, $this->app->now(), $source, $id, self::CONSENT_TEXT_VERSION]);
     }
 
     /** Staff can only ever record a withdrawal, so this class offers nothing else for others. */

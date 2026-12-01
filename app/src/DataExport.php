@@ -49,18 +49,18 @@ final class DataExport {
         'login' => 'Anmeldung', 'logout' => 'Abmeldung', 'logout_all' => 'Überall abgemeldet', 'member_change' => 'Stammdaten geändert (Verwaltung)',
         'profile_change' => 'Eigene Daten geändert', 'email_change' => 'E-Mail-Adresse geändert', 'role_change' => 'Rolle geändert',
         'handicap_add' => 'Vorgabe eingetragen', 'consent_withdraw' => 'Widerruf eingetragen', 'sessions_end' => 'Anmeldungen beendet',
-        'members_export' => 'Mitgliederliste exportiert', 'data_export' => 'Datenexport', 'password_set' => 'Passwort festgelegt', 'invite_sent' => 'Einladung verschickt', 'password_change' => 'Passwort geändert', 'members_import' => 'Mitglieder importiert',
+        'members_export' => 'Mitgliederliste exportiert', 'data_export' => 'Datenexport', 'password_set' => 'Passwort festgelegt', 'invite_sent' => 'Einladung verschickt', 'password_change' => 'Passwort geändert', 'members_import' => 'Mitglieder importiert', 'message_sent' => 'Nachricht an Mitglieder verschickt',
     ];
 
     /** Stored codes in words, per column. */
     private const WORDS = [
         'purpose' => ['login' => 'Anmeldung', 'email_change' => 'Neue Adresse bestätigen', 'invite' => 'Einladung',
             'reset' => 'Neues Passwort', 'second_factor' => 'Anmeldecode'],
-        'source' => ['testdaten' => 'Beispieldaten', 'mitglied' => 'Ihr Profil', 'verwaltung' => 'Verwaltung'],
+        'source' => ['testdaten' => 'Beispieldaten', 'mitglied' => 'Ihr Profil', 'verwaltung' => 'Verwaltung', 'abmeldelink' => 'Abmeldelink in einer E-Mail'],
         'channel' => ['mailbox' => 'Testpostfach', 'real' => 'per E-Mail verschickt', 'failed' => 'Versand fehlgeschlagen'],
     ];
     private const MAIL_KINDS = ['login' => 'Anmeldung', 'email_confirm' => 'Neue Adresse bestätigen', 'email_changed' => 'Hinweis auf geänderte Adresse',
-        'password_reset' => 'Neues Passwort', 'password_changed' => 'Hinweis auf neues Passwort', 'invite' => 'Einladung', 'login_code' => 'Anmeldecode'];
+        'password_reset' => 'Neues Passwort', 'password_changed' => 'Hinweis auf neues Passwort', 'invite' => 'Einladung', 'login_code' => 'Anmeldecode', 'rundmail' => 'Rundmail'];
 
     public static function download(Context $c, int $memberId): Response {
         // logged first, so that the file names its own creation
@@ -129,7 +129,7 @@ final class DataExport {
             case 'kind': return MemberRepo::CONSENTS[$value] ?? (string) $value;
             case 'body':
                 // a stored mail may still hold a working link or code
-                return preg_replace(['/([?&]t=)[A-Za-z0-9_-]+/', '/^(\s*)\d{6}[ \t]*$/m'], ['$1[entfernt]', '$1[Code entfernt]'], (string) $value);
+                return preg_replace(['/([?&][tk]=)[A-Za-z0-9_-]+/', '/^(\s*)\d{6}[ \t]*$/m'], ['$1[entfernt]', '$1[Code entfernt]'], (string) $value);
         }
         return (string) $value;
     }

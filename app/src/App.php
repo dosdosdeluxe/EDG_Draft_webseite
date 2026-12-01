@@ -13,6 +13,7 @@ final class App {
     public Auth $auth;
     public MemberRepo $members;
     public ImportBatches $imports;
+    public Newsletter $newsletter;
     /** @var callable():int */
     private $clock;
 
@@ -27,6 +28,7 @@ final class App {
         $this->auth = new Auth($this);
         $this->members = new MemberRepo($this);
         $this->imports = new ImportBatches($this);
+        $this->newsletter = new Newsletter($this);
         $this->db->migrate(__DIR__ . '/../migrations', fn () => seed($this));
     }
 
