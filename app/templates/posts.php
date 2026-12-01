@@ -22,7 +22,7 @@ $table = function (array $rows, string $label, bool $withAuthor) use ($me): void
 <section class="section"><div class="wrap">
   <h1>Beiträge</h1>
   <?php if ($done !== null): ?><p class="meldung meldung--ok" role="status"><span aria-hidden="true">&#10003;</span> <?= e($done) ?></p><?php endif ?>
-  <?php if ($mayWrite): ?><p class="app-knoepfe"><a class="btn btn--primary" href="?r=post-edit">Beitrag schreiben</a></p><?php endif ?>
+  <?php if ($mayWrite): ?><p class="app-knoepfe"><a class="btn btn--primary" href="?r=post-edit">Beitrag schreiben</a><?php if ($publisher): ?> <a class="btn btn--ghost" href="?r=media-library">Medienbibliothek</a><?php endif ?></p><?php endif ?>
   <?php if ($publisher): ?>
     <h2 class="app-zwischen">Wartet auf Freigabe</h2>
     <?php if ($waiting): $table($waiting, 'Wartende Beiträge', true); else: ?><p>Gerade wartet kein Beitrag.</p><?php endif ?>

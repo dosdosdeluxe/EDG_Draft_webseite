@@ -60,6 +60,28 @@ final class Media {
         return ' width="' . (int) round($media['width'] * $scale) . '" height="' . (int) round($media['height'] * $scale) . '"';
     }
 
+    /** All photos, newest first, with the number of posts that use each. */
+    public function library(): array {
+        return $this->app->db->all('SELECT me.*, m.first_name, m.last_name, (SELECT COUNT(*) FROM post_media pm WHERE pm.media_id = me.id) AS uses
+            FROM media me JOIN members m ON m.id = me.uploaded_by ORDER BY me.id DESC');
+    }
+
+    public function usedBytes(): int { return (int) $this->app->db->value('SELECT COALESCE(SUM(bytes), 0) FROM media'); }
+
+    /** @return ?bool null: no such photo; false: still used by a post */
+    public function delete(int $id): ?bool {
+        [$result, $media] = $this->app->db->transaction(function () use ($id): array {
+            $media = $this->app->db->one('SELECT * FROM media WHERE id = ?', [$id]);
+            if (!$media) return [null, null];
+            if ($this->app->db->value('SELECT 1 FROM post_media WHERE media_id = ? LIMIT 1', [$id])) return [false, null];
+            $this->app->db->exec('DELETE FROM media WHERE id = ?', [$id]);
+            return [true, $media];
+        });
+        // files go after the row: a file without a row is invisible, a row without a file is broken
+        if ($media) $this->removeFiles($media);
+        return $result;
+    }
+
     /** Processes and stores a photo for a post. Returns what is wrong, or null. */
     public function add(int $postId, int $by, string $bytes): ?string {
         if ($this->count($postId) >= self::MAX_PER_POST) return self::TOO_MANY;

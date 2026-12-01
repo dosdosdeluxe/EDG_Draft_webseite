@@ -51,6 +51,8 @@ function routes(): array {
         'GET news' => ['public', [NewsPages::class, 'list']],
         'GET news-post' => ['public', [NewsPages::class, 'post']],
         'GET media' => ['public', [NewsPages::class, 'photo']],
+        'GET media-library' => ['posts.publish', [MediaPages::class, 'library']],
+        'POST media-delete' => ['posts.publish', [MediaPages::class, 'delete']],
         'GET posts' => ['self', [PostPages::class, 'list']],
         'GET post-edit' => ['posts.write', [PostPages::class, 'editForm']],
         'POST post-save' => ['posts.write', [PostPages::class, 'save']],

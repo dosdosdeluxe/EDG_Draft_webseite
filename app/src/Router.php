@@ -142,6 +142,12 @@ final class Router {
                 error_log('edg reminders: ' . $e->getMessage());
                 $due = [];
             }
+            // on its own: one kind failing must not hold back the other
+            try {
+                $due = array_merge($due, $this->app->posts->sendDueReminders());
+            } catch (\Throwable $e) {
+                error_log('edg post reminders: ' . $e->getMessage());
+            }
         } else {
             $this->app->db->queryOnly(true);
         }

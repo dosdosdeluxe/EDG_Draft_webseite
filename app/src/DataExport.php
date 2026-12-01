@@ -86,7 +86,8 @@ final class DataExport {
     ];
     private const MAIL_KINDS = ['login' => 'Anmeldung', 'email_confirm' => 'Neue Adresse bestätigen', 'email_changed' => 'Hinweis auf geänderte Adresse',
         'password_reset' => 'Neues Passwort', 'password_changed' => 'Hinweis auf neues Passwort', 'invite' => 'Einladung', 'login_code' => 'Anmeldecode', 'rundmail' => 'Rundmail', 'tournament_invite' => 'Turniereinladung',
-        'tournament_reminder' => 'Erinnerung an ein Turnier', 'tournament_promoted' => 'Nachgerückt', 'tournament_cancelled' => 'Turnier abgesagt'];
+        'tournament_reminder' => 'Erinnerung an ein Turnier', 'tournament_promoted' => 'Nachgerückt', 'tournament_cancelled' => 'Turnier abgesagt',
+        'post_rejected' => 'Beitrag nicht freigegeben', 'post_reminder' => 'Erinnerung an eine Freigabe'];
 
     public static function download(Context $c, int $memberId): Response {
         // logged first, so that the file names its own creation

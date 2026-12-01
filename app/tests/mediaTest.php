@@ -213,3 +213,49 @@ test('without photo tools text still works', function () {
     same(422, $res->status);
     same(['Trotzdem gespeichert', 0], [$w->value('SELECT title FROM posts WHERE id = ?', [$id]), (int) $w->value('SELECT COUNT(*) FROM media')]);
 });
+
+test('the library lists every photo with its use and the space taken', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(EDITOR);
+    $id = newPost($w, $b, 'speichern', ['title' => 'Bildertitel']);
+    addPhoto($w, $b, $id);
+    addPhoto($w, $b, $id);
+    [$one, $two] = photosOf($w, $id);
+    savePost($w, $b, "foto-entfernen-{$two['id']}", ['alt' => [$one['id'] => 'Vier am Abschlag']], $id);
+    $rows = $w->app->media->library();
+    same([[(int) $two['id'], 0], [(int) $one['id'], 1]], array_map(fn ($m) => [(int) $m['id'], (int) $m['uses']], $rows));
+    $sum = 0;
+    foreach (mediaFiles($w) as $f) $sum += filesize($f);
+    same($sum, $w->app->media->usedBytes());
+    $html = $b->get('media-library')->body;
+    contains('Vier am Abschlag', $html);
+    contains('Beschreibung fehlt', $html);
+    contains('Nirgends verwendet', $html);
+});
+
+test('used photos cannot be deleted', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(EDITOR);
+    $id = newPost($w, $b);
+    addPhoto($w, $b, $id);
+    [$m] = photosOf($w, $id);
+    $b->get('media-library');
+    $res = $b->post('media-delete', [], ['id' => $m['id']]);
+    same(422, $res->status);
+    contains('wird noch verwendet', $res->body);
+    same([1, 2], [(int) $w->value('SELECT COUNT(*) FROM media'), count(mediaFiles($w))]);
+});
+
+test('deleting removes both files and is logged', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(EDITOR);
+    $id = newPost($w, $b);
+    addPhoto($w, $b, $id);
+    [$m] = photosOf($w, $id);
+    savePost($w, $b, "foto-entfernen-{$m['id']}", [], $id);
+    $b->get('media-library');
+    same('?r=media-library&ok=1', location($b->post('media-delete', [], ['id' => $m['id']])));
+    same([0, []], [(int) $w->value('SELECT COUNT(*) FROM media'), mediaFiles($w)]);
+    same(1, (int) $w->value("SELECT COUNT(*) FROM audit_log WHERE action = 'media_delete'"));
+    same(404, $b->post('media-delete', [], ['id' => $m['id']])->status);
+});

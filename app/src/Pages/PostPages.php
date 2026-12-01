@@ -197,7 +197,8 @@ final class PostPages {
             }
         }
         $incomplete = false;
-        $moved = $c->app->db->transaction(function () use ($c, $post, $action, $version, $reason, $by, &$incomplete): bool {
+        $mail = null;
+        $moved = $c->app->db->transaction(function () use ($c, $post, $action, $version, $reason, $by, &$incomplete, &$mail): bool {
             $posts = $c->app->posts;
             $id = (int) $post['id'];
             if ($action === 'freigeben' && $c->app->media->incomplete($id) > 0) {
@@ -209,10 +210,13 @@ final class PostPages {
             else $moved = $posts->takeOffline($id, $version, $by);
             $log = ['freigeben' => 'post_publish', 'ablehnen' => 'post_reject', 'offline' => 'post_offline'][$action];
             if ($moved) $c->app->audit->log($log, $by, (int) $post['author_id'], "Beitrag $id");
+            if ($moved && $action === 'ablehnen') $mail = $c->app->posts->rejectionMail($post, $reason);
             return $moved;
         });
         if ($incomplete) return self::show($c, $post, [self::INCOMPLETE], 422);
         if (!$moved) return self::show($c, $c->app->posts->find((int) $post['id']), [self::CHANGED], 409);
-        return Response::redirect('?r=posts&ok=' . ['freigeben' => 'veroeffentlicht', 'ablehnen' => 'abgelehnt', 'offline' => 'offline'][$action]);
+        $response = Response::redirect('?r=posts&ok=' . ['freigeben' => 'veroeffentlicht', 'ablehnen' => 'abgelehnt', 'offline' => 'offline'][$action]);
+        if ($mail !== null) $response->after[] = fn () => $c->app->mailer->deliver($mail);
+        return $response;
     }
 }

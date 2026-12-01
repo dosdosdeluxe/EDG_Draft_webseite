@@ -8,6 +8,7 @@ defined('EDG_APP') || exit;
  */
 final class Posts {
     public const STATUS = ['entwurf' => 'Entwurf', 'wartet' => 'Wartet auf Freigabe', 'veroeffentlicht' => 'Veröffentlicht', 'abgelehnt' => 'Abgelehnt'];
+    private const REMIND_AFTER = 48 * 3600;
     private App $app;
     public function __construct(App $app) { $this->app = $app; }
 
@@ -37,6 +38,34 @@ final class Posts {
     public static function teaser(string $body): string {
         $text = preg_replace('/\s+/u', ' ', $body);
         return mb_strlen($text, 'UTF-8') > 200 ? rtrim(mb_substr($text, 0, 200, 'UTF-8')) . ' …' : $text;
+    }
+
+    /** Rejections reach the author by mail, unless the person has left the club. */
+    public function rejectionMail(array $post, string $reason): ?int {
+        $author = $this->app->members->find((int) $post['author_id']);
+        if (!$author || $author['status'] === 'ausgetreten') return null;
+        return $this->app->mailer->queue('post_rejected', (int) $author['id'], $author['email'], 'Ihr Beitrag wurde nicht freigegeben',
+            "Guten Tag {$author['first_name']},\n\nIhr Beitrag „{$post['title']}“ wurde nicht freigegeben.\n\nBegründung:\n$reason\n\n"
+            . 'Sie können ihn ändern und erneut einreichen: ' . $this->app->config->baseUrl() . "?r=posts\n");
+    }
+
+    /** Runs on every form sent: tells editors about posts that have waited for 48 hours, once per post. No cron needed. */
+    public function sendDueReminders(): array {
+        $mails = [];
+        $due = $this->app->db->all("SELECT * FROM posts WHERE status = 'wartet' AND reminded_at IS NULL AND submitted_at <= ?", [$this->app->now() - self::REMIND_AFTER]);
+        foreach ($due as $post) {
+            $mails = array_merge($mails, $this->app->db->transaction(function () use ($post): array {
+                $recipients = $this->app->db->all("SELECT * FROM members WHERE status <> 'ausgetreten'
+                    AND id IN (SELECT member_id FROM member_roles WHERE role IN ('redakteur','admin')) ORDER BY id");
+                // not used up while nobody can receive it
+                if (!$recipients) return [];
+                if ($this->app->db->exec("UPDATE posts SET reminded_at = ? WHERE id = ? AND reminded_at IS NULL AND status = 'wartet'", [$this->app->now(), $post['id']]) !== 1) return [];
+                return array_map(fn (array $m) => $this->app->mailer->queue('post_reminder', (int) $m['id'], $m['email'], 'Ein Beitrag wartet auf Freigabe',
+                    "Guten Tag {$m['first_name']},\n\nder Beitrag „{$post['title']}“ wartet seit mehr als 48 Stunden auf die Freigabe.\n\n"
+                    . $this->app->config->baseUrl() . "?r=posts\n"), $recipients);
+            }));
+        }
+        return $mails;
     }
 
     public function hasPosts(int $memberId): bool { return (bool) $this->app->db->value('SELECT 1 FROM posts WHERE author_id = ? LIMIT 1', [$memberId]); }
