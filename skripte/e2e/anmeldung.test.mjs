@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { appStarten, webOrdnerBauen } from '../app-local.mjs';
-import { anfordern, anmelden, KONTEN } from '../app-pages.mjs';
+import { anmelden, codeEingeben, KONTEN, linkAnfordern, passwortSetzen, TESTPASSWORT } from '../app-pages.mjs';
 import { PROJECT } from '../php-wasm-runtime.mjs';
 
 let web, daten, app, browser;
@@ -31,23 +31,74 @@ async function neueSeite() {
   return { kontext, seite, probleme };
 }
 
-test('opening the link twice consumes nothing, then the POST works and a replay fails', async () => {
+async function anmeldenMitPasswort(seite, email) {
+  await seite.goto(`${app.url}?r=login`);
+  await seite.fill('#email', email);
+  await seite.fill('#password', TESTPASSWORT);
+  await seite.click('main button[type=submit]');
+  await seite.waitForURL(/r=(home|login-code)/);
+}
+
+test('a member sets the password via the forgotten password link and logs in with it', async () => {
   const { seite, probleme } = await neueSeite();
-  await anfordern(seite, app.url, KONTEN.mitglied);
+  await passwortSetzen(seite, app.url, KONTEN.mitglied);
+  assert.match(await seite.locator('main').innerText(), /Ihr Passwort ist gespeichert/);
+  await seite.getByRole('button', { name: 'Abmelden', exact: true }).click();
+  await seite.waitForURL(/abgemeldet=1/);
+  await anmeldenMitPasswort(seite, KONTEN.mitglied);
+  assert.match(seite.url(), /r=home$/);
+  assert.match(await seite.locator('h1').innerText(), /Berger/);
+  assert.deepEqual(probleme, [], 'CSP oder fehlende Dateien');
+});
+
+test('opening the set link twice consumes nothing, the second POST shows the friendly 410', async () => {
+  const { seite, probleme } = await neueSeite();
+  await linkAnfordern(seite, app.url, 'p.schmitt@example.org');
   await seite.goto(`${app.url}?r=postfach`);
-  const link = await seite.locator('.app-mail', { hasText: KONTEN.mitglied }).first().locator('a').getAttribute('href');
+  const link = await seite.locator('.app-mail', { hasText: 'p.schmitt@example.org' }).first().locator('a').getAttribute('href');
   for (let i = 0; i < 2; i++) {
     assert.equal((await seite.goto(link)).status(), 200);
-    assert.ok(await seite.getByRole('button', { name: 'Jetzt anmelden' }).isVisible());
+    assert.ok(await seite.getByRole('button', { name: 'Passwort speichern und anmelden' }).isVisible());
   }
   const zweiter = await neueSeite();
   await zweiter.seite.goto(link);
-  await seite.getByRole('button', { name: 'Jetzt anmelden' }).click();
+  for (const s of [seite, zweiter.seite]) {
+    await s.fill('#password', TESTPASSWORT);
+    await s.fill('#password_repeat', TESTPASSWORT);
+  }
+  await seite.click('main button[type=submit]');
   await seite.waitForURL(/r=home/);
-  assert.match(await seite.locator('h1').innerText(), /Berger/);
-  await zweiter.seite.getByRole('button', { name: 'Jetzt anmelden' }).click();
+  await zweiter.seite.click('main button[type=submit]');
   assert.match(await zweiter.seite.locator('h1').innerText(), /nicht mehr gültig/);
-  assert.deepEqual(probleme, [], 'CSP oder fehlende Dateien');
+  assert.match(await zweiter.seite.locator('main').innerText(), /gerade festgelegt/);
+  assert.deepEqual(probleme, []);
+});
+
+test('the board needs the code from the mail', async () => {
+  const { seite } = await neueSeite();
+  await passwortSetzen(seite, app.url, KONTEN.vorstand);
+  await seite.getByRole('button', { name: 'Abmelden', exact: true }).click();
+  await anmeldenMitPasswort(seite, KONTEN.vorstand);
+  assert.match(seite.url(), /r=login-code/);
+  await codeEingeben(seite, app.url, KONTEN.vorstand);
+  assert.match(seite.url(), /r=home/);
+});
+
+test('an invitation leads straight into the member area', async () => {
+  const { seite } = await neueSeite();
+  await anmelden(seite, app.url, KONTEN.admin);
+  await seite.goto(`${app.url}?r=member&id=9`);
+  await seite.getByRole('button', { name: 'Einladung senden' }).click();
+  assert.match(await seite.locator('main').innerText(), /Einladung verschickt/);
+  await seite.goto(`${app.url}?r=postfach`);
+  const link = await seite.locator('.app-mail').filter({ hasText: 'b.krueger@example.org' }).filter({ hasText: 'Einladung' }).first().locator('a').getAttribute('href');
+  const gast = await neueSeite();
+  await gast.seite.goto(link);
+  await gast.seite.fill('#password', TESTPASSWORT);
+  await gast.seite.fill('#password_repeat', TESTPASSWORT);
+  await gast.seite.click('main button[type=submit]');
+  await gast.seite.waitForURL(/r=home/);
+  assert.match(await gast.seite.locator('h1').innerText(), /Krüger/);
 });
 
 test('the browser keeps a hardened session cookie and logout removes it', async () => {
@@ -61,17 +112,6 @@ test('the browser keeps a hardened session cookie and logout removes it', async 
   await seite.getByRole('button', { name: 'Abmelden', exact: true }).click();
   await seite.waitForURL(/abgemeldet=1/);
   assert.equal((await kontext.cookies()).find((c) => c.name.endsWith('edg_session')), undefined);
-});
-
-test('login with the six digit code', async () => {
-  const { seite } = await neueSeite();
-  await anfordern(seite, app.url, KONTEN.spielfuehrer);
-  const postfach = await seite.context().newPage();
-  await postfach.goto(`${app.url}?r=postfach`);
-  const text = await postfach.locator('.app-mail', { hasText: KONTEN.spielfuehrer }).first().innerText();
-  await seite.fill('#code', text.match(/^\s*(\d{6})\s*$/m)[1]);
-  await seite.getByRole('button', { name: 'Anmelden' }).click();
-  await seite.waitForURL(/r=home/);
 });
 
 test('without the right: 403, without login: sent to the login page', async () => {
@@ -118,6 +158,7 @@ test('a member changes a consent, downloads the data and moves to a new address'
   assert.doesNotMatch(datei, /<script/i);
 
   await seite.fill('#email', 'ulla.fischer@example.org');
+  await seite.fill('#email_current_password', TESTPASSWORT);
   await seite.getByRole('button', { name: 'Bestätigungslink anfordern' }).click();
   await seite.goto(`${app.url}?r=postfach`);
   const link = await seite.locator('.app-mail', { hasText: 'ulla.fischer@example.org' }).first().locator('a').getAttribute('href');
@@ -136,7 +177,7 @@ test('with mail switched off there is no mailbox', async () => {
   try {
     assert.equal((await fetch(`${stumm.url}?r=postfach`)).status, 404);
     const { seite } = await neueSeite();
-    await anfordern(seite, stumm.url, KONTEN.mitglied);
+    await linkAnfordern(seite, stumm.url, KONTEN.mitglied);
   } finally {
     await stumm.close();
     rmSync(aus, { recursive: true, force: true });

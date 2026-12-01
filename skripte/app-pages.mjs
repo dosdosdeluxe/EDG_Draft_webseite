@@ -11,20 +11,64 @@ export const KONTEN = {
   vorstand: 'k.petersen@example.org', admin: 'h.wagner@example.org',
 };
 
-export async function anfordern(seite, url, email) {
-  await seite.goto(`${url}?r=login`);
-  await seite.fill('#email', email);
-  await seite.click('button[type=submit]');
-  await seite.waitForURL(/r=login-code/);
+export const TESTPASSWORT = 'Abschlag am Sonntag 9';
+
+/** Welche Konten in welchem laufenden Prototyp schon ein Passwort haben. */
+const mitPasswort = new Map();
+function konten(url) {
+  if (!mitPasswort.has(url)) mitPasswort.set(url, new Set());
+  return mitPasswort.get(url);
+}
+export function vergessen(url) { mitPasswort.delete(url); }
+
+/** Neueste Mail an diese Adresse mit diesem Betreff, im Testpostfach eines zweiten Tabs. */
+async function mailText(seite, url, email, betreff) {
+  const tab = await seite.context().newPage();
+  await tab.goto(`${url}?r=postfach`);
+  const mail = tab.locator('.app-mail').filter({ hasText: email }).filter({ hasText: betreff }).first();
+  const text = await mail.innerText();
+  // a code mail has no link: count first instead of waiting for one
+  const links = mail.locator('a');
+  const link = (await links.count()) ? await links.first().getAttribute('href') : null;
+  await tab.close();
+  return { text, link };
 }
 
-/** Anmeldung über den neuesten Link im Testpostfach. */
-export async function anmelden(seite, url, email) {
-  await anfordern(seite, url, email);
-  await seite.goto(`${url}?r=postfach`);
-  await seite.locator('.app-mail', { hasText: email }).first().locator('a').click();
-  await seite.click('text=Jetzt anmelden >> nth=-1');
+export async function linkAnfordern(seite, url, email) {
+  await seite.goto(`${url}?r=password-forgot`);
+  await seite.fill('#email', email);
+  await seite.click('main button[type=submit]');
+  await seite.waitForURL(/gesendet=1/);
+}
+
+/** „Passwort vergessen?“, Link aus dem Testpostfach, Passwort zweimal: danach angemeldet. */
+export async function passwortSetzen(seite, url, email) {
+  await linkAnfordern(seite, url, email);
+  const { link } = await mailText(seite, url, email, 'Neues Passwort für den Mitgliederbereich');
+  await seite.goto(link);
+  await seite.fill('#password', TESTPASSWORT);
+  await seite.fill('#password_repeat', TESTPASSWORT);
+  await seite.click('main button[type=submit]');
   await seite.waitForURL(/r=home/);
+  konten(url).add(email);
+}
+
+export async function codeEingeben(seite, url, email) {
+  const { text } = await mailText(seite, url, email, 'Ihr Anmeldecode');
+  await seite.fill('#code', text.match(/^\s*(\d{6})\s*$/m)[1]);
+  await seite.click('main button[type=submit]');
+  await seite.waitForURL(/r=home/);
+}
+
+/** Beim ersten Mal über „Passwort vergessen?“, danach mit Passwort; Vorstand und Admin zusätzlich mit Code. */
+export async function anmelden(seite, url, email) {
+  if (!konten(url).has(email)) return passwortSetzen(seite, url, email);
+  await seite.goto(`${url}?r=login`);
+  await seite.fill('#email', email);
+  await seite.fill('#password', TESTPASSWORT);
+  await seite.click('main button[type=submit]');
+  await seite.waitForURL(/r=(home|login-code)/);
+  if (seite.url().includes('r=login-code')) await codeEingeben(seite, url, email);
 }
 
 /** Absenden ohne die Prüfung des Browsers, damit die Fehlermeldung vom Server kommt. */
@@ -34,18 +78,35 @@ async function ungeprueftSenden(seite, knopf) {
   await seite.waitForLoadState('load');
 }
 
+async function falschesPasswort(seite, email) {
+  await seite.fill('#email', email);
+  await seite.fill('#password', 'falsch falsch falsch');
+  await seite.click('main button[type=submit]');
+  await seite.waitForLoadState('load');
+}
+
 async function ansichten(neueSeite, url, besuche) {
+  vergessen(url);
   let s = await neueSeite();
   await s.goto(`${url}?r=login`); await besuche(s, 'anonym: Anmeldung');
   await s.fill('#email', 'keine-adresse');
   await ungeprueftSenden(s, s.locator('main button[type=submit]'));
   await besuche(s, 'anonym: ungültige Adresse');
-  await anfordern(s, url, 'niemand@example.org'); await besuche(s, 'anonym: Code-Seite');
-  await s.fill('#code', '000000'); await s.click('main button[type=submit]'); await besuche(s, 'anonym: falscher Code');
-  await anfordern(s, url, KONTEN.mitglied);
+  await s.goto(`${url}?r=login`);
+  await falschesPasswort(s, 'niemand@example.org'); await besuche(s, 'anonym: falsches Passwort');
+  for (let i = 0; i < 10; i++) await falschesPasswort(s, 'niemand@example.org');
+  await besuche(s, 'anonym: gesperrt');
+  await s.goto(`${url}?r=password-forgot`); await besuche(s, 'anonym: Passwort vergessen');
+  await linkAnfordern(s, url, 'niemand@example.org'); await besuche(s, 'anonym: Link angefordert');
+  await linkAnfordern(s, url, KONTEN.mitglied);
   await s.goto(`${url}?r=postfach`); await besuche(s, 'anonym: Testpostfach');
-  await s.locator('.app-mail a').first().click(); await besuche(s, 'anonym: Link-Seite');
-  await s.goto(`${url}?r=login-link&t=falsch`); await besuche(s, 'anonym: ungültiger Link');
+  await s.locator('.app-mail', { hasText: KONTEN.mitglied }).first().locator('a').click(); await besuche(s, 'anonym: Passwort festlegen');
+  await s.fill('#password', TESTPASSWORT); await s.fill('#password_repeat', 'etwas ganz anderes');
+  await s.click('main button[type=submit]'); await besuche(s, 'anonym: Passwörter ungleich');
+  await s.fill('#password', TESTPASSWORT); await s.fill('#password_repeat', TESTPASSWORT);
+  await s.click('main button[type=submit]'); await s.waitForURL(/r=home/); await besuche(s, 'mitglied: Passwort gespeichert');
+  konten(url).add(KONTEN.mitglied);
+  await s.goto(`${url}?r=password-set&t=falsch`); await besuche(s, 'anonym: ungültiger Link');
   await s.goto(`${url}?r=gibtsnicht`); await besuche(s, 'anonym: 404');
 
   for (const rolle of ['mitglied', 'redakteur', 'spielfuehrer']) {
@@ -64,7 +125,15 @@ async function ansichten(neueSeite, url, besuche) {
   await ungeprueftSenden(s, s.getByRole('button', { name: 'Änderungen speichern' }));
   await besuche(s, 'profil: Fehler');
   await s.goto(`${url}?r=profile`);
+  await s.fill('#current_password', 'falsch falsch falsch');
+  await s.fill('#new_password', 'Neuer Abschlag am Montag'); await s.fill('#new_password_repeat', 'Neuer Abschlag am Montag');
+  await s.getByRole('button', { name: 'Passwort ändern' }).click(); await besuche(s, 'profil: falsches Passwort');
+  await s.goto(`${url}?r=profile`);
+  await s.fill('#current_password', TESTPASSWORT);
+  await s.fill('#new_password', 'Neuer Abschlag am Montag'); await s.fill('#new_password_repeat', 'Neuer Abschlag am Montag');
+  await s.getByRole('button', { name: 'Passwort ändern' }).click(); await besuche(s, 'profil: Passwort geändert');
   await s.fill('#email', 'neu.neumann@example.org');
+  await s.fill('#email_current_password', 'Neuer Abschlag am Montag');
   await s.getByRole('button', { name: 'Bestätigungslink anfordern' }).click(); await besuche(s, 'profil: Link angefordert');
   await s.goto(`${url}?r=postfach`);
   await s.locator('.app-mail', { hasText: 'neu.neumann@example.org' }).first().locator('a').click();
@@ -73,11 +142,23 @@ async function ansichten(neueSeite, url, besuche) {
   await s.goto(`${url}?r=email-confirm&t=falsch`); await besuche(s, 'adresse: ungültiger Link');
 
   s = await neueSeite();
-  await anmelden(s, url, KONTEN.vorstand); await besuche(s, 'vorstand: Mein Bereich');
+  await anmelden(s, url, KONTEN.vorstand);
+  await s.click('.app-nav button');
+  await s.goto(`${url}?r=login`);
+  await s.fill('#email', KONTEN.vorstand); await s.fill('#password', TESTPASSWORT);
+  await s.click('main button[type=submit]'); await s.waitForURL(/r=login-code/); await besuche(s, 'vorstand: Code-Seite');
+  await s.fill('#code', '000000'); await s.click('main button[type=submit]'); await besuche(s, 'vorstand: falscher Code');
+  await codeEingeben(s, url, KONTEN.vorstand); await besuche(s, 'vorstand: Mein Bereich');
   await s.goto(`${url}?r=members`); await besuche(s, 'vorstand: Mitgliederliste');
   await s.goto(`${url}?r=members&q=gibtesnicht&band=bis18`); await besuche(s, 'vorstand: leerer Filter');
   await s.goto(`${url}?r=member&id=5`); await besuche(s, 'vorstand: Admin ansehen (gesperrte Felder)');
-  await s.goto(`${url}?r=member&id=3`); await besuche(s, 'vorstand: Detail');
+  await s.goto(`${url}?r=member&id=28`); await besuche(s, 'vorstand: Ausgetretener (kein Zugang)');
+  await s.goto(`${url}?r=member&id=7`); await besuche(s, 'vorstand: nicht eingeladen');
+  await s.getByRole('button', { name: 'Einladung senden' }).click(); await besuche(s, 'vorstand: Einladung verschickt');
+  await s.goto(`${url}?r=members-invite`); await besuche(s, 'vorstand: Sammeleinladung');
+  await s.getByRole('button', { name: /Einladungen verschicken/ }).click(); await besuche(s, 'vorstand: Einladungen verschickt');
+  await s.goto(`${url}?r=members-invite`); await besuche(s, 'vorstand: niemand mehr einzuladen');
+  await s.goto(`${url}?r=member&id=3`); await besuche(s, 'vorstand: Detail mit Passwort');
   await s.fill('#email', 'echt@anbieter.test'); await s.click('text=Speichern'); await besuche(s, 'vorstand: Fehler beim Speichern');
   await s.goto(`${url}?r=member&id=3`);
   await s.fill('#phone', '0170 5550000'); await s.click('text=Speichern'); await besuche(s, 'vorstand: gespeichert');
