@@ -10,6 +10,7 @@ final class Permissions {
     private const RANK = ['mitglied' => 1, 'redakteur' => 1, 'spielfuehrer' => 2, 'vorstand' => 3, 'admin' => 4];
     private const RIGHTS = [
         'self' => ['mitglied', 'redakteur', 'spielfuehrer', 'vorstand', 'admin'],
+        'admin.area' => ['vorstand', 'admin'],
         'members.manage' => ['vorstand', 'admin'],
         'roles.assign' => ['admin'],
         'sessions.revoke' => ['admin'],

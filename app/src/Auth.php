@@ -286,6 +286,10 @@ final class Auth {
         });
     }
 
+    public function openInviteCount(): int {
+        return (int) $this->app->db->value("SELECT COUNT(*) FROM login_requests WHERE purpose = 'invite' AND used_at IS NULL AND expires_at > ?", [$this->app->now()]);
+    }
+
     public function latestInvite(int $memberId): ?array {
         return $this->app->db->one("SELECT * FROM login_requests WHERE member_id = ? AND purpose = 'invite' ORDER BY id DESC LIMIT 1", [$memberId]);
     }

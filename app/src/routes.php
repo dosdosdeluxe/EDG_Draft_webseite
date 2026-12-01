@@ -32,6 +32,7 @@ function routes(): array {
         'POST member-export' => ['members.export_data', [$members, 'exportData']],
         'POST logout' => ['self', [$auth, 'logout']],
         'POST logout-all' => ['self', [$auth, 'logoutAll']],
+        'GET admin' => ['admin.area', [AdminPages::class, 'start']],
         'GET members' => ['members.manage', [$members, 'list']],
         'GET member' => ['members.manage', [$members, 'detail']],
         'POST member-save' => ['members.manage', [$members, 'save']],

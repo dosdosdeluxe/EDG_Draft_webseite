@@ -1,0 +1,20 @@
+<?php namespace Edg; defined('EDG_APP') || exit;
+$tiles = [
+    ['members.manage', 'members', 'Mitglieder', 'Stammdaten, Vorgaben, Einwilligungen und Zugang.'],
+    ['members.manage', 'members-invite', 'Einladungen verschicken', 'An alle ohne Passwort und ohne gültige Einladung.'],
+];
+?>
+<section class="section"><div class="wrap">
+  <h1>Verwaltung</h1>
+  <h2 class="app-zwischen">Was wartet</h2>
+  <ul class="app-zahlen">
+    <li><strong><?= (int) $withoutAccess ?></strong> Mitglieder ohne Passwort und ohne Einladung</li>
+    <li><strong><?= (int) $openInvites ?></strong> offene Einladungen</li>
+  </ul>
+  <h2 class="app-zwischen">Bereiche</h2>
+  <div class="cards">
+    <?php foreach ($tiles as [$right, $route, $title, $text]): if (!Permissions::allows($me, $right)) continue; ?>
+      <a class="card" href="?r=<?= e($route) ?>"><h3><?= e($title) ?></h3><p><?= e($text) ?></p></a>
+    <?php endforeach ?>
+  </div>
+</div></section>

@@ -5,7 +5,7 @@
   <div class="wrap app-nav__zeile">
     <a href="?r=home">Mein Bereich</a>
     <a href="?r=profile">Meine Daten</a>
-    <?php if (Permissions::allows($me, 'members.manage')): ?><a href="?r=members">Mitglieder</a><?php endif ?>
+    <?php if (Permissions::allows($me, 'admin.area')): ?><a href="?r=admin">Verwaltung</a><?php endif ?>
     <form method="post" action="?r=logout"><?= $csrfField ?><button class="btn btn--ghost" type="submit">Abmelden</button></form>
   </div>
 </nav>
