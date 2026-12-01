@@ -45,6 +45,20 @@ function seed(App $app): void {
         ]);
     }
 
+    // Test tournaments: two played ones and one open, dates relative to the day the database is created.
+    $day = fn (int $days): string => (new \DateTimeImmutable($app->today()))->modify("$days days")->format('Y-m-d');
+    $tournament = function (string $name, int $play, int $capacity, string $status, array $players) use ($db, $day): void {
+        $db->exec('INSERT INTO tournaments (name, play_date, venue, format, capacity, deadline_on, remind, status, next_seq) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)',
+            [$name, $day($play), 'Golfpark Gernsheim', 'Stableford', $capacity, $day($play - 7), $status, count($players) + 1]);
+        $id = $db->lastId();
+        foreach ($players as $i => $member) {
+            $db->exec("INSERT INTO entries (tournament_id, member_id, state, seq, registered_at) VALUES (?, ?, 'platz', ?, 1)", [$id, $member, $i + 1]);
+        }
+    };
+    $tournament('Eagle Tour Stop 4 (Testdaten)', -120, 12, 'offen', [1, 2, 4, 5, 8, 11, 13]);
+    $tournament('Eagle Tour Stop 5 (Testdaten)', -60, 12, 'offen', [1, 2, 5, 7, 9, 12, 13, 15]);
+    $tournament('Winter-Vierer (Testdaten)', 40, 12, 'offen', []);
+
     $admin = $app->config->bootstrapAdmin();
     if ($admin !== '' && Config::isValidEmail($admin) && !$db->value('SELECT 1 FROM members WHERE email = ?', [$admin])) {
         $insert([

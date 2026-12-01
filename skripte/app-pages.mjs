@@ -126,6 +126,31 @@ async function ansichten(neueSeite, url, besuche) {
   }
   await s.click('.app-nav button'); await besuche(s, 'abgemeldet');
 
+  // Turniere: der Spielführer legt an und lädt ein, Mitglieder melden sich an und ab
+  s = await neueSeite();
+  await anmelden(s, url, KONTEN.spielfuehrer);
+  await s.goto(`${url}?r=admin`); await besuche(s, 'spielführer: Verwaltung');
+  await s.goto(`${url}?r=tournaments`); await besuche(s, 'spielführer: Turniere');
+  await s.goto(`${url}?r=tournament-edit`); await besuche(s, 'spielführer: neues Turnier');
+  await ungeprueftSenden(s, s.getByRole('button', { name: 'Turnier speichern' })); await besuche(s, 'spielführer: Turnier unvollständig');
+  await s.fill('#name', 'Prüfturnier'); await s.fill('#play_date', '2027-05-01'); await s.fill('#venue', 'Testplatz');
+  await s.fill('#capacity', '1'); await s.fill('#deadline_on', '2027-04-25'); await s.selectOption('#status', 'offen');
+  await s.getByRole('button', { name: 'Turnier speichern' }).click(); await s.waitForURL(/r=tournament&id=\d+/); await besuche(s, 'spielführer: Turnier');
+  const turnier = s.url();
+  await s.getByRole('button', { name: 'Einladungen verschicken' }).click(); await besuche(s, 'spielführer: eingeladen');
+  await s.getByRole('button', { name: 'Hinzufügen' }).click(); await besuche(s, 'spielführer: Veranstalter eingetragen');
+  for (const [rolle, erwartet] of [['mitglied', 'angemeldet'], ['redakteur', 'Warteliste']]) {
+    const m = await neueSeite();
+    await anmelden(m, url, KONTEN[rolle]);
+    await m.goto(`${url}?r=my-tournaments`); await besuche(m, `${rolle}: Turniere`);
+    await m.locator('article', { hasText: 'Prüfturnier' }).getByRole('button', { name: /^Anmelden/ }).click(); await besuche(m, `${rolle}: ${erwartet}`);
+    if (rolle === 'mitglied') { await m.locator('article', { hasText: 'Prüfturnier' }).getByRole('button', { name: /^Absagen/ }).click(); await besuche(m, 'mitglied: abgesagt'); }
+  }
+  await s.goto(turnier); await besuche(s, 'spielführer: Anmeldungen');
+  await s.goto(turnier.replace('r=tournament&', 'r=tournament-edit&')); await besuche(s, 'spielführer: Turnier bearbeiten');
+  await s.goto(`${url}?r=tournament&id=99999`); await besuche(s, 'spielführer: unbekanntes Turnier');
+  await s.goto(turnier); await s.getByRole('button', { name: 'Turnier absagen' }).click(); await besuche(s, 'spielführer: Turnier abgesagt');
+
   // Profil; die Adressänderung zuletzt, sie beendet die Anmeldung
   s = await neueSeite();
   await anmelden(s, url, 'r.neumann@example.org');

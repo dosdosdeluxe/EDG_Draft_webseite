@@ -91,7 +91,9 @@ Adressänderung, Einwilligungen, Datenexport) und die Anmeldung mit Passwort
 (Einladung, „Passwort vergessen?“, Code per Mail für Vorstand und Admin, Design in
 `.planning/2026-11-30-anmeldung-passwort-design.md`) und Schritt 3 (Verwaltung, mehrere
 Rollen, CSV-Import, Rundmail mit Abmeldelink; `.planning/2026-12-01-design-schritt-3-verwaltung.md`) und Schritt 4
-(Avatar und Farbprofile; `.planning/2026-11-30-avatar-farbprofile-design.md`). **Nur erfundene Daten, nie Echtbetrieb** ohne
+(Avatar und Farbprofile; `.planning/2026-11-30-avatar-farbprofile-design.md`) und Schritt 5
+(Turniere: Anmeldung mit Warteliste, Einladung und Erinnerung ohne Cron, Starter-CSV,
+Veranstalter; `.planning/2026-12-01-design-schritt-5-turniere.md`). **Nur erfundene Daten, nie Echtbetrieb** ohne
 die Punkte unter "Risiken" im Plan.
 
 - Rechte stehen je Route in `app/src/routes.php`, geprüft wird nur in
@@ -115,6 +117,9 @@ die Punkte unter "Risiken" im Plan.
 - Farbprofile setzen nur CSS-Variablen in `src/styles/app.css` über `data-profil` am `<html>`
   der App. Jede neue Farbe im Mitgliederbereich in allen drei Profilen hell und dunkel prüfen
   (`npm run pruefen:app` besucht sie). Fotos brauchen GD und EXIF, sonst ist der Upload aus.
+- Fällige Turnier-Erinnerungen schickt jedes abgesendete Formular (`Router`), nie ein
+  reiner Seitenaufruf: GET darf nichts schreiben. Nach einem Zeitsprung in Tests neu anmelden
+  (Sitzungen halten 90 Tage), sonst ist ein Test durch die Weiterleitung scheinbar grün.
 - Vorlagen nur mit dem Write-Werkzeug neu anlegen, nicht per Shell: `message.php` ist die
   allgemeine Meldungsvorlage und wurde einmal versehentlich überschrieben.
 
@@ -129,7 +134,9 @@ node skripte/breite-pruefen.mjs     # erwartet: keine Überbreite ab 320px
 Beide Skripte bauen vorher nicht selbst. Erst `npm run build`, dann prüfen.
 
 Für den Prototyp: `npm run app:test`, `npm run app:e2e`, `npm run pruefen:app`
-(axe hell und dunkel, 320 px; baut selbst).
+(axe hell und dunkel, Breite bei 320 und 390 px; baut selbst). Der Import der Starter-CSV
+ins echte Tool läuft mit `STARTERLISTEN_TOOL="…/Golf_Starterlisten_Tool_Eintracht V1.4.html"
+npm run app:e2e`, ohne die Variable wird er übersprungen.
 
 Bekannt offen: Im Dunkelmodus hat die öffentliche Seite auf mehreren Seiten zu
 schwache Überschriften (axe, Stand 2026-11-30: 15 Seiten). Das Prüfskript testet

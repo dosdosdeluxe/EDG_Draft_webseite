@@ -94,7 +94,8 @@ Unter `app/` liegt ein Prototyp mit **erfundenen Daten**: Anmeldung mit E-Mail-A
 und Passwort (Vorstand und Admin zusätzlich mit Code per Mail), Einladung,
 „Passwort vergessen?“, Verwaltung mit mehreren Rollen je Mitglied, Import der
 Mitgliederliste als CSV, Rundmail mit Abmeldelink, Avatar (Motiv oder eigenes Foto) und drei
-Farbprofile für den Mitgliederbereich, Testpostfach, Mitgliederprofil mit Einwilligungen und Datenexport sowie
+Farbprofile für den Mitgliederbereich, Turniere (Anmeldung mit Warteliste, Einladung,
+Erinnerung, Starter-CSV, Veranstalter), Testpostfach, Mitgliederprofil mit Einwilligungen und Datenexport sowie
 Mitgliederverwaltung. Er ist in PHP mit SQLite
 geschrieben, kommt ohne JavaScript aus und gehört nur in den passwortgeschützten
 Dev-Bereich. Für den Echtbetrieb ist er nicht gedacht. Stand und Grenzen stehen in

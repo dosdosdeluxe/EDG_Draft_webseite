@@ -9,6 +9,8 @@ test('seed data uses only example.org and has two test admins', function () {
     yes((int) $w->value('SELECT COUNT(*) FROM handicap_entries') >= 60, 'history');
     yes((int) $w->value("SELECT COUNT(*) FROM consent_events WHERE action = 'widerrufen'") >= 1);
     same(124, (int) $w->value('SELECT hcpi_tenths FROM handicap_entries WHERE member_id = 1 ORDER BY valid_from DESC, id DESC LIMIT 1'));
+    same(['2026-08-02', '2026-10-01', '2027-01-09'], array_column($w->rows('SELECT play_date FROM tournaments ORDER BY play_date'), 'play_date'));
+    same(0, (int) $w->value('SELECT COUNT(*) FROM entries WHERE member_id IN (3, 6)'), 'MEMBER and MEMBER2 stay free for the tests');
 });
 
 test('bootstrap_admin_email adds one admin and a restart does not seed again', function () {

@@ -19,7 +19,9 @@ const BREITE = 320;
 if (process.argv.includes('--app')) {
   const { appPruefen } = await import('./app-pages.mjs');
   const { funde, anzahl } = await appPruefen(
-    [{ name: `${BREITE}px`, viewport: { width: BREITE, height: 800 } }],
+    // 320px: das schmalste Gerät. 390px zusätzlich, weil Raster dort zweispaltig werden und
+    // lange Wörter dann herausragen, obwohl bei 320px alles passt.
+    [BREITE, 390].map((width) => ({ name: `${width}px`, viewport: { width, height: 800 } })),
     async (seite) => {
       const ueber = await seite.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       return ueber > 0 ? [`Überbreite ${ueber}px`] : [];

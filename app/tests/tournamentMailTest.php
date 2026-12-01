@@ -51,7 +51,7 @@ test('the reminder goes out once, from two days before the deadline, to invited 
     $w = new World();
     $t = newTournament($w);
     inviteAllTo($w, $t);
-    $invited = (int) $w->value("SELECT COUNT(*) FROM entries WHERE state = 'eingeladen'");
+    $invited = (int) $w->value("SELECT COUNT(*) FROM entries WHERE tournament_id = ? AND state = 'eingeladen'", [$t]);
     joinTournament($w->browser()->loginAs(MEMBER), $t);
     consent($w->browser()->loginAs(MEMBER2), 'rundmail', 'widerrufen');
     waitUntil($w, '2027-04-07 12:00:00');

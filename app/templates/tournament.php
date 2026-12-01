@@ -14,11 +14,10 @@ $counts = array_count_values(array_column($entries, 'state'));
     </ul></div>
   <?php endif ?>
   <p class="app-einleitung"><?= e(germanDate($t['play_date'])) ?><?= $t['end_date'] ? ' bis ' . e(germanDate($t['end_date'])) : '' ?> &middot; <?= e($t['venue']) ?><?= $t['format'] !== '' ? ' &middot; ' . e($t['format']) : '' ?></p>
+  <p>Anmeldeschluss <?= e(germanDate($t['deadline_on'])) ?> &middot; <?= e(Tournaments::STATUS[$t['status']]) ?></p>
   <ul class="app-zahlen">
     <li><strong><?= (int) ($counts['platz'] ?? 0) ?> von <?= (int) $t['capacity'] ?></strong> Plätzen vergeben</li>
     <li><strong><?= (int) ($counts['warteliste'] ?? 0) ?></strong> auf der Warteliste</li>
-    <li><strong><?= e(germanDate($t['deadline_on'])) ?></strong> Anmeldeschluss</li>
-    <li><strong><?= e(Tournaments::STATUS[$t['status']]) ?></strong> Stand</li>
   </ul>
   <?php if (!$cancelled): ?>
     <p class="app-knoepfe"><a class="btn btn--ghost" href="?r=tournament-edit&amp;id=<?= $id ?>">Bearbeiten</a></p>

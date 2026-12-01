@@ -24,10 +24,10 @@ test('sending the form twice changes nothing', function () {
     $t = newTournament($w);
     $b = $w->browser()->loginAs(MEMBER);
     joinTournament($b, $t);
-    $row = $w->row('SELECT * FROM entries');
+    $row = $w->row('SELECT * FROM entries WHERE tournament_id = ?', [$t]);
     joinTournament($b, $t);
-    same($row, $w->row('SELECT * FROM entries'));
-    same(1, (int) $w->value('SELECT COUNT(*) FROM entries'));
+    same($row, $w->row('SELECT * FROM entries WHERE tournament_id = ?', [$t]));
+    same(1, (int) $w->value('SELECT COUNT(*) FROM entries WHERE tournament_id = ?', [$t]));
 });
 
 test('a cancellation moves the first on the waiting list up and tells only them', function () {
@@ -55,7 +55,7 @@ test('more places move people up in order, fewer places demote nobody', function
     same(['platz', 'platz', 'platz', 'warteliste'], [stateOf($w, $t, MEMBER), stateOf($w, $t, MEMBER2), stateOf($w, $t, EDITOR), stateOf($w, $t, BOARD)]);
     $version = $w->value('SELECT version FROM tournaments WHERE id = ?', [$t]);
     saveTournament($captain, tournamentForm(['capacity' => '1', 'version' => (string) $version]), $t);
-    same(3, (int) $w->value("SELECT COUNT(*) FROM entries WHERE state = 'platz'"));
+    same(3, (int) $w->value("SELECT COUNT(*) FROM entries WHERE tournament_id = ? AND state = 'platz'", [$t]));
 });
 
 test('only active members, only open tournaments, only until the deadline', function () {
