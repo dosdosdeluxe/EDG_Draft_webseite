@@ -62,7 +62,7 @@ final class DataExport {
         'profile_change' => 'Eigene Daten geändert', 'email_change' => 'E-Mail-Adresse geändert', 'role_change' => 'Rolle geändert',
         'handicap_add' => 'Vorgabe eingetragen', 'consent_withdraw' => 'Widerruf eingetragen', 'sessions_end' => 'Anmeldungen beendet',
         'members_export' => 'Mitgliederliste exportiert', 'data_export' => 'Datenexport', 'password_set' => 'Passwort festgelegt', 'invite_sent' => 'Einladung verschickt', 'password_change' => 'Passwort geändert', 'members_import' => 'Mitglieder importiert', 'message_sent' => 'Nachricht an Mitglieder verschickt', 'organizer_add' => 'Als Veranstalter eingetragen',
-        'organizer_remove' => 'Als Veranstalter entfernt', 'tournament_cancel' => 'Turnier abgesagt',
+        'organizer_remove' => 'Als Veranstalter entfernt', 'tournament_cancel' => 'Turnier abgesagt', 'entry_remove' => 'Anmeldung durch die Turnierleitung entfernt',
     ];
 
     /** Stored codes in words, per column. */

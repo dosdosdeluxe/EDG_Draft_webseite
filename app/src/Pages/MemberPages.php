@@ -157,13 +157,15 @@ final class MemberPages {
             // Nobody keeps a password after leaving. A new address means a new password too: the board
             // changes addresses when a mailbox is lost, and whoever had it may have set the old password.
             if ($emailChanged || ($statusChanged && $f['status'] === 'ausgetreten')) $members->clearPassword($id);
-            return [null, $mail];
+            // a place someone gives up by leaving goes to the waiting list
+            $promoted = $statusChanged && $f['status'] === 'ausgetreten' ? $c->app->entries->memberLeft($id) : [];
+            return [null, array_merge([$mail], $promoted)];
         });
 
         if ($problem === 'last-admin') return self::show($c, $m, ['Mindestens ein Admin muss bleiben.'], 422, $f);
         if ($problem === 'stale') return self::stale($c, $m);
         $response = self::done($m);
-        if ($mail !== null) $response->after[] = fn () => $c->app->mailer->deliver($mail);
+        foreach (array_filter((array) $mail) as $one) $response->after[] = fn () => $c->app->mailer->deliver($one);
         return $response;
     }
 

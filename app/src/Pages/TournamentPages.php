@@ -104,6 +104,48 @@ final class TournamentPages {
         return $response;
     }
 
+    public static function removeEntry(Context $c): Response {
+        $t = self::target($c);
+        if (!$t) return self::notFound($c);
+        $member = $c->request->input('member');
+        $result = preg_match('/^[1-9]\d{0,9}$/', $member) ? $c->app->entries->leave((int) $t['id'], (int) $member, true)
+            : ['error' => 'Diese Anmeldung gibt es nicht.', 'mails' => []];
+        if ($result['error'] !== null) return self::show($c, $t, [$result['error']], 422);
+        $c->app->audit->log('entry_remove', (int) $c->member['id'], (int) $member, $t['name']);
+        $response = Response::redirect("?r=tournament&id={$t['id']}&ok=1");
+        foreach (array_filter($result['mails']) as $mail) $response->after[] = fn () => $c->app->mailer->deliver($mail);
+        return $response;
+    }
+
+    // ── for members ─────────────────────────────────────────────
+
+    private static function mine(Context $c, array $errors = [], int $status = 200): Response {
+        $ok = $c->request->param('ok');
+        return $c->page('my-tournaments', 'Turniere', ['tournaments' => $c->app->entries->forMember((int) $c->member['id']),
+            'errors' => $errors, 'ok' => in_array($ok, ['platz', 'warteliste', 'abgesagt'], true) ? $ok : '',
+            'today' => $c->app->today(), 'active' => $c->member['status'] === 'aktiv'], $status);
+    }
+
+    public static function myTournaments(Context $c): Response { return self::mine($c); }
+
+    private static function chosen(Context $c): int {
+        $t = $c->request->input('t');
+        return preg_match('/^[1-9]\d{0,9}$/', $t) ? (int) $t : 0;
+    }
+
+    public static function join(Context $c): Response {
+        $result = $c->app->entries->join(self::chosen($c), $c->member);
+        return $result['error'] !== null ? self::mine($c, [$result['error']], 422) : Response::redirect('?r=my-tournaments&ok=' . $result['state']);
+    }
+
+    public static function leave(Context $c): Response {
+        $result = $c->app->entries->leave(self::chosen($c), (int) $c->member['id'], false);
+        if ($result['error'] !== null) return self::mine($c, [$result['error']], 422);
+        $response = Response::redirect('?r=my-tournaments&ok=abgesagt');
+        foreach (array_filter($result['mails']) as $mail) $response->after[] = fn () => $c->app->mailer->deliver($mail);
+        return $response;
+    }
+
     public static function organizers(Context $c): Response {
         $t = self::target($c);
         if (!$t) return self::notFound($c);

@@ -25,6 +25,7 @@ function expectedAccess(): array {
         'GET admin' => $captain,
         'GET tournaments' => $captain, 'GET tournament' => $captain404, 'GET tournament-edit' => $captain404,
         'POST tournament-save' => $captain404, 'POST tournament-cancel' => $captain404, 'POST tournament-organizers' => $captain404,
+        'GET my-tournaments' => $self, 'POST tournament-join' => $self, 'POST tournament-leave' => $self, 'POST tournament-entry-remove' => $captain404,
         'GET message-new' => $board, 'POST message-new' => $board, 'POST message-send' => $board,
         'GET unsubscribe' => $public, 'POST unsubscribe' => $public,
         'GET members-import' => $board, 'POST members-import' => $board, 'POST members-import-apply' => $board,
