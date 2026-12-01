@@ -39,6 +39,15 @@ async function anmeldenMitPasswort(seite, email) {
   await seite.waitForURL(/r=(home|login-code)/);
 }
 
+test('password fields are styled like the other fields and big enough to tap', async () => {
+  const { seite } = await neueSeite();
+  await seite.goto(`${app.url}?r=login`);
+  for (const feld of ['#email', '#password']) {
+    const box = await seite.locator(feld).boundingBox();
+    assert.ok(box.height >= 48, `${feld} ist nur ${box.height}px hoch`);
+  }
+});
+
 test('a member sets the password via the forgotten password link and logs in with it', async () => {
   const { seite, probleme } = await neueSeite();
   await passwortSetzen(seite, app.url, KONTEN.mitglied);

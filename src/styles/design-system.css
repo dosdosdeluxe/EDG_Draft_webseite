@@ -351,6 +351,7 @@ tbody tr:nth-child(even) { background: var(--bg2); }
 
 .feld input[type="text"],
 .feld input[type="email"],
+.feld input[type="password"],
 .feld input[type="date"],
 .feld input[type="tel"],
 .feld input[type="search"],
