@@ -70,4 +70,7 @@ $action = $post ? '?r=post-save&amp;id=' . (int) $post['id'] : '?r=post-save';
       <?php endif ?>
     </p>
   </form>
+  <?php if ($post && Posts::mayDelete($me, $post)): ?>
+    <p class="app-knoepfe"><a class="btn btn--ghost" href="?r=post-delete&amp;id=<?= (int) $post['id'] ?>">Beitrag löschen</a></p>
+  <?php endif ?>
 </div></section>

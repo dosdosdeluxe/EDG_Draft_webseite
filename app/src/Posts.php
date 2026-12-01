@@ -95,6 +95,12 @@ final class Posts {
         return self::mayEdit($member, $post);
     }
 
+    /** Only what is not public and not waiting can be deleted; once published, only the editors do it. */
+    public static function mayDelete(array $member, array $post): bool {
+        if (!self::mayEdit($member, $post) || !in_array($post['status'], ['entwurf', 'abgelehnt'], true)) return false;
+        return $post['published_at'] === null || Permissions::allows($member, 'posts.publish');
+    }
+
     /** @return string[] problems with title, text and video link */
     public static function errors(array $f): array {
         $errors = [];

@@ -58,6 +58,8 @@ function routes(): array {
         'POST post-save' => ['posts.write', [PostPages::class, 'save']],
         'GET post-preview' => ['posts.write', [PostPages::class, 'preview']],
         'POST post-review' => ['posts.publish', [PostPages::class, 'review']],
+        'GET post-delete' => ['posts.write', [PostPages::class, 'deleteForm']],
+        'POST post-delete' => ['posts.write', [PostPages::class, 'delete']],
         'GET my-tournaments' => ['self', [TournamentPages::class, 'myTournaments']],
         'POST tournament-join' => ['self', [TournamentPages::class, 'join']],
         'POST tournament-leave' => ['self', [TournamentPages::class, 'leave']],

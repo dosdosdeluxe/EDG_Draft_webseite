@@ -74,7 +74,7 @@ final class DataExport {
         'handicap_add' => 'Vorgabe eingetragen', 'consent_withdraw' => 'Widerruf eingetragen', 'sessions_end' => 'Anmeldungen beendet',
         'members_export' => 'Mitgliederliste exportiert', 'data_export' => 'Datenexport', 'password_set' => 'Passwort festgelegt', 'invite_sent' => 'Einladung verschickt', 'password_change' => 'Passwort geändert', 'members_import' => 'Mitglieder importiert', 'message_sent' => 'Nachricht an Mitglieder verschickt', 'organizer_add' => 'Als Veranstalter eingetragen',
         'organizer_remove' => 'Als Veranstalter entfernt', 'tournament_cancel' => 'Turnier abgesagt', 'entry_remove' => 'Anmeldung durch die Turnierleitung entfernt', 'tournament_invite' => 'Turniereinladungen verschickt', 'starter_csv' => 'Starterliste heruntergeladen',
-        'post_publish' => 'Beitrag veröffentlicht', 'post_reject' => 'Beitrag abgelehnt', 'post_offline' => 'Beitrag offline genommen', 'media_delete' => 'Foto gelöscht',
+        'post_publish' => 'Beitrag veröffentlicht', 'post_reject' => 'Beitrag abgelehnt', 'post_offline' => 'Beitrag offline genommen', 'post_delete' => 'Beitrag gelöscht', 'media_delete' => 'Foto gelöscht',
     ];
 
     /** Stored codes in words, per column. */

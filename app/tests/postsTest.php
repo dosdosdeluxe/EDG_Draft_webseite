@@ -319,3 +319,103 @@ test('the text fields of a post use the spell check of the browser in German, th
     yes(preg_match('/<input\b[^>]*\bid="video_url"[^>]*>/', $html, $m) === 1, 'link');
     contains('spellcheck="false"', $m[0], 'link');
 });
+
+function deletePost(World $w, Browser $b, int $id, ?string $version = null) {
+    $b->refreshCsrf();
+    return $b->post('post-delete', ['version' => $version ?? (string) $w->value('SELECT version FROM posts WHERE id = ?', [$id])], ['id' => $id]);
+}
+
+test('an author deletes an own draft after a confirmation page, photos go with it', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(EDITOR);
+    $id = newPost($w, $b);
+    addPhoto($w, $b, $id);
+    $confirm = $b->get('post-delete', ['id' => $id]);
+    same(200, $confirm->status);
+    contains('Ausflug nach Kronberg', $confirm->body);
+    contains('1 Foto', $confirm->body);
+    same($id, (int) $w->value('SELECT id FROM posts WHERE id = ?', [$id]), 'the confirmation page deletes nothing');
+    $res = deletePost($w, $b, $id);
+    same('?r=posts&ok=geloescht', location($res));
+    same(null, $w->value('SELECT id FROM posts WHERE id = ?', [$id]));
+    same(0, (int) $w->value('SELECT COUNT(*) FROM media'));
+    same([], mediaFiles($w), 'no file left');
+    same(1, (int) $w->value("SELECT COUNT(*) FROM audit_log WHERE action = 'post_delete'"));
+    contains('gelöscht', $b->get('posts', ['ok' => 'geloescht'])->body);
+});
+
+test('only what is not public yet can be deleted', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(EDITOR);
+    foreach (['wartet', 'veroeffentlicht'] as $status) {
+        $id = newPost($w, $b);
+        $w->app->db->exec('UPDATE posts SET status = ? WHERE id = ?', [$status, $id]);
+        same(409, $b->get('post-delete', ['id' => $id])->status, "$status page");
+        same(409, deletePost($w, $b, $id)->status, "$status delete");
+        same($id, (int) $w->value('SELECT id FROM posts WHERE id = ?', [$id]), "$status stays");
+    }
+    $rejected = newPost($w, $b);
+    $w->app->db->exec("UPDATE posts SET status = 'abgelehnt' WHERE id = ?", [$rejected]);
+    same(302, deletePost($w, $b, $rejected)->status);
+    same(null, $w->value('SELECT id FROM posts WHERE id = ?', [$rejected]));
+});
+
+test('who may delete: the author a draft, an editor others, but a once published post only the editors', function () {
+    $w = new World();
+    $t = organizedTournament($w);
+    $w->now = berlin('2027-04-11 12:00:00');
+    $author = $w->browser()->loginAs(MEMBER);
+    $editor = $w->browser()->loginAs(EDITOR);
+    organizedTournament($w, MEMBER2);
+    $other = $w->browser()->loginAs(MEMBER2);
+    $id = newPost($w, $author, 'speichern', ['tournament_id' => (string) $t]);
+    same(404, deletePost($w, $other, $id)->status, 'someone else');
+    same(404, $editor->get('post-delete', ['id' => $id])->status, 'a draft nobody has published stays unseen by editors');
+    same($id, (int) $w->value('SELECT id FROM posts WHERE id = ?', [$id]));
+    // taken offline once: the author may no longer delete
+    $w->app->db->exec("UPDATE posts SET published_at = 5 WHERE id = ?", [$id]);
+    same(409, deletePost($w, $author, $id)->status, 'published once');
+    $w->app->db->exec("UPDATE posts SET status = 'abgelehnt' WHERE id = ?", [$id]);
+    $b = $w->browser()->loginAs(EDITOR);
+    same(302, deletePost($w, $b, $id)->status, 'editor deletes a rejected post of another');
+    same(null, $w->value('SELECT id FROM posts WHERE id = ?', [$id]));
+});
+
+test('a post changed meanwhile is not deleted', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(EDITOR);
+    $id = newPost($w, $b);
+    $seen = (string) $w->value('SELECT version FROM posts WHERE id = ?', [$id]);
+    savePost($w, $b, 'speichern', ['title' => 'Inzwischen geändert'], $id);
+    same(409, deletePost($w, $b, $id, $seen)->status);
+    same($id, (int) $w->value('SELECT id FROM posts WHERE id = ?', [$id]));
+});
+
+test('a photo that another post still uses survives the deletion of one post', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(EDITOR);
+    $one = newPost($w, $b);
+    addPhoto($w, $b, $one);
+    $two = newPost($w, $b);
+    [$m] = photosOf($w, $one);
+    $w->app->db->exec('INSERT INTO post_media (post_id, media_id, position) VALUES (?, ?, 1)', [$two, $m['id']]);
+    same(302, deletePost($w, $b, $one)->status);
+    same(1, (int) $w->value('SELECT COUNT(*) FROM media'));
+    same(1, count(photosOf($w, $two)));
+    same(2, count(mediaFiles($w)));
+});
+
+test('the delete link shows only where deleting is possible', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(EDITOR);
+    $id = newPost($w, $b);
+    contains("r=post-delete&amp;id=$id", $b->get('post-edit', ['id' => $id])->body);
+    $w->app->db->exec("UPDATE posts SET status = 'veroeffentlicht' WHERE id = ?", [$id]);
+    lacks('r=post-delete', $b->get('post-edit', ['id' => $id])->body);
+    contains('Nichts ist gelöscht', (function () use ($w, $b) {
+        $id = newPost($w, $b);
+        $seen = (string) $w->value('SELECT version FROM posts WHERE id = ?', [$id]);
+        savePost($w, $b, 'speichern', ['title' => 'Neu'], $id);
+        return deletePost($w, $b, $id, $seen)->body;
+    })());
+});

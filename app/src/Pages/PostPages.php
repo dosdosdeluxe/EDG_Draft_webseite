@@ -6,7 +6,8 @@ defined('EDG_APP') || exit;
 final class PostPages {
     private const ACTIONS = ['speichern', 'vorschau', 'einreichen', 'veroeffentlichen'];
     private const DONE = ['gespeichert' => 'Gespeichert.', 'eingereicht' => 'Ihr Beitrag wartet jetzt auf die Freigabe.',
-        'veroeffentlicht' => 'Der Beitrag ist veröffentlicht.', 'abgelehnt' => 'Der Beitrag wurde abgelehnt.', 'offline' => 'Der Beitrag ist nicht mehr öffentlich.'];
+        'veroeffentlicht' => 'Der Beitrag ist veröffentlicht.', 'abgelehnt' => 'Der Beitrag wurde abgelehnt.', 'offline' => 'Der Beitrag ist nicht mehr öffentlich.',
+        'geloescht' => 'Der Beitrag ist gelöscht.'];
     private const INCOMPLETE = 'Bitte bei jedem Foto eine Bildbeschreibung angeben und das Einverständnis bestätigen.';
     private const CONFLICT = 'Der Beitrag wurde inzwischen geändert. Nichts ist gespeichert. Unten steht der gespeicherte Stand, im Formular Ihr Text. Wenn Sie jetzt speichern, ersetzt Ihr Text den gespeicherten.';
     private const CHANGED = 'Der Beitrag wurde inzwischen geändert. Bitte prüfen Sie den aktuellen Stand.';
@@ -211,6 +212,47 @@ final class PostPages {
             'publisher' => Permissions::allows($c->member, 'posts.publish'),
             'editable' => Posts::mayEdit($c->member, $post),
         ], $status);
+    }
+
+    private static function cannotDelete(Context $c): Response {
+        return $c->message(409, 'Nicht gelöscht', 'Dieser Beitrag kann nicht gelöscht werden. Ein Beitrag, der auf Freigabe wartet oder veröffentlicht ist, muss erst abgelehnt oder offline genommen werden. Was schon einmal veröffentlicht war, löscht nur die Redaktion.');
+    }
+
+    public static function deleteForm(Context $c): Response {
+        $post = self::target($c);
+        if (!$post) return self::notFound($c);
+        if (!Posts::mayDelete($c->member, $post)) return self::cannotDelete($c);
+        return $c->page('post-delete', 'Beitrag löschen', ['post' => $post, 'photoCount' => count($c->app->media->ofPost((int) $post['id']))]);
+    }
+
+    public static function delete(Context $c): Response {
+        $post = self::target($c);
+        if (!$post) return self::notFound($c);
+        if (!Posts::mayDelete($c->member, $post)) return self::cannotDelete($c);
+        $version = (int) $c->request->input('version');
+        $removed = [];
+        $deleted = $c->app->db->transaction(function () use ($c, $post, $version, &$removed): bool {
+            $id = (int) $post['id'];
+            // judged again on what is stored now
+            $fresh = $c->app->posts->find($id);
+            if (!$fresh || (int) $fresh['version'] !== $version || !Posts::mayDelete($c->member, $fresh)) return false;
+            foreach ($c->app->media->ofPost($id) as $photo) {
+                $gone = $c->app->media->detach($id, (int) $photo['id']);
+                if ($gone !== null) $removed[] = $gone;
+            }
+            $c->app->db->exec('DELETE FROM posts WHERE id = ?', [$id]);
+            $c->app->audit->log('post_delete', (int) $c->member['id'], (int) $fresh['author_id'], "Beitrag $id");
+            return true;
+        });
+        if (!$deleted) {
+            $now = $c->app->posts->find((int) $post['id']);
+            return $now && (int) $now['version'] !== $version && Posts::mayDelete($c->member, $now)
+                ? $c->message(409, 'Nicht gelöscht', 'Der Beitrag wurde inzwischen geändert. Nichts ist gelöscht. Bitte prüfen Sie den aktuellen Stand.')
+                : self::cannotDelete($c);
+        }
+        // files go after the commit: a row without a file would be broken, a file without a row is invisible
+        foreach ($removed as $photo) $c->app->media->removeFiles($photo);
+        return Response::redirect('?r=posts&ok=geloescht');
     }
 
     public static function preview(Context $c): Response {

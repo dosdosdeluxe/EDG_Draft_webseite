@@ -4,6 +4,7 @@
 .app-zwischen { margin-top: 48px; margin-bottom: 12px; }
 .app-konto { font-size: var(--fs-lg); margin-block: 8px 12px; overflow-wrap: anywhere; }
 .app-einleitung strong { overflow-wrap: anywhere; }
+.meldung { overflow-wrap: anywhere; }
 
 .app-nav { background: var(--bg2); border-bottom: 1px solid var(--border); padding-block: 10px; }
 .app-nav__zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }

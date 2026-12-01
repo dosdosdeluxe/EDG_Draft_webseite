@@ -118,6 +118,8 @@ async function beitraege(neueSeite, url, besuche) {
   await s.setInputFiles('#foto', TESTFOTO);
   await s.getByRole('button', { name: 'Foto hochladen' }).click(); await s.waitForURL(/r=post-edit&id=\d+/); await besuche(s, 'redakteur: Foto hochgeladen');
   const beitrag = new URL(s.url()).searchParams.get('id');
+  await s.goto(`${url}?r=post-delete&id=${beitrag}`); await besuche(s, 'redakteur: Beitrag löschen, Rückfrage');
+  await s.goto(`${url}?r=post-edit&id=${beitrag}`);
   await s.getByRole('button', { name: 'Veröffentlichen' }).click(); await besuche(s, 'redakteur: Foto ohne Angaben');
   await s.getByRole('button', { name: 'Speichern und Vorschau' }).click(); await besuche(s, 'redakteur: Vorschau unvollständig');
   await s.goto(`${url}?r=post-edit&id=${beitrag}`);
