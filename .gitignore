@@ -10,5 +10,7 @@ var/
 *.sqlite*
 .ht-edg*
 config.php
+# macOS ignores case: without this the class file is dropped too
+!app/src/Config.php
 private-path.php
 material/

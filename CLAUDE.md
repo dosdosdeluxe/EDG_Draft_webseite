@@ -125,6 +125,9 @@ die Punkte unter "Risiken" im Plan.
 
 ## Prüfen vor dem Abhaken
 
+Nach jedem Push den Teststatus auf GitHub mit `gh run list` prüfen. Lokal grün reicht
+nicht: `app/src/Config.php` fehlte durch `.gitignore` in jedem Zweig.
+
 ```bash
 npx playwright install chromium     # einmalig
 node skripte/axe-pruefung.mjs       # alle Seiten, erwartet 0 Verstösse
