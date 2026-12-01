@@ -302,3 +302,20 @@ test('a repeated form of a post that is already handed in leads to the list, not
     same(302, $second->status);
     same('?r=posts', location($second));
 });
+
+test('the text fields of a post use the spell check of the browser in German, the link does not', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(EDITOR);
+    $id = newPost($w, $b);
+    addPhoto($w, $b, $id);
+    $html = $b->get('post-edit', ['id' => $id])->body;
+    foreach (['title', 'body'] as $field) {
+        yes(preg_match('/<(?:input|textarea)\b[^>]*\bid="' . $field . '"[^>]*>/', $html, $m) === 1, $field);
+        contains('spellcheck="true"', $m[0], $field);
+        contains('lang="de"', $m[0], $field);
+    }
+    yes(preg_match('/<input\b[^>]*\bid="alt-\d+"[^>]*>/', $html, $m) === 1, 'description');
+    contains('spellcheck="true"', $m[0], 'description');
+    yes(preg_match('/<input\b[^>]*\bid="video_url"[^>]*>/', $html, $m) === 1, 'link');
+    contains('spellcheck="false"', $m[0], 'link');
+});

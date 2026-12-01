@@ -14,7 +14,7 @@ Antwort genügt in Kurzform, zum Beispiel „alles wie empfohlen“ oder „2 ne
 | 4 | Avatar und Farbprofile | umgesetzt (Zweig `feat/avatar`) |
 | 5 | Turniere mit Veranstalterrechten | umgesetzt (Zweig `feat/turniere`), Korrektur des Starterlisten-Tools folgt |
 | 6 | Beiträge und Inhalte | Entwurf: `2026-12-01-design-schritt-6-beitraege.md` |
-| 7 | Textkorrektur durch die KI | Entwurf: `2026-12-01-design-schritt-7-ki-korrektur.md` |
+| 7 | Textkorrektur | entschieden 2026-12-01: nur die Rechtschreibprüfung des Browsers in den Textfeldern der Beiträge, keine KI (Zweig `feat/beitraege`). KI-Entwurf bleibt als spätere Option liegen |
 | 8 | Matchplay-Ergebnisse melden und freigeben | Entwurf: `2026-12-01-design-schritt-8-ergebnisse.md` |
 
 Nicht eingeplant, weil nicht genannt: Benachrichtigungen aufs Handy, automatische Matchplay-Auslosung (siehe 12), Wertungen der Eagle Tour, Termine in der Verwaltung pflegen.

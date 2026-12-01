@@ -1,6 +1,6 @@
 # Design: Textkorrektur durch die KI (Schritt 7)
 
-Stand 2026-12-01. Status: Entwurf, wartet auf Entscheidung 10 in `.planning/2026-12-01-entscheidungen.md`.
+Stand 2026-12-01. **Status: nicht umgesetzt, zurückgestellt.** Entschieden wurde die einfache Variante: nur die Rechtschreibprüfung des Browsers (`lang="de" spellcheck="true"` an Überschrift, Text und Bildbeschreibung der Beiträge, Video-Link ausgenommen). Keine KI, keine Kosten, kein Text verlässt den Server. Dieser Entwurf bleibt als spätere Option. Ergänzungen dafür, falls er wieder aufgenommen wird: Modell Haiku 5.5 einstellbar, nur für Beiträge, Monatslimit in der App zusätzlich zum Tageslimit je Person, `curl` statt Composer-SDK.
 
 ## Ziel
 

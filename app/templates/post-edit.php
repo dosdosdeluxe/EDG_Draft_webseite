@@ -28,16 +28,16 @@ $action = $post ? '?r=post-save&amp;id=' . (int) $post['id'] : '?r=post-save';
     <button class="sr-only" type="submit" name="aktion" value="speichern" tabindex="-1" aria-hidden="true">Speichern</button>
     <input type="hidden" name="version" value="<?= (int) $f['version'] ?>">
     <?php if (!$post): ?><input type="hidden" name="form_token" value="<?= e($f['form_token']) ?>"><?php endif ?>
-    <div class="feld"><label for="title">Überschrift</label><input type="text" id="title" name="title" required maxlength="120" value="<?= e($f['title']) ?>"></div>
+    <div class="feld"><label for="title">Überschrift</label><input type="text" id="title" name="title" required maxlength="120" lang="de" spellcheck="true" value="<?= e($f['title']) ?>"></div>
     <div class="feld"><label for="body">Ihr Text</label>
-      <textarea id="body" name="body" required maxlength="20000" rows="12" aria-describedby="body-hinweis"><?= e($f['body']) ?></textarea>
+      <textarea id="body" name="body" required maxlength="20000" rows="12" lang="de" spellcheck="true" aria-describedby="body-hinweis"><?= e($f['body']) ?></textarea>
       <span class="hilfe" id="body-hinweis">Nichts wird automatisch gespeichert. Speichern Sie zwischendurch. Eine Leerzeile beginnt einen neuen Absatz.</span></div>
     <div class="feld"><label for="tournament_id">Turnier<?= $publisher ? ' (freiwillig)' : '' ?></label><select id="tournament_id" name="tournament_id">
       <option value=""><?= $publisher ? 'Kein Turnier' : 'Bitte wählen' ?></option>
       <?php foreach ($tournaments as $t): ?><option value="<?= (int) $t['id'] ?>"<?= (string) $t['id'] === (string) $f['tournament_id'] ? ' selected' : '' ?>><?= e($t['name']) ?> (<?= e(germanDate($t['play_date'])) ?>)</option><?php endforeach ?>
     </select></div>
     <div class="feld"><label for="video_url">Link zu einem Video (freiwillig)</label>
-      <input type="text" inputmode="url" id="video_url" name="video_url" maxlength="300" value="<?= e($f['video_url']) ?>" aria-describedby="video-hinweis">
+      <input type="text" inputmode="url" id="video_url" name="video_url" maxlength="300" spellcheck="false" value="<?= e($f['video_url']) ?>" aria-describedby="video-hinweis">
       <span class="hilfe" id="video-hinweis">Beginnt mit https://. Der Link wird nur angezeigt, nicht eingebettet.</span></div>
     <h2 class="app-zwischen">Fotos</h2>
     <?php foreach ($photos as $number => $photo): $mid = (int) $photo['id']; ?>
@@ -45,7 +45,7 @@ $action = $post ? '?r=post-save&amp;id=' . (int) $post['id'] : '?r=post-save';
         <legend>Foto <?= $number + 1 ?></legend>
         <img src="?r=media&amp;id=<?= $mid ?>&amp;klein=1" alt="Vorschau von Foto <?= $number + 1 ?>"<?= Media::sizeAttributes($photo, true) ?>>
         <div class="feld"><label for="alt-<?= $mid ?>">Bildbeschreibung für blinde Besucher</label>
-          <input type="text" id="alt-<?= $mid ?>" name="alt[<?= $mid ?>]" maxlength="300" value="<?= e($photo['alt']) ?>"></div>
+          <input type="text" id="alt-<?= $mid ?>" name="alt[<?= $mid ?>]" maxlength="300" lang="de" spellcheck="true" value="<?= e($photo['alt']) ?>"></div>
         <label class="schalter"><input type="checkbox" name="einverstanden[<?= $mid ?>]" value="1"<?= ($photo['ticked'] ?? $photo['consent_at'] !== null) ? ' checked' : '' ?>><span class="schalter__text"><strong>Alle erkennbaren Personen sind mit der Veröffentlichung einverstanden</strong></span></label>
         <p class="app-knoepfe"><button class="btn btn--ghost" type="submit" name="aktion" value="foto-entfernen-<?= $mid ?>">Foto löschen<span class="sr-only">: Foto <?= $number + 1 ?></span></button></p>
       </fieldset>

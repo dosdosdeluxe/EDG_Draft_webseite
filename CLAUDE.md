@@ -216,8 +216,9 @@ Offen:
 - **`public/bilder/` ist leer**, die Galerie zeigt nichts.
 - **Mitgliederbereich:** Prototyp bis Fahrplan-Schritt 6 (Anmeldung, Verwaltung, Avatar,
   Turniere, Beiträge) gebaut und lokal geprüft, auf Alfahosting **noch ungetestet**
-  (`probe.php`). Offen: Schritt 7 (KI-Korrektur) und 8 (Matchplay-Ergebnisse), Beiträge
-  löschen.
+  (`probe.php`). Schritt 7 ist die Browser-Rechtschreibprüfung in den Beitragsfeldern (keine KI, Entwurf
+  `.planning/2026-12-01-design-schritt-7-ki-korrektur.md` zurückgestellt). Offen: Schritt 8
+  (Matchplay-Ergebnisse), Beiträge löschen.
   Die Vorschauseiten bleiben Attrappen. Die echten Daten werden
   derzeit in einer Eingabemaske ausserhalb des Repositories gepflegt und von
   Hand in die JSON-Dateien übernommen.
