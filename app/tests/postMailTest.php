@@ -98,3 +98,18 @@ test('who left the club gets no rejection mail', function () {
     review($w, $w->browser()->loginAs(EDITOR), $id, 'ablehnen', 'Grund');
     same(0, mailsOfKind($w, 'post_rejected'));
 });
+
+test('the rejection mail only asks to resubmit who still can', function () {
+    $w = new World();
+    [$id] = waitingPost($w);
+    review($w, $w->browser()->loginAs(EDITOR), $id, 'ablehnen', 'Grund');
+    contains('erneut einreichen', $w->lastMail(MEMBER)['body']);
+    $w = new World();
+    [$id] = waitingPost($w);
+    $w->now = berlin('2027-04-20 12:00:00');
+    review($w, $w->browser()->loginAs(EDITOR), $id, 'ablehnen', 'Grund');
+    $body = $w->lastMail(MEMBER)['body'];
+    lacks('erneut einreichen', $body);
+    contains('Ändern können Sie ihn nicht mehr', $body);
+    contains(BASE_URL . '?r=posts', $body);
+});

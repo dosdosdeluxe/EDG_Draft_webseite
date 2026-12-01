@@ -82,7 +82,10 @@ test('a submitted post is locked for its author', function () {
     $b = $w->browser()->loginAs(MEMBER);
     $id = newPost($w, $b, 'einreichen', ['tournament_id' => (string) $t]);
     $before = $w->row('SELECT * FROM posts WHERE id = ?', [$id]);
-    same(404, savePost($w, $b, 'speichern', ['title' => 'Heimlich geändert', 'tournament_id' => (string) $t], $id)->status);
+    $res = savePost($w, $b, 'speichern', ['title' => 'Heimlich geändert', 'body' => 'Mein später Zusatz', 'tournament_id' => (string) $t], $id);
+    same(409, $res->status);
+    contains('Mein später Zusatz', $res->body, 'the typed text can still be copied');
+    lacks('r=post-save', $res->body, 'but nothing to send it with');
     same(404, $b->get('post-edit', ['id' => $id])->status);
     same(200, $b->get('post-preview', ['id' => $id])->status, 'reading is fine');
     same($before, $w->row('SELECT * FROM posts WHERE id = ?', [$id]));
@@ -188,4 +191,21 @@ test('the own posts are part of the data export', function () {
     contains('MEINBEITRAG', $html);
     contains('Veröffentlicht', $html);
     lacks('MEINBEITRAG', ownExport($w, MEMBER)->body);
+});
+
+test('a stale save keeps everything the person typed', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(EDITOR);
+    $id = newPost($w, $b, 'veroeffentlichen');
+    addPhoto($w, $b, $id);
+    $media = photosOf($w, $id)[0]['id'];
+    $seen = (string) $w->value('SELECT version FROM posts WHERE id = ?', [$id]);
+    same(302, savePost($w, $w->browser()->loginAs(ADMIN), 'speichern', ['title' => 'Stand der anderen Person'], $id)->status);
+    $res = savePost($w, $b, 'speichern', ['body' => 'Mein langer neuer Bericht', 'version' => $seen, 'alt' => [$media => 'Getippte Beschreibung']], $id);
+    same(409, $res->status);
+    foreach (['inzwischen geändert', 'Mein langer neuer Bericht', 'Getippte Beschreibung', 'Stand der anderen Person'] as $part) contains($part, $res->body);
+    contains('r=post-save', $res->body, 'can be saved after reading the other version');
+    $now = (string) $w->value('SELECT version FROM posts WHERE id = ?', [$id]);
+    contains('name="version" value="' . $now . '"', $res->body);
+    same(['Stand der anderen Person', ''], [$w->value('SELECT title FROM posts WHERE id = ?', [$id]), photosOf($w, $id)[0]['alt']], 'nothing written');
 });

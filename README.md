@@ -117,7 +117,8 @@ Zurücksetzen: Ordner `var/` löschen.
 
 „Aktuelles“ (`?r=news`) braucht keine Anmeldung, liegt aber wie die ganze App nur im
 Entwurfspaket hinter dem Dev-Passwort. Die statische Website verlinkt es deshalb nicht.
-Beiträge lassen sich offline nehmen, aber noch nicht löschen.
+Beiträge lassen sich offline nehmen, aber noch nicht löschen. „Foto löschen“ im Beitrag
+entfernt auch die Dateien. Je Mitglied sind 40 Foto-Uploads am Tag möglich.
 
 Ist kein PHP installiert, genügt PHP WebAssembly in einem Ordner außerhalb des
 Projekts (rund 480 MB):

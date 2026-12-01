@@ -128,9 +128,16 @@ async function beitraege(neueSeite, url, besuche) {
   await gast.goto(`${url}?r=news-post&id=${beitrag}`); await besuche(gast, 'anonym: Beitrag mit Foto und Video');
   await s.goto(`${url}?r=media-library`); await besuche(s, 'redakteur: Medienbibliothek');
   await s.goto(`${url}?r=post-edit&id=${beitrag}`);
-  await s.getByRole('button', { name: /^Foto entfernen/ }).click(); await besuche(s, 'redakteur: Foto entfernt');
-  await s.goto(`${url}?r=media-library`); await besuche(s, 'redakteur: Foto nirgends verwendet');
-  await s.getByRole('button', { name: /^Endgültig löschen/ }).click(); await besuche(s, 'redakteur: Foto gelöscht');
+  // Konflikt: ein zweites Fenster speichert zuerst
+  const zweites = await s.context().newPage();
+  await zweites.goto(`${url}?r=post-edit&id=${beitrag}`);
+  await zweites.getByRole('button', { name: 'Speichern', exact: true }).last().click(); await zweites.waitForURL(/ok=1/);
+  await zweites.close();
+  await s.fill('#body', 'Mein getippter Stand.');
+  await s.getByRole('button', { name: 'Speichern', exact: true }).last().click(); await besuche(s, 'redakteur: Konflikt beim Speichern');
+  await s.goto(`${url}?r=post-edit&id=${beitrag}`);
+  await s.getByRole('button', { name: /^Foto löschen/ }).click(); await besuche(s, 'redakteur: Foto gelöscht');
+  await s.goto(`${url}?r=media-library`); await besuche(s, 'redakteur: Medienbibliothek wieder leer');
   // alles offline: Aktuelles ist leer
   for (const id of [beitrag, '1', '2']) {
     await s.goto(`${url}?r=post-preview&id=${id}`);

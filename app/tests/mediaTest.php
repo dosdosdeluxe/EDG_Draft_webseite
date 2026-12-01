@@ -166,7 +166,7 @@ test('a photo can be uploaded together with a new post', function () {
     same(1, count(photosOf($w, $id)));
 });
 
-test('removing a photo detaches it and keeps it for the library', function () {
+test('removing a photo deletes it and its files', function () {
     $w = new World();
     $b = $w->browser()->loginAs(EDITOR);
     $id = newPost($w, $b);
@@ -175,9 +175,63 @@ test('removing a photo detaches it and keeps it for the library', function () {
     [$first, $second] = photosOf($w, $id);
     same(302, savePost($w, $b, "foto-entfernen-{$first['id']}", [], $id)->status);
     same([$second['id']], array_column(photosOf($w, $id), 'id'));
-    same(2, (int) $w->value('SELECT COUNT(*) FROM media'));
+    same([1, 2], [(int) $w->value('SELECT COUNT(*) FROM media'), count(mediaFiles($w))]);
 });
 
+test('a photo that another post still uses survives the removal', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(EDITOR);
+    $one = newPost($w, $b);
+    $two = newPost($w, $b);
+    addPhoto($w, $b, $one);
+    $m = photosOf($w, $one)[0]['id'];
+    $w->app->db->exec('INSERT INTO post_media (post_id, media_id, position) VALUES (?, ?, 1)', [$two, $m]);
+    savePost($w, $b, "foto-entfernen-$m", [], $one);
+    same([1, 2], [(int) $w->value('SELECT COUNT(*) FROM media'), count(mediaFiles($w))]);
+});
+
+test('a member can upload 40 photos a day, removing does not reset that', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(EDITOR);
+    $id = newPost($w, $b);
+    for ($i = 0; $i < 40; $i++) {
+        same(302, addPhoto($w, $b, $id)->status, "upload $i");
+        savePost($w, $b, 'foto-entfernen-' . photosOf($w, $id)[0]['id'], [], $id);
+    }
+    $res = addPhoto($w, $b, $id);
+    same(422, $res->status);
+    contains('heute schon sehr viele Fotos', $res->body);
+    same([], mediaFiles($w));
+    $other = $w->browser()->loginAs(ADMIN);
+    same(302, addPhoto($w, $other, newPost($w, $other))->status, 'only that member is stopped');
+    $w->wait(86401);
+    same(302, addPhoto($w, $w->browser()->loginAs(EDITOR), $id)->status);
+});
+
+test('the named photo limit is what the server really accepts', function () {
+    same(15 * 1024 * 1024, Edg\Media::limit('64M', '64M'));
+    same(8 * 1024 * 1024 - 65536, Edg\Media::limit('64M', '8M'));
+    same(2 * 1024 * 1024, Edg\Media::limit('2M', '8M'));
+    same(15 * 1024 * 1024, Edg\Media::limit('0', '0'), '0 means no limit');
+    contains('höchstens 7 MB', Edg\Media::tooBig(Edg\Media::limit('64M', '8M')));
+    $w = new World();
+    $b = $w->browser()->loginAs(EDITOR);
+    $id = newPost($w, $b);
+    $mb = (int) floor(Edg\Media::maxBytes() / 1048576);
+    contains("höchstens $mb MB", $b->get('post-edit', ['id' => $id])->body);
+    contains('Speichern Sie Ihren Text, bevor Sie ein Foto hochladen', $b->get('post-edit', ['id' => $id])->body);
+});
+
+test('a form over the server limit says that the text was not saved', function () {
+    $w = new World();
+    $w->browser()->loginAs(EDITOR);
+    $b = $w->browser(['CONTENT_LENGTH' => '99999999999'])->loginAs(EDITOR);
+    $res = $b->post('post-save', [], [], '');
+    $empty = (new Edg\Router($w->app))->handle(new Edg\Request('POST', 'post-save', [], [], $b->cookies,
+        ['REMOTE_USER' => 'd', 'REMOTE_ADDR' => '10.0.0.1', 'CONTENT_LENGTH' => '99999999999']));
+    same(413, $empty->status);
+    contains('Ihr Text wurde nicht gespeichert', $empty->body);
+});
 test('photo ids of other posts are ignored', function () {
     $w = new World();
     $b = $w->browser()->loginAs(EDITOR);
@@ -221,7 +275,8 @@ test('the library lists every photo with its use and the space taken', function 
     addPhoto($w, $b, $id);
     addPhoto($w, $b, $id);
     [$one, $two] = photosOf($w, $id);
-    savePost($w, $b, "foto-entfernen-{$two['id']}", ['alt' => [$one['id'] => 'Vier am Abschlag']], $id);
+    savePost($w, $b, 'speichern', ['alt' => [$one['id'] => 'Vier am Abschlag']], $id);
+    $w->app->db->exec('DELETE FROM post_media WHERE media_id = ?', [$two['id']]);
     $rows = $w->app->media->library();
     same([[(int) $two['id'], 0], [(int) $one['id'], 1]], array_map(fn ($m) => [(int) $m['id'], (int) $m['uses']], $rows));
     $sum = 0;
@@ -232,7 +287,7 @@ test('the library lists every photo with its use and the space taken', function 
     contains('Beschreibung fehlt', $html);
     contains('Nirgends verwendet', $html);
     contains('2 Fotos, zusammen', $html);
-    savePost($w, $b, "foto-entfernen-{$one['id']}", [], $id);
+    $w->app->db->exec('DELETE FROM post_media WHERE media_id = ?', [$one['id']]);
     $b->refreshCsrf();
     $b->post('media-delete', [], ['id' => $two['id']]);
     contains('1 Foto, zusammen', $b->get('media-library')->body);
@@ -257,7 +312,7 @@ test('deleting removes both files and is logged', function () {
     $id = newPost($w, $b);
     addPhoto($w, $b, $id);
     [$m] = photosOf($w, $id);
-    savePost($w, $b, "foto-entfernen-{$m['id']}", [], $id);
+    $w->app->db->exec('DELETE FROM post_media WHERE media_id = ?', [$m['id']]);
     $b->get('media-library');
     same('?r=media-library&ok=1', location($b->post('media-delete', [], ['id' => $m['id']])));
     same([0, []], [(int) $w->value('SELECT COUNT(*) FROM media'), mediaFiles($w)]);

@@ -14,12 +14,38 @@ final class Media {
     public const LONG_EDGE = 1600;
     public const THUMB_EDGE = 400;
     public const NOT_A_PHOTO = 'Bitte ein Foto im Format JPG oder PNG wählen.';
-    public const TOO_BIG = 'Das Foto ist zu groß (höchstens 15 MB und 25 Megapixel).';
+    public const PER_DAY = 40;
+    public const TOO_OFTEN = 'Sie haben heute schon sehr viele Fotos hochgeladen. Bitte versuchen Sie es morgen wieder.';
     public const TOO_MANY = 'Ein Beitrag darf höchstens 10 Fotos haben.';
     private const DENY = "<IfModule mod_authz_core.c>\n  Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n  Order allow,deny\n  Deny from all\n</IfModule>\n";
 
     private App $app;
     public function __construct(App $app) { $this->app = $app; }
+
+    /** The biggest photo that really arrives: our limit or what php.ini lets through. 0 there means no limit. */
+    public static function limit(string $uploadMax, string $postMax): int {
+        $limits = [self::MAX_BYTES];
+        if (Request::iniBytes($uploadMax) > 0) $limits[] = Request::iniBytes($uploadMax);
+        // the rest of the form needs room too
+        if (Request::iniBytes($postMax) > 0) $limits[] = Request::iniBytes($postMax) - 65536;
+        return max(0, min($limits));
+    }
+
+    public static function maxBytes(): int { return self::limit((string) ini_get('upload_max_filesize'), (string) ini_get('post_max_size')); }
+
+    public static function tooBig(int $limit): string {
+        return 'Das Foto ist zu groß (höchstens ' . (int) floor($limit / 1048576) . ' MB und 25 Megapixel).';
+    }
+
+    /** Counts every attempt, so that removing photos does not make room for endless processing. */
+    private function allowedToday(int $memberId): bool {
+        return $this->app->db->transaction(function () use ($memberId): bool {
+            $limits = [[$this->app->rateLimit->bucket('photo', (string) $memberId), self::PER_DAY, 86400]];
+            if (!$this->app->rateLimit->isFree($limits)) return false;
+            $this->app->rateLimit->record($limits);
+            return true;
+        });
+    }
 
     public function dir(): string { return dirname($this->app->config->dbPath()) . '/.ht-edg-media'; }
 
@@ -85,8 +111,9 @@ final class Media {
     /** Processes and stores a photo for a post. Returns what is wrong, or null. */
     public function add(int $postId, int $by, string $bytes): ?string {
         if ($this->count($postId) >= self::MAX_PER_POST) return self::TOO_MANY;
+        if (!$this->allowedToday($by)) return self::TOO_OFTEN;
         $decoded = Images::decode($bytes, self::MAX_BYTES, self::MAX_PIXELS);
-        if ($decoded['error'] !== null) return $decoded['error'] === 'size' ? self::TOO_BIG : self::NOT_A_PHOTO;
+        if ($decoded['error'] !== null) return $decoded['error'] === 'size' ? self::tooBig(self::maxBytes()) : self::NOT_A_PHOTO;
         $large = Images::fit($decoded['image'], self::LONG_EDGE);
         $images = [false => Images::jpeg($large), true => Images::jpeg(Images::fit($large, self::THUMB_EDGE))];
 
@@ -121,7 +148,7 @@ final class Media {
         if (!is_file("$dir/.htaccess") && file_put_contents("$dir/.htaccess", self::DENY) === false) throw new \RuntimeException('media: folder not protected');
     }
 
-    private function removeFiles(array $media): void {
+    public function removeFiles(array $media): void {
         foreach ([false, true] as $thumb) {
             if (is_file($this->path($media, $thumb))) unlink($this->path($media, $thumb));
         }
@@ -138,7 +165,17 @@ final class Media {
         }
     }
 
-    public function detach(int $postId, int $mediaId): void {
-        $this->app->db->exec('DELETE FROM post_media WHERE post_id = ? AND media_id = ?', [$postId, $mediaId]);
+    /**
+     * Takes a photo off a post and deletes it when no other post uses it: whoever removes a photo,
+     * for instance after a consent was withdrawn, expects it to be gone. Call inside a transaction.
+     * @return ?array the deleted photo; its files go with removeFiles() after the commit
+     */
+    public function detach(int $postId, int $mediaId): ?array {
+        $db = $this->app->db;
+        if ($db->exec('DELETE FROM post_media WHERE post_id = ? AND media_id = ?', [$postId, $mediaId]) !== 1) return null;
+        if ($db->value('SELECT 1 FROM post_media WHERE media_id = ? LIMIT 1', [$mediaId])) return null;
+        $media = $db->one('SELECT * FROM media WHERE id = ?', [$mediaId]);
+        $db->exec('DELETE FROM media WHERE id = ?', [$mediaId]);
+        return $media;
     }
 }

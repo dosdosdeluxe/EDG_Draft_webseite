@@ -44,9 +44,12 @@ final class Posts {
     public function rejectionMail(array $post, string $reason): ?int {
         $author = $this->app->members->find((int) $post['author_id']);
         if (!$author || $author['status'] === 'ausgetreten') return null;
+        $author['organizes'] = $this->app->tournaments->organizerWindowOpen((int) $author['id'], $this->app->now());
+        $next = Permissions::allows($author, 'posts.write') ? 'Sie können ihn ändern und erneut einreichen: '
+            : 'Ändern können Sie ihn nicht mehr, weil Ihre Zeit als Veranstalter vorbei ist. Bitte wenden Sie sich an die Redaktion. Ihre Beiträge sehen Sie hier: ';
         return $this->app->mailer->queue('post_rejected', (int) $author['id'], $author['email'], 'Ihr Beitrag wurde nicht freigegeben',
             "Guten Tag {$author['first_name']},\n\nIhr Beitrag „{$post['title']}“ wurde nicht freigegeben.\n\nBegründung:\n$reason\n\n"
-            . 'Sie können ihn ändern und erneut einreichen: ' . $this->app->config->baseUrl() . "?r=posts\n");
+            . $next . $this->app->config->baseUrl() . "?r=posts\n");
     }
 
     /** Runs on every form sent: tells editors about posts that have waited for 48 hours, once per post. No cron needed. */

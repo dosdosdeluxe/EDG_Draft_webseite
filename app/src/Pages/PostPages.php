@@ -8,6 +8,7 @@ final class PostPages {
     private const DONE = ['gespeichert' => 'Gespeichert.', 'eingereicht' => 'Ihr Beitrag wartet jetzt auf die Freigabe.',
         'veroeffentlicht' => 'Der Beitrag ist veröffentlicht.', 'abgelehnt' => 'Der Beitrag wurde abgelehnt.', 'offline' => 'Der Beitrag ist nicht mehr öffentlich.'];
     private const INCOMPLETE = 'Bitte bei jedem Foto eine Bildbeschreibung angeben und das Einverständnis bestätigen.';
+    private const CONFLICT = 'Der Beitrag wurde inzwischen geändert. Nichts ist gespeichert. Unten steht der gespeicherte Stand, im Formular Ihr Text. Wenn Sie jetzt speichern, ersetzt Ihr Text den gespeicherten.';
     private const CHANGED = 'Der Beitrag wurde inzwischen geändert. Bitte prüfen Sie den aktuellen Stand.';
 
     private static function target(Context $c): ?array {
@@ -41,7 +42,7 @@ final class PostPages {
             'tournament_id' => (string) $post['tournament_id'], 'version' => (int) $post['version']];
     }
 
-    private static function form(Context $c, ?array $post, array $f, array $errors = [], int $status = 200, array $typed = []): Response {
+    private static function form(Context $c, ?array $post, array $f, array $errors = [], int $status = 200, array $typed = [], ?array $stored = null): Response {
         $choices = $c->app->posts->tournamentChoices($c->member);
         // a stored tournament stays selectable even when its window is over
         if ($post && $post['tournament_id'] !== null && !in_array($post['tournament_id'], array_column($choices, 'id'))) {
@@ -55,6 +56,7 @@ final class PostPages {
         }
         unset($photo);
         return $c->page('post-edit', $post ? 'Beitrag bearbeiten' : 'Beitrag schreiben', [
+            'stored' => $stored, 'maxMb' => (int) floor(Media::maxBytes() / 1048576),
             'photos' => $photos, 'uploadPossible' => $c->app->photosSupported() && count($photos) < Media::MAX_PER_POST,
             'photosSupported' => $c->app->photosSupported(),
             'post' => $post, 'f' => $f, 'errors' => $errors, 'tournaments' => $choices,
@@ -82,7 +84,9 @@ final class PostPages {
         $post = null;
         if ($c->request->param('id') !== '') {
             $post = self::target($c);
-            if (!$post || !Posts::mayEdit($c->member, $post)) return self::notFound($c);
+            if (!$post) return self::notFound($c);
+            // e.g. handed in from another window meanwhile: what was typed must not vanish
+            if (!Posts::mayEdit($c->member, $post)) return self::locked($c);
         }
         $action = $c->request->input('aktion');
         $remove = preg_match('/^foto-entfernen-([1-9]\d{0,9})$/', $action, $match) ? (int) $match[1] : null;
@@ -115,7 +119,8 @@ final class PostPages {
         if ($errors) return self::form($c, $post, $f, array_unique($errors), 422, $typed);
 
         $incomplete = false;
-        $id = $c->app->db->transaction(function () use ($c, $post, $f, $action, $remove, $typed, &$incomplete) {
+        $removed = null;
+        $id = $c->app->db->transaction(function () use ($c, $post, $f, $action, $remove, $typed, &$incomplete, &$removed) {
             $posts = $c->app->posts;
             $id = $post ? (int) $post['id'] : null;
             // the status is only moved from what the person saw, so check it before anything is written
@@ -125,7 +130,7 @@ final class PostPages {
             $id = $posts->save($id, $f['version'], $c->member, $f);
             if ($id === 'stale') return null;
             foreach ($typed as $mediaId => $fields) $c->app->media->describe($mediaId, $fields['alt'], $fields['consent'], (int) $c->member['id']);
-            if ($remove !== null) $c->app->media->detach($id, $remove);
+            if ($remove !== null) $removed = $c->app->media->detach($id, $remove);
             // what was typed stays saved, only the step to the next stage waits for the photos
             if (in_array($action, ['einreichen', 'veroeffentlichen'], true) && $c->app->media->incomplete($id) > 0) {
                 $incomplete = true;
@@ -139,7 +144,11 @@ final class PostPages {
             }
             return $id;
         });
-        if ($id === null) return self::show($c, $c->app->posts->find((int) $post['id']), [self::CHANGED], 409);
+        if ($removed !== null) {
+            $c->app->media->removeFiles($removed);
+            $c->app->audit->log('media_delete', (int) $c->member['id'], null, "Foto {$removed['id']}");
+        }
+        if ($id === null) return self::conflict($c, (int) $post['id'], $f, $typed);
         if ($incomplete) return self::reopen($c, $id, self::INCOMPLETE);
         if ($c->request->input('aktion') === 'foto') {
             $problem = self::upload($c, $id);
@@ -151,6 +160,24 @@ final class PostPages {
         return Response::redirect("?r=post-edit&id=$id&ok=1");
     }
 
+    /**
+     * Somebody saved in between. The form keeps what was typed and shows the stored text next to it;
+     * it carries the new version, so saving again overwrites knowingly.
+     */
+    private static function conflict(Context $c, int $id, array $f, array $typed): Response {
+        $stored = $c->app->posts->find($id);
+        if (!Posts::mayEdit($c->member, $stored)) return self::locked($c);
+        $f['version'] = (int) $stored['version'];
+        return self::form($c, $stored, $f, [self::CONFLICT], 409, $typed, $stored);
+    }
+
+    /** The post can no longer be changed by this person: show the typed text for copying. */
+    private static function locked(Context $c): Response {
+        return $c->page('post-locked', 'Nicht gespeichert', [
+            'title' => $c->request->input('title'), 'body' => $c->request->input('body'),
+        ], 409);
+    }
+
     /** The form again for a post that is already saved, so that sending it twice creates nothing new. */
     private static function reopen(Context $c, int $id, string $problem): Response {
         $post = $c->app->posts->find($id);
@@ -160,7 +187,7 @@ final class PostPages {
 
     private static function upload(Context $c, int $postId): ?string {
         if (!$c->app->photosSupported()) return 'Fotos kann dieser Server gerade nicht verarbeiten. Ihr Text ist gespeichert.';
-        if ($c->request->fileTooBig('foto', Media::MAX_BYTES)) return Media::TOO_BIG;
+        if ($c->request->fileTooBig('foto', Media::MAX_BYTES)) return Media::tooBig(Media::maxBytes());
         $bytes = $c->request->fileContents('foto', Media::MAX_BYTES);
         if ($bytes === null || $bytes === '') return 'Bitte ein Foto auswählen.';
         return $c->app->media->add($postId, (int) $c->member['id'], $bytes);
