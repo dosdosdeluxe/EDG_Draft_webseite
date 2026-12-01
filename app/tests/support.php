@@ -116,6 +116,11 @@ final class Browser {
         $files = [$field => ['name' => 'mitglieder.csv', 'tmp_name' => $path, 'size' => strlen($content), 'error' => UPLOAD_ERR_OK]];
         try { return $this->send('POST', $route, [], $fields, $files); } finally { @unlink($path); }
     }
+    /** An upload that PHP already refused, e.g. over upload_max_filesize. */
+    public function uploadFailed(string $route, string $field, int $error): Response {
+        $files = [$field => ['name' => 'gross.jpg', 'tmp_name' => '', 'size' => 0, 'error' => $error]];
+        return $this->send('POST', $route, [], ['csrf' => $this->csrf], $files);
+    }
     private function send(string $method, string $route, array $query, array $post, array $files = []): Response {
         $server = array_filter($this->server, fn ($v) => $v !== null);
         $res = (new Router($this->w->app))->handle(new Request($method, $route, $query, $post, $this->cookies, $server, $files));

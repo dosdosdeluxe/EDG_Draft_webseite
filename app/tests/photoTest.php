@@ -100,3 +100,69 @@ test('without GD or EXIF there is no upload', function () {
     lacks('name="foto"', $b->get('profile')->body);
     same(404, uploadPhoto($b, jpegWithExif(30, 30, 1))->status);
 });
+
+/** From the review: the PHP header reader sees 16 x 16, the JPEG decoder the large size. */
+function lyingJpeg(int $width, int $height): string {
+    $img = imagecreatetruecolor(16, 16);
+    imagefill($img, 0, 0, imagecolorallocate($img, 200, 30, 30));
+    ob_start(); imagejpeg($img, null, 90); $j = ob_get_clean();
+    $sof = null; $rest = ''; $i = 2;
+    while ($i < strlen($j)) {
+        $m = ord($j[$i + 1]);
+        if ($m === 0xDA) { $rest .= substr($j, $i); break; }
+        $len = unpack('n', substr($j, $i + 2, 2))[1];
+        $s = substr($j, $i, $len + 2);
+        if ($m === 0xC0) $sof = $s; elseif ($m !== 0xE0) $rest .= $s;
+        $i += $len + 2;
+    }
+    $big = substr($sof, 0, 5) . pack('nn', $height, $width) . substr($sof, 9);
+    $decoy = substr($sof, 0, 5) . pack('nn', 16, 16) . substr($sof, 9);
+    return "\xFF\xD8\xFF\xD0" . pack('n', strlen($big) + 6) . $big . "\xFF\xFE" . pack('n', strlen($decoy) + 2) . $decoy . $rest;
+}
+
+test('review: a JPEG whose header lies about its size is refused before decoding', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(MEMBER);
+    $res = uploadPhoto($b, lyingJpeg(600, 400));
+    same(422, $res->status);
+    contains('Bitte ein Foto im Format JPG oder PNG wählen.', $res->body);
+    same(0, (int) $w->value('SELECT COUNT(*) FROM member_avatars'));
+});
+
+test('review: uploads refused by the server limits say too big', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(BOARD);
+    $b->refreshCsrf();
+    $res = $b->uploadFailed('profile-photo', 'foto', UPLOAD_ERR_INI_SIZE);
+    same(422, $res->status);
+    contains('Das Foto ist zu groß (höchstens 5 MB und 25 Megapixel).', $res->body);
+    $b->get('members-import');
+    $res = $b->uploadFailed('members-import', 'datei', UPLOAD_ERR_FORM_SIZE);
+    same(422, $res->status);
+    contains('Die Datei ist zu groß (höchstens 1 MB und 2000 Zeilen).', $res->body);
+    $server = ['REMOTE_USER' => 'dev', 'REMOTE_ADDR' => '10.0.0.1', 'HTTP_ORIGIN' => 'http://127.0.0.1:8081', 'CONTENT_LENGTH' => '99999999999'];
+    $res = (new Edg\Router($w->app))->handle(new Edg\Request('POST', 'profile-photo', [], [], $b->cookies, $server));
+    same(413, $res->status);
+    contains('Die Datei ist zu groß für den Server.', $res->body);
+});
+
+test('review: the export made by an admin does not contain the photo of the member', function () {
+    $w = new World();
+    uploadPhoto($w->browser()->loginAs(MEMBER), jpegWithExif(30, 30, 1));
+    $admin = $w->browser()->loginAs(ADMIN);
+    $admin->get('member', ['id' => $w->member(MEMBER)['id']]);
+    $html = $admin->post('member-export', [], ['id' => $w->member(MEMBER)['id']])->body;
+    lacks('data:image/jpeg', $html);
+    contains('Ein eigenes Foto ist gespeichert. Es steht nur im Export, den das Mitglied selbst herunterlädt.', $html);
+});
+
+test('review: the photo is not kept in the browser cache and uploads are limited', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(MEMBER);
+    uploadPhoto($b, jpegWithExif(30, 30, 1));
+    contains('no-store', $b->get('avatar')->headers['Cache-Control']);
+    for ($i = 0; $i < 9; $i++) uploadPhoto($b, jpegWithExif(30, 30, 1));
+    $res = uploadPhoto($b, jpegWithExif(30, 30, 1));
+    same(429, $res->status);
+    contains('Zu viele Fotos in kurzer Zeit. Bitte versuchen Sie es in einer Stunde noch einmal.', $res->body);
+});

@@ -20,7 +20,9 @@ try {
     $method = $_SERVER['REQUEST_METHOD'] === 'HEAD' ? 'GET' : $_SERVER['REQUEST_METHOD'];
     $route = $_GET['r'] ?? 'home';
     // only files that really came with this request
-    $files = array_filter($_FILES, fn ($f) => is_array($f) && is_string($f['tmp_name'] ?? null) && is_uploaded_file($f['tmp_name']));
+    // failed uploads keep their error code (too big), the others must really have come with this request
+    $files = array_filter($_FILES, fn ($f) => is_array($f) && is_int($f['error'] ?? null)
+        && ($f['error'] !== UPLOAD_ERR_OK || (is_string($f['tmp_name'] ?? null) && is_uploaded_file($f['tmp_name']))));
     $response = (new Edg\Router($app))->handle(new Edg\Request(
         $method, is_string($route) ? $route : '', $_GET, $_POST, $_COOKIE, $_SERVER + ['SAPI' => PHP_SAPI], $files
     ));

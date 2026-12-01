@@ -32,6 +32,17 @@ final class Request {
         $bytes = file_get_contents($f['tmp_name'], false, null, 0, $max + 1);
         return is_string($bytes) && strlen($bytes) <= $max ? $bytes : null;
     }
+    /** True if PHP refused the upload because of its size limits, or it is bigger than $max. */
+    public function fileTooBig(string $name, int $max): bool {
+        $f = $this->files[$name] ?? null;
+        return is_array($f) && (in_array($f['error'] ?? null, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) || (int) ($f['size'] ?? 0) > $max);
+    }
+    /** "8M" and the like from php.ini, in bytes. */
+    public static function iniBytes(string $value): int {
+        $n = (int) $value;
+        $unit = strtolower(substr(trim($value), -1));
+        return $unit === 'g' ? $n << 30 : ($unit === 'm' ? $n << 20 : ($unit === 'k' ? $n << 10 : $n));
+    }
     /** A list field like roles[]; anything but strings is dropped. */
     public function inputList(string $name): array {
         $value = $this->post[$name] ?? [];

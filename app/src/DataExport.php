@@ -72,8 +72,10 @@ final class DataExport {
         // logged first, so that the file names its own creation
         $c->app->audit->log('data_export', (int) $c->member['id'], $memberId);
         $photo = $c->app->avatars->photo($memberId);
+        // nobody gets the picture of someone else, not even through the admin's export
+        $own = $memberId === (int) $c->member['id'];
         $body = View::partial('export', ['sections' => self::collect($c->app, $memberId), 'date' => localDate($c->app->now()),
-            'photo' => $photo === null ? null : base64_encode($photo)]);
+            'photo' => $photo !== null && $own ? base64_encode($photo) : null, 'photoWithheld' => $photo !== null && !$own]);
         return new Response(200, $body, [
             'Content-Type' => 'text/html; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="meine-daten-' . $c->app->today() . '.html"',

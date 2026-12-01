@@ -119,6 +119,11 @@ img, svg, video { max-width: 100%; height: auto; display: block; }
   outline-offset: 2px;
   border-radius: 4px;
 }
+/* On a dark background the blue ring disappears (below 3:1, WCAG 1.4.11). */
+:root[data-theme="dark"] :focus-visible { outline-color: var(--gold-lt); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) :focus-visible { outline-color: var(--gold-lt); }
+}
 .topnav :focus-visible,
 .tabbar :focus-visible,
 .hero :focus-visible,

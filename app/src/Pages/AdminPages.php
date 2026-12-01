@@ -33,7 +33,7 @@ final class AdminPages {
     public static function importUpload(Context $c): Response {
         $bytes = $c->request->fileContents('datei', MemberImport::MAX_BYTES);
         $parsed = $bytes === null
-            ? ['error' => isset($c->request->files['datei']) && ($c->request->files['datei']['size'] ?? 0) > MemberImport::MAX_BYTES
+            ? ['error' => $c->request->fileTooBig('datei', MemberImport::MAX_BYTES)
                 ? 'Die Datei ist zu groß (höchstens 1 MB und 2000 Zeilen).' : 'Bitte eine CSV-Datei auswählen.', 'rows' => []]
             : MemberImport::parse($bytes, $c->app->today());
         if ($parsed['error'] !== null) return self::importView($c, ['error' => $parsed['error']], 422);

@@ -244,6 +244,17 @@ test('motif names are not cut off on narrow phones', async () => {
   }
 });
 
+test('review: the focus ring is visible in the dark scheme', async () => {
+  const kontext = await browser.newContext({ colorScheme: 'dark' });
+  const seite = await kontext.newPage();
+  await seite.goto(`${app.url}?r=login`);
+  await seite.keyboard.press('Tab');
+  await seite.locator('#email').focus();
+  const farbe = await seite.locator('#email').evaluate((el) => getComputedStyle(el).outlineColor);
+  assert.equal(farbe, 'rgb(245, 197, 24)', 'Fokusring im Dunkelmodus in Gold');
+  await kontext.close();
+});
+
 test('with mail switched off there is no mailbox', async () => {
   const aus = mkdtempSync(join(PROJECT, 'build', 'daten-'));
   await app.close();

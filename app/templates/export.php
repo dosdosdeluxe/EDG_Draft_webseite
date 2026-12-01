@@ -29,6 +29,10 @@
 </table>
 </div>
 <?php endforeach ?>
+<?php if ($photoWithheld): ?>
+<h2>Foto</h2>
+<p>Ein eigenes Foto ist gespeichert. Es steht nur im Export, den das Mitglied selbst herunterlädt.</p>
+<?php endif ?>
 <?php if ($photo !== null): ?>
 <h2>Ihr Foto</h2>
 <img src="data:image/jpeg;base64,<?= e($photo) ?>" alt="Ihr Avatar-Foto" width="256" height="256">

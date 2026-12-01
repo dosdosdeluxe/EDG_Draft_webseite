@@ -105,6 +105,11 @@ final class Router {
         $c->preToken = $c->readCookie('pre');
         $c->member = $this->app->sessions->member($c->readCookie('session'));
 
+        // over post_max_size PHP drops the whole form; without this the answer would be "form expired"
+        if ($c->request->method === 'POST' && $c->request->post === [] && $c->request->files === []
+            && (int) $c->request->serverValue('CONTENT_LENGTH') > Request::iniBytes((string) ini_get('post_max_size'))) {
+            return $c->message(413, 'Datei zu groß', 'Die Datei ist zu groß für den Server. Bitte wählen Sie eine kleinere.');
+        }
         $route = $this->routes["{$c->request->method} {$c->request->route}"] ?? null;
         if ($route === null) return $c->message(404, 'Seite nicht gefunden', 'Diese Seite gibt es nicht.');
         [$right, $handler] = $route;
