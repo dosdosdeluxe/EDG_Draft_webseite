@@ -93,3 +93,41 @@ test('a reminder nobody triggered in time is shown as missed', function () {
     contains('Erinnerung verpasst', $page);
     same(0, kindCount($w, 'tournament_reminder'));
 });
+
+test('review: a reminder is not used up while nobody can receive it yet', function () {
+    $w = new World();
+    $t = newTournament($w, ['play_date' => '2026-12-10', 'deadline_on' => '2026-12-02']);
+    inviteAllTo($w, $t);          // the same form would trigger the reminder check before anyone is invited
+    same(null, $w->value('SELECT reminded_at FROM tournaments WHERE id = ?', [$t]));
+    $res = remindNow($w, $t);     // invited less than a day ago
+    same(422, $res->status);
+    contains('Es gibt noch niemanden zum Erinnern.', $res->body);
+    same(null, $w->value('SELECT reminded_at FROM tournaments WHERE id = ?', [$t]));
+    $w->wait(86400 + 60);
+    $w->browser()->requestReset(MEMBER);
+    yes(kindCount($w, 'tournament_reminder') > 0, 'reminder goes out once someone can receive it');
+});
+
+test('review: a failing reminder never blocks forms like the login', function () {
+    $w = new World();
+    $t = newTournament($w);
+    inviteAllTo($w, $t);
+    waitUntil($w, '2027-04-08 09:00:00');
+    $w->app->db->exec('UPDATE entries SET invited_at = 0');
+    $w->app->db->exec('CREATE TRIGGER broken BEFORE INSERT ON outbox WHEN NEW.kind = \'tournament_reminder\' BEGIN SELECT RAISE(ABORT, \'kaputt\'); END');
+    $w->givePassword(MEMBER);
+    same('?r=home', location($w->browser()->login(MEMBER)));
+});
+
+test('review: pressing "remind now" when the reminder is just due counts as success', function () {
+    $w = new World();
+    $t = newTournament($w);
+    inviteAllTo($w, $t);
+    $w->app->db->exec('UPDATE entries SET invited_at = 0');
+    $captain = $w->browser()->loginAs(CAPTAIN);
+    waitUntil($w, '2027-04-08 09:00:00');
+    $captain = $w->browser()->loginAs(CAPTAIN);
+    $w->app->db->exec('UPDATE tournaments SET reminded_at = NULL WHERE id = ?', [$t]);
+    $captain->get('tournament', ['id' => $t]);
+    same("?r=tournament&id=$t&ok=1", location($captain->post('tournament-remind', [], ['id' => $t])));
+});

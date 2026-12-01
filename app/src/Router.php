@@ -125,7 +125,13 @@ final class Router {
             if ($c->member) $this->app->sessions->touch($c->member);
             $this->app->imports->purgeExpired();
             // reminders without cron: any form sent sends the ones that are due
-            $due = $this->app->entries->sendDueReminders();
+            // a failure must never block a form (login!); the manual button does its own sending
+            try {
+                $due = $c->request->route === 'tournament-remind' ? [] : $this->app->entries->sendDueReminders();
+            } catch (\Throwable $e) {
+                error_log('edg reminders: ' . $e->getMessage());
+                $due = [];
+            }
         } else {
             $this->app->db->queryOnly(true);
         }

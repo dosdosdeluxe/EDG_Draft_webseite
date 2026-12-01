@@ -89,7 +89,7 @@ final class Entries {
         $mails = [];
         while ((int) $db->value("SELECT COUNT(*) FROM entries WHERE tournament_id = ? AND state = 'platz'", [$tournamentId]) < (int) $t['capacity']) {
             $next = $db->one("SELECT e.member_id, m.* FROM entries e JOIN members m ON m.id = e.member_id
-                WHERE e.tournament_id = ? AND e.state = 'warteliste' ORDER BY e.seq LIMIT 1", [$tournamentId]);
+                WHERE e.tournament_id = ? AND e.state = 'warteliste' AND m.status = 'aktiv' ORDER BY e.seq LIMIT 1", [$tournamentId]);
             if (!$next) break;
             $db->exec("UPDATE entries SET state = 'platz', promoted_at = ? WHERE tournament_id = ? AND member_id = ?", [$this->app->now(), $tournamentId, $next['member_id']]);
             $mails[] = $this->mail($t, $next, 'tournament_promoted', 'Sie haben einen Platz: ' . self::when($t),
@@ -103,18 +103,19 @@ final class Entries {
     public function memberLeft(int $memberId): array {
         $mails = [];
         foreach ($this->app->db->all("SELECT e.tournament_id FROM entries e JOIN tournaments t ON t.id = e.tournament_id
-            WHERE e.member_id = ? AND e.state IN ('platz', 'warteliste') AND t.play_date >= ?", [$memberId, $this->app->today()]) as $e) {
+            WHERE e.member_id = ? AND e.state IN ('platz', 'warteliste') AND COALESCE(t.end_date, t.play_date) >= ?", [$memberId, $this->app->today()]) as $e) {
             $this->app->db->exec("UPDATE entries SET state = 'abgesagt', seq = NULL WHERE tournament_id = ? AND member_id = ?", [$e['tournament_id'], $memberId]);
             $mails = array_merge($mails, $this->fillFromWaitlist((int) $e['tournament_id']));
         }
         return $mails;
     }
 
-    /** @return array<int,int|null> mails to deliver */
+    /** @return array{error:?string,mails:array} */
     public function cancelTournament(int $tournamentId, int $by): array {
         return $this->app->db->transaction(function () use ($tournamentId, $by) {
             $t = $this->app->tournaments->find($tournamentId);
-            if (!$t || $t['status'] === 'abgesagt') return [];
+            if (!$t || $t['status'] === 'abgesagt') return ['error' => null, 'mails' => []];
+            if ($this->app->today() > ($t['end_date'] ?? $t['play_date'])) return ['error' => 'Ein gespieltes Turnier lässt sich nicht absagen.', 'mails' => []];
             $this->app->db->exec("UPDATE tournaments SET status = 'abgesagt', version = version + 1 WHERE id = ?", [$tournamentId]);
             $mails = [];
             foreach ($this->app->db->all("SELECT m.* FROM entries e JOIN members m ON m.id = e.member_id
@@ -123,7 +124,7 @@ final class Entries {
                     self::when($t) . " ist abgesagt. Ihre Anmeldung ist damit erledigt.\n");
             }
             $this->app->audit->log('tournament_cancel', $by, null, $t['name']);
-            return $mails;
+            return ['error' => null, 'mails' => $mails];
         });
     }
 
@@ -167,9 +168,13 @@ final class Entries {
 
     /** Sends the reminder of one tournament exactly once; the UPDATE lets only one request win. Inside a transaction. */
     private function sendReminder(array $t): array {
-        if ($this->app->db->exec('UPDATE tournaments SET reminded_at = ? WHERE id = ? AND reminded_at IS NULL', [$this->app->now(), $t['id']]) !== 1) return [];
+        // not used up while nobody can receive it, e.g. before the invitation or on its day
+        $recipients = $this->remindRecipients((int) $t['id']);
+        if (!$recipients) return [];
+        // the conditions are checked again: the tournament may have changed since it was read
+        if ($this->app->db->exec("UPDATE tournaments SET reminded_at = ? WHERE id = ? AND reminded_at IS NULL AND status = 'offen' AND remind = 1", [$this->app->now(), $t['id']]) !== 1) return [];
         $mails = [];
-        foreach ($this->remindRecipients((int) $t['id']) as $m) {
+        foreach ($recipients as $m) {
             $mails[] = $this->mail($t, $m, 'tournament_reminder', 'Erinnerung: Anmeldung für ' . $t['name'] . ' bis ' . germanDate($t['deadline_on']),
                 'die Anmeldung für ' . self::when($t) . ' läuft noch bis ' . germanDate($t['deadline_on']) . ".\nAnmelden: "
                 . $this->app->config->baseUrl() . "?r=my-tournaments\n" . $this->footer($m));
@@ -199,6 +204,10 @@ final class Entries {
             $t = $this->app->tournaments->find($tournamentId);
             if (!$t || $t['status'] !== 'offen' || $this->app->today() > $t['deadline_on']) return ['error' => 'Erinnern geht nur bei einem offenen Turnier vor dem Anmeldeschluss.', 'mails' => []];
             if ($t['reminded_at'] !== null) return ['error' => 'Die Erinnerung ist schon verschickt.', 'mails' => []];
+            if (!$t['remind']) return ['error' => 'Für dieses Turnier ist keine Erinnerung vorgesehen.', 'mails' => []];
+            if (!$this->remindRecipients($tournamentId)) {
+                return ['error' => 'Es gibt noch niemanden zum Erinnern. Erinnert werden Eingeladene ohne Antwort, die vor mindestens einem Tag eingeladen wurden.', 'mails' => []];
+            }
             return ['error' => null, 'mails' => $this->sendReminder($t)];
         });
     }

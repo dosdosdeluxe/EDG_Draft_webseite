@@ -1,6 +1,7 @@
 <?php namespace Edg; defined('EDG_APP') || exit;
 $id = (int) $t['id'];
 $cancelled = $t['status'] === 'abgesagt';
+$played = $today > ($t['end_date'] ?? $t['play_date']);
 $counts = array_count_values(array_column($entries, 'state'));
 ?>
 <section class="section"><div class="wrap">
@@ -39,12 +40,16 @@ $counts = array_count_values(array_column($entries, 'state'));
   <?php if (!$entries): ?><p>Noch keine Anmeldungen.</p><?php else: ?>
   <div class="table-scroll" role="region" tabindex="0" aria-label="Anmeldungen, seitlich scrollbar">
     <table class="app-tabelle">
-      <thead><tr><th scope="col">Name</th><th scope="col">Stand</th><th scope="col">Angemeldet am</th></tr></thead>
+      <thead><tr><th scope="col">Name</th><th scope="col">Stand</th><th scope="col">Angemeldet am</th><th scope="col">Abmelden</th></tr></thead>
       <tbody>
       <?php foreach ($entries as $en): ?>
         <tr data-entry="<?= (int) $en['member_id'] ?>"><td><?= e($en['last_name']) ?>, <?= e($en['first_name']) ?></td>
           <td><?= e(Entries::STATE[$en['state']]) ?><?= $en['state'] === 'warteliste' ? ' (Nummer ' . (int) $en['seq'] . ')' : '' ?></td>
-          <td><?= $en['registered_at'] ? e(localDate((int) $en['registered_at'], 'd.m.Y, H:i')) . ' Uhr' : '–' ?></td></tr>
+          <td><?= $en['registered_at'] ? e(localDate((int) $en['registered_at'], 'd.m.Y, H:i')) . ' Uhr' : '–' ?></td>
+          <td><?php if (!$cancelled && !$played && in_array($en['state'], ['platz', 'warteliste'], true)): ?>
+            <form method="post" action="?r=tournament-entry-remove&amp;id=<?= $id ?>"><?= $csrfField ?><input type="hidden" name="member" value="<?= (int) $en['member_id'] ?>">
+              <button class="btn btn--ghost" type="submit">Entfernen<span class="sr-only">: <?= e($en['last_name']) ?></span></button></form>
+          <?php else: ?>–<?php endif ?></td></tr>
       <?php endforeach ?>
       </tbody>
     </table>
@@ -76,11 +81,13 @@ $counts = array_count_values(array_column($entries, 'state'));
     <button class="btn btn--ghost" type="submit">Hinzufügen</button>
   </form>
 
+  <?php if (!$played): ?>
   <h2 class="app-zwischen">Turnier absagen</h2>
   <form method="post" action="?r=tournament-cancel&amp;id=<?= $id ?>" class="app-knoepfe">
     <?= $csrfField ?>
     <p>Alle mit Platz oder auf der Warteliste bekommen eine Nachricht. Das lässt sich nicht rückgängig machen.</p>
     <button class="btn btn--ghost" type="submit">Turnier absagen</button>
   </form>
+  <?php endif ?>
   <?php endif ?>
 </div></section>

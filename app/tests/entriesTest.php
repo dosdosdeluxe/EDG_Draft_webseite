@@ -136,3 +136,57 @@ test('the member page shows the own state and the export lists registrations', f
     contains('<td>Holy Mountain</td>', $html);
     contains('<td>Platz</td>', $html);
 });
+
+test('review: the captain removes a registration with a button on the tournament page', function () {
+    $w = new World();
+    $t = newTournament($w);
+    joinTournament($w->browser()->loginAs(MEMBER), $t);
+    $page = $w->browser()->loginAs(CAPTAIN)->get('tournament', ['id' => $t])->body;
+    contains('action="?r=tournament-entry-remove&amp;id=' . $t . '"', $page);
+    contains('Entfernen<span class="sr-only">: Berger', $page);
+});
+
+test('review: an organizer who left the club loses the window and can be removed', function () {
+    $w = new World();
+    $t = newTournament($w);
+    $member = (int) $w->member(MEMBER)['id'];
+    $w->app->tournaments->setOrganizer($t, $member, true);
+    $w->app->db->exec("UPDATE members SET status = 'ausgetreten' WHERE id = ?", [$member]);
+    same(false, $w->app->tournaments->organizerWindowOpen($member, berlin('2027-04-17 12:00:00')));
+    $b = $w->browser()->loginAs(CAPTAIN);
+    $b->get('tournament', ['id' => $t]);
+    same(302, $b->post('tournament-organizers', ['member' => (string) $member, 'action' => 'remove'], ['id' => $t])->status);
+    same(0, (int) $w->value('SELECT COUNT(*) FROM tournament_organizers'));
+});
+
+test('review: a dormant member on the waiting list is skipped, not moved up', function () {
+    $w = new World();
+    $t = newTournament($w, ['capacity' => '1']);
+    $first = $w->browser()->loginAs(MEMBER);
+    joinTournament($first, $t);
+    joinTournament($w->browser()->loginAs(MEMBER2), $t);
+    joinTournament($w->browser()->loginAs(EDITOR), $t);
+    $w->app->db->exec("UPDATE members SET status = 'ruhend' WHERE email = ?", [MEMBER2]);
+    leaveTournament($first, $t);
+    same(['warteliste', 'platz'], [stateOf($w, $t, MEMBER2), stateOf($w, $t, EDITOR)]);
+});
+
+test('review: leaving during a tournament of several days frees the place', function () {
+    $w = new World();
+    $t = newTournament($w, ['play_date' => '2026-11-29', 'end_date' => '2026-12-01', 'deadline_on' => '2026-11-29', 'capacity' => '2']);
+    $w->app->db->exec("INSERT INTO entries (tournament_id, member_id, state, seq, registered_at) VALUES (?, ?, 'platz', 1, 1)", [$t, $w->member(MEMBER)['id']]);
+    saveMember($w, $w->browser()->loginAs(BOARD), MEMBER, ['status' => 'ausgetreten']);
+    same('abgesagt', stateOf($w, $t, MEMBER));
+});
+
+test('review: a tournament already played cannot be cancelled', function () {
+    $w = new World();
+    $t = newTournament($w, ['play_date' => '2026-10-01', 'deadline_on' => '2026-09-25']);
+    $w->app->db->exec("INSERT INTO entries (tournament_id, member_id, state, seq, registered_at) VALUES (?, ?, 'platz', 1, 1)", [$t, $w->member(MEMBER)['id']]);
+    $b = $w->browser()->loginAs(CAPTAIN);
+    lacks('action="?r=tournament-cancel', $b->get('tournament', ['id' => $t])->body);
+    $res = $b->post('tournament-cancel', [], ['id' => $t]);
+    same(422, $res->status);
+    same('offen', $w->value('SELECT status FROM tournaments WHERE id = ?', [$t]));
+    same(0, (int) $w->value("SELECT COUNT(*) FROM outbox WHERE kind = 'tournament_cancelled'"));
+});

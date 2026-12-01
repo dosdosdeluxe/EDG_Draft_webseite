@@ -261,7 +261,8 @@ a.card:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); }
      <div class="table-scroll" role="region" tabindex="0"
           aria-label="Was in der Tabelle steht, seitlich scrollbar">
    Ohne tabindex kann der Bereich nur mit der Maus gescrollt werden. */
-.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: var(--radius); }
+/* position: relative keeps the hidden screen reader text inside the scroll area */
+.table-scroll { position: relative; overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: var(--radius); }
 
 table {
   width: 100%;

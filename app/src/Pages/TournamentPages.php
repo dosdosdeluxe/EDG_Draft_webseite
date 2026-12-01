@@ -32,6 +32,7 @@ final class TournamentPages {
             'saved' => $c->request->param('ok') === '1',
             'invited' => preg_match('/^\d{1,5}$/', $c->request->param('eingeladen')) ? (int) $c->request->param('eingeladen') : null,
             'reminder' => $c->app->entries->reminderState($t),
+            'today' => $c->app->today(),
         ], $status);
     }
 
@@ -100,7 +101,9 @@ final class TournamentPages {
     public static function cancel(Context $c): Response {
         $t = self::target($c);
         if (!$t) return self::notFound($c);
-        $mails = $c->app->entries->cancelTournament((int) $t['id'], (int) $c->member['id']);
+        $result = $c->app->entries->cancelTournament((int) $t['id'], (int) $c->member['id']);
+        if ($result['error'] !== null) return self::show($c, $t, [$result['error']], 422);
+        $mails = $result['mails'];
         $response = Response::redirect("?r=tournament&id={$t['id']}&ok=1");
         foreach (array_filter($mails) as $mail) $response->after[] = fn () => $c->app->mailer->deliver($mail);
         return $response;
@@ -183,8 +186,8 @@ final class TournamentPages {
         if (!$t) return self::notFound($c);
         $member = $c->request->input('member');
         $m = preg_match('/^[1-9]\d{0,9}$/', $member) ? $c->app->members->find((int) $member) : null;
-        if (!$m || $m['status'] === 'ausgetreten') return self::show($c, $t, ['Bitte ein Mitglied wählen.'], 422);
         $on = $c->request->input('action') === 'add';
+        if (!$m || ($on && $m['status'] === 'ausgetreten')) return self::show($c, $t, ['Bitte ein Mitglied wählen.'], 422);
         $c->app->db->transaction(function () use ($c, $t, $m, $on) {
             $c->app->tournaments->setOrganizer((int) $t['id'], (int) $m['id'], $on);
             $c->app->audit->log($on ? 'organizer_add' : 'organizer_remove', (int) $c->member['id'], (int) $m['id'], $t['name']);

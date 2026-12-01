@@ -42,7 +42,7 @@ final class Tournaments {
     public function organizerWindowOpen(int $memberId, int $now): bool {
         $tz = new \DateTimeZone('Europe/Berlin');
         foreach ($this->app->db->all("SELECT t.play_date, t.end_date FROM tournament_organizers o JOIN tournaments t ON t.id = o.tournament_id
-            WHERE o.member_id = ? AND t.status <> 'abgesagt'", [$memberId]) as $t) {
+            JOIN members m ON m.id = o.member_id WHERE o.member_id = ? AND t.status <> 'abgesagt' AND m.status <> 'ausgetreten'", [$memberId]) as $t) {
             $from = (new \DateTimeImmutable($t['play_date'] . ' 00:00:00', $tz))->modify('-' . self::ORGANIZER_DAYS . ' days')->getTimestamp();
             $until = (new \DateTimeImmutable(($t['end_date'] ?? $t['play_date']) . ' 00:00:00', $tz))->modify('+' . (self::ORGANIZER_DAYS + 1) . ' days')->getTimestamp();
             if ($now >= $from && $now < $until) return true;
