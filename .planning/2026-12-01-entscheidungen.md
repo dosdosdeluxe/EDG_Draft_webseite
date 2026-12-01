@@ -11,7 +11,7 @@ Antwort genügt in Kurzform, zum Beispiel „alles wie empfohlen“ oder „2 ne
 | 1 | Etappe 2 (Profil, Einwilligungen, Export) committen | erledigt, `a2bda43` |
 | 2 | Anmeldung mit Passwort, Einladung, Zurücksetzen, Code für Vorstand und Admin | umgesetzt und geprüft (Zweig `feat/passwort-anmeldung`) |
 | 3 | Verwaltung, Rollen, Mitglieder-Import, Nachricht an Mitglieder, Scorekarte streichen | umgesetzt (Zweig `feat/verwaltung`) |
-| 4 | Avatar und Farbprofile | Design wartet auf Freigabe: `2026-11-30-avatar-farbprofile-design.md` |
+| 4 | Avatar und Farbprofile | umgesetzt (Zweig `feat/avatar`) |
 | 5 | Turniere mit Veranstalterrechten | Entwurf: `2026-12-01-design-schritt-5-turniere.md` |
 | 6 | Beiträge und Inhalte | Entwurf: `2026-12-01-design-schritt-6-beitraege.md` |
 | 7 | Textkorrektur durch die KI | Entwurf: `2026-12-01-design-schritt-7-ki-korrektur.md` |

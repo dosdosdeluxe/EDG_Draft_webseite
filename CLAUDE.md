@@ -90,7 +90,8 @@ Fertig sind Etappe 1 (Testpostfach, Mitgliederverwaltung), Etappe 2 (Profil,
 Adressänderung, Einwilligungen, Datenexport) und die Anmeldung mit Passwort
 (Einladung, „Passwort vergessen?“, Code per Mail für Vorstand und Admin, Design in
 `.planning/2026-11-30-anmeldung-passwort-design.md`) und Schritt 3 (Verwaltung, mehrere
-Rollen, CSV-Import, Rundmail mit Abmeldelink; `.planning/2026-12-01-design-schritt-3-verwaltung.md`). **Nur erfundene Daten, nie Echtbetrieb** ohne
+Rollen, CSV-Import, Rundmail mit Abmeldelink; `.planning/2026-12-01-design-schritt-3-verwaltung.md`) und Schritt 4
+(Avatar und Farbprofile; `.planning/2026-11-30-avatar-farbprofile-design.md`). **Nur erfundene Daten, nie Echtbetrieb** ohne
 die Punkte unter "Risiken" im Plan.
 
 - Rechte stehen je Route in `app/src/routes.php`, geprüft wird nur in
@@ -111,6 +112,9 @@ die Punkte unter "Risiken" im Plan.
   gibt es nur in den Tests (Wegwerf-Datenbanken). Passwörter werden nie getrimmt.
 - Rollen stehen in `member_roles` (ohne `mitglied`, das ist jeder). `members.role` ist
   nur die höchste Rolle; Rechte immer über `Permissions::allows()`, nie über `role` prüfen.
+- Farbprofile setzen nur CSS-Variablen in `src/styles/app.css` über `data-profil` am `<html>`
+  der App. Jede neue Farbe im Mitgliederbereich in allen drei Profilen hell und dunkel prüfen
+  (`npm run pruefen:app` besucht sie). Fotos brauchen GD und EXIF, sonst ist der Upload aus.
 - Vorlagen nur mit dem Write-Werkzeug neu anlegen, nicht per Shell: `message.php` ist die
   allgemeine Meldungsvorlage und wurde einmal versehentlich überschrieben.
 

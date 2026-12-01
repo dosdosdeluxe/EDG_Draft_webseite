@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { appStarten, webOrdnerBauen } from '../app-local.mjs';
-import { anmelden, codeEingeben, KONTEN, linkAnfordern, passwortSetzen, TESTPASSWORT } from '../app-pages.mjs';
+import { anmelden, codeEingeben, farbprofil, KONTEN, linkAnfordern, passwortSetzen, TESTFOTO, TESTPASSWORT } from '../app-pages.mjs';
 import { PROJECT } from '../php-wasm-runtime.mjs';
 
 let web, daten, app, browser;
@@ -211,6 +211,37 @@ test('a message to members carries a link that unsubscribes without login', asyn
   await gast.seite.goto(link);
   await gast.seite.getByRole('button', { name: 'Rundmails abbestellen' }).click();
   assert.match(await gast.seite.locator('main').innerText(), /keine Rundmails mehr/);
+});
+
+test('a member chooses colors, a motif and an own photo', async () => {
+  const { seite, probleme } = await neueSeite();
+  await anmelden(seite, app.url, 'd.keller@example.org');
+  await farbprofil(seite, app.url, 'modern');
+  assert.equal(await seite.locator('html').getAttribute('data-profil'), 'modern');
+  const kopf = await seite.locator('.topnav').evaluate((el) => getComputedStyle(el).backgroundColor);
+  assert.equal(kopf, 'rgb(11, 59, 60)', 'Kopfzeile im Profil Modern');
+  await seite.locator('label.app-motiv', { hasText: 'Fahne' }).click();
+  await seite.getByRole('button', { name: 'Motiv speichern' }).click();
+  assert.equal(await seite.locator('.app-kopf svg[data-motiv="fahne"]').count(), 1);
+  await seite.setInputFiles('#foto', TESTFOTO);
+  await seite.getByRole('button', { name: 'Foto hochladen' }).click();
+  const bild = seite.locator('.app-kopf img.app-avatar');
+  assert.equal(await bild.evaluate((img) => img.complete && img.naturalWidth), 256);
+  assert.deepEqual(probleme, [], 'CSP oder fehlende Dateien');
+});
+
+test('motif names are not cut off on narrow phones', async () => {
+  for (const width of [320, 390]) {
+    const kontext = await browser.newContext({ viewport: { width, height: 900 } });
+    const seite = await kontext.newPage();
+    await anmelden(seite, app.url, 'r.maurer@example.org');
+    await seite.goto(`${app.url}?r=profile`);
+    const abgeschnitten = await seite.locator('.app-motiv span').evaluateAll((els) => els
+      .filter((e) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > e.closest('label').getBoundingClientRect().right)
+      .map((e) => e.textContent));
+    assert.deepEqual(abgeschnitten, [], `${width}px`);
+    await kontext.close();
+  }
 });
 
 test('with mail switched off there is no mailbox', async () => {

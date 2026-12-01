@@ -12,6 +12,16 @@ export const KONTEN = {
 };
 
 export const TESTPASSWORT = 'Abschlag am Sonntag 9';
+/** 1 x 1 Pixel, rot: reicht, um den Upload samt Umwandlung zu prüfen. */
+export const TESTFOTO = { name: 'test.png', mimeType: 'image/png',
+  buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64') };
+
+export async function farbprofil(seite, url, name) {
+  await seite.goto(`${url}?r=profile`);
+  await seite.locator('input[name="profil"]').and(seite.locator(`[value="${name}"]`)).check();
+  await seite.getByRole('button', { name: 'Darstellung speichern' }).click();
+  await seite.waitForURL(/ok=1/);
+}
 
 /** Welche Konten in welchem laufenden Prototyp schon ein Passwort haben. */
 const mitPasswort = new Map();
@@ -120,6 +130,17 @@ async function ansichten(neueSeite, url, besuche) {
   s = await neueSeite();
   await anmelden(s, url, 'r.neumann@example.org');
   await s.goto(`${url}?r=profile`); await besuche(s, 'profil: Übersicht');
+  await s.locator('label.app-motiv', { hasText: 'Pokal' }).click();
+  await s.getByRole('button', { name: 'Motiv speichern' }).click(); await besuche(s, 'profil: Motiv gewählt');
+  await s.setInputFiles('#foto', { name: 'kein-foto.txt', mimeType: 'text/plain', buffer: Buffer.from('Hallo') });
+  await s.getByRole('button', { name: 'Foto hochladen' }).click(); await besuche(s, 'profil: Foto abgelehnt');
+  await s.setInputFiles('#foto', TESTFOTO);
+  await s.getByRole('button', { name: 'Foto hochladen' }).click(); await besuche(s, 'profil: eigenes Foto');
+  await farbprofil(s, url, 'grau'); await besuche(s, 'grau: Meine Daten');
+  await s.goto(`${url}?r=home`); await besuche(s, 'grau: Mein Bereich');
+  await farbprofil(s, url, 'modern'); await besuche(s, 'modern: Meine Daten');
+  await s.goto(`${url}?r=home`); await besuche(s, 'modern: Mein Bereich');
+  await s.goto(`${url}?r=profile`);
   await s.getByRole('button', { name: /^Zurücknehmen/ }).first().click(); await besuche(s, 'profil: Einwilligung geändert');
   await s.fill('#first_name', '');
   await ungeprueftSenden(s, s.getByRole('button', { name: 'Änderungen speichern' }));
@@ -149,6 +170,8 @@ async function ansichten(neueSeite, url, besuche) {
   await s.click('main button[type=submit]'); await s.waitForURL(/r=login-code/); await besuche(s, 'vorstand: Code-Seite');
   await s.fill('#code', '000000'); await s.click('main button[type=submit]'); await besuche(s, 'vorstand: falscher Code');
   await codeEingeben(s, url, KONTEN.vorstand); await besuche(s, 'vorstand: Mein Bereich');
+  // die Verwaltung im Profil Modern, die Seiten des Admins weiter in Klassisch
+  await farbprofil(s, url, 'modern');
   await s.goto(`${url}?r=members`); await besuche(s, 'vorstand: Mitgliederliste');
   await s.goto(`${url}?r=members&q=gibtesnicht&band=bis18`); await besuche(s, 'vorstand: leerer Filter');
   await s.goto(`${url}?r=member&id=5`); await besuche(s, 'vorstand: Admin ansehen (gesperrte Felder)');
@@ -185,6 +208,9 @@ async function ansichten(neueSeite, url, besuche) {
 
   s = await neueSeite();
   await anmelden(s, url, KONTEN.admin);
+  await farbprofil(s, url, 'grau');
+  await s.goto(`${url}?r=members`); await besuche(s, 'grau: Mitgliederliste');
+  await farbprofil(s, url, 'klassisch');
   await s.goto(`${url}?r=member&id=13`); await besuche(s, 'admin: Detail mit Rollenwahl');
   await s.uncheck('input[name="roles[]"][value="admin"]'); await s.getByRole('button', { name: 'Rollen speichern' }).click();
   await s.goto(`${url}?r=members`); await besuche(s, 'admin: Warnung nur ein Admin');
@@ -222,7 +248,9 @@ export async function appPruefen(durchlaeufe, pruefe) {
         rmSync(daten, { recursive: true, force: true });
       }
       // Jede GET-Route der App muss besucht worden sein.
-      const routen = [...readFileSync(join(PROJECT, 'app/src/routes.php'), 'utf8').matchAll(/'GET ([a-z-]+)'/g)].map((m) => m[1]);
+      // avatar liefert ein Bild, keine Seite; dass es lädt, prüft skripte/e2e/anmeldung.test.mjs
+      const ohneSeite = ['avatar'];
+      const routen = [...readFileSync(join(PROJECT, 'app/src/routes.php'), 'utf8').matchAll(/'GET ([a-z-]+)'/g)].map((m) => m[1]).filter((r) => !ohneSeite.includes(r));
       for (const r of routen.filter((r) => !besucht.has(r))) {
         console.log(`FEHLER GET-Route "${r}" wird nicht geprüft (skripte/app-pages.mjs ergänzen)`);
         funde.push(r);
