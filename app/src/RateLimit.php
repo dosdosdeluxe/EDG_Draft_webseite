@@ -19,6 +19,9 @@ final class RateLimit {
         }
         return true;
     }
+    public function clear(string $bucket): void {
+        $this->app->db->exec('DELETE FROM rate_events WHERE bucket = ?', [$bucket]);
+    }
     public function record(array $limits): void {
         $this->app->db->exec('DELETE FROM rate_events WHERE at <= ?', [$this->app->now() - 86400]);
         foreach ($limits as [$bucket]) {

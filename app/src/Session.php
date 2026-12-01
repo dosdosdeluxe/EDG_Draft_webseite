@@ -26,5 +26,8 @@ final class Session {
         $this->app->db->exec('UPDATE sessions SET last_seen_at = ? WHERE id = ?', [$this->app->now(), $member['session_id']]);
     }
     public function end(int $sessionId): void { $this->app->db->exec('DELETE FROM sessions WHERE id = ?', [$sessionId]); }
+    public function endOthers(int $memberId, int $keepSessionId): void {
+        $this->app->db->exec('DELETE FROM sessions WHERE member_id = ? AND id <> ?', [$memberId, $keepSessionId]);
+    }
     public function endAll(int $memberId): void { $this->app->db->exec('DELETE FROM sessions WHERE member_id = ?', [$memberId]); }
 }

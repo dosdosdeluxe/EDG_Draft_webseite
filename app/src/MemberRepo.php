@@ -92,6 +92,20 @@ final class MemberRepo {
             [$first, $last, $phone === '' ? null : $phone, $id, $version]) === 1;
     }
 
+    /** The record version stays: a new password must not collide with an open edit form. */
+    public function setPassword(int $id, string $hash, int $at): void {
+        $this->app->db->exec('UPDATE members SET password_hash = ?, password_set_at = ? WHERE id = ?', [$hash, $at, $id]);
+    }
+
+    /** Same password, stronger hash: the time of setting stays. */
+    public function rehashPassword(int $id, string $hash): void {
+        $this->app->db->exec('UPDATE members SET password_hash = ? WHERE id = ?', [$hash, $id]);
+    }
+
+    public function clearPassword(int $id): void {
+        $this->app->db->exec('UPDATE members SET password_hash = NULL, password_set_at = NULL WHERE id = ?', [$id]);
+    }
+
     public function setEmail(int $id, string $email): void {
         $this->app->db->exec('UPDATE members SET email = ?, version = version + 1 WHERE id = ?', [$email, $id]);
     }

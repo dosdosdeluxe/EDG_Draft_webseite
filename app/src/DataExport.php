@@ -12,7 +12,8 @@ final class DataExport {
         'members' => ['title' => 'Stammdaten', 'columns' => [
             'id' => 'Mitgliedsnummer', 'first_name' => 'Vorname', 'last_name' => 'Nachname', 'email' => 'E-Mail-Adresse',
             'phone' => 'Telefon', 'joined_on' => 'Eintrittsdatum', 'status' => 'Status', 'role' => 'Rolle',
-        ], 'hidden' => ['version' => 'technical counter against overwriting']],
+            'password_set_at' => 'Passwort festgelegt am',
+        ], 'hidden' => ['version' => 'technical counter against overwriting', 'password_hash' => 'secret']],
         'handicap_entries' => ['title' => 'Vorgabenverlauf', 'columns' => [
             'valid_from' => 'Gültig ab', 'hcpi_tenths' => 'Vorgabe', 'occasion' => 'Anlass',
             'recorded_by' => 'Eingetragen von', 'recorded_at' => 'Eingetragen am',
@@ -109,7 +110,7 @@ final class DataExport {
         if ($value === null || $value === '') return '–';
         if (isset(self::WORDS[$column])) return self::WORDS[$column][$value] ?? (string) $value;
         switch ($column) {
-            case 'at': case 'created_at': case 'expires_at': case 'used_at': case 'sent_at': case 'last_seen_at': case 'recorded_at':
+            case 'at': case 'created_at': case 'expires_at': case 'used_at': case 'sent_at': case 'last_seen_at': case 'recorded_at': case 'password_set_at':
                 return localDate((int) $value, 'd.m.Y, H:i');
             case 'joined_on': case 'valid_from': return germanDate((string) $value);
             case 'hcpi_tenths': return hcpi($value);
