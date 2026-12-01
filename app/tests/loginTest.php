@@ -234,3 +234,21 @@ test('login and logout are written to the audit log', function () {
     $b->post('logout');
     same(['login', 'logout'], array_column($w->rows('SELECT action FROM audit_log ORDER BY id'), 'action'));
 });
+
+test('review: a password with a null byte gets the same answer for every address and counts as a failed try', function () {
+    $w = new World(); $w->givePassword(MEMBER);
+    $seen = [];
+    foreach ([MEMBER, 'niemand@example.org', MEMBER2, LEFT] as $email) {
+        $res = $w->browser()->login($email, "abc\0defghijklm");
+        $seen[] = [$res->status, str_replace($email, 'X', neutral($res))];
+    }
+    same($seen[0], $seen[1]); same($seen[0], $seen[2]); same($seen[0], $seen[3]);
+    same(422, $seen[0][0]);
+    same(4, (int) $w->value("SELECT COUNT(*) FROM rate_events WHERE bucket LIKE 'pwfail:%'"));
+});
+
+test('review: requests for a new password do not block the code of board and admin', function () {
+    $w = new World(); $w->givePassword(BOARD);
+    for ($i = 0; $i < 10; $i++) { $w->browser(['REMOTE_ADDR' => "10.8.$i.1"])->requestReset(BOARD); $w->wait(1000); }
+    same('?r=login-code', location($w->browser()->login(BOARD)));
+});

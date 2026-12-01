@@ -22,6 +22,10 @@ final class Passwords {
      * Nothing is trimmed: a password counts exactly as typed.
      */
     public static function problem(string $new, string $repeat, array $member): ?string {
+        // bcrypt stops at a null byte (PHP 8.0) or refuses it (newer PHP versions)
+        if (!mb_check_encoding($new, 'UTF-8') || preg_match('/\p{Cc}/u', $new)) {
+            return 'Das Passwort enthält Zeichen, die nicht erlaubt sind.';
+        }
         $length = mb_strlen($new, 'UTF-8');
         if ($length < self::MIN) return 'Das Passwort braucht mindestens 12 Zeichen.';
         if ($length > self::MAX || strlen($new) > self::MAX_BYTES) {

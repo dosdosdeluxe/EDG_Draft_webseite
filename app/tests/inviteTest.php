@@ -136,3 +136,13 @@ test('invitations are logged and named in words in the export', function () {
     lacks('<td>invite</td>', $html);
     lacks('<td>invite_sent</td>', $html);
 });
+
+test('review: an address change by the board removes the password, so a new invitation works', function () {
+    $w = new World();
+    $w->givePassword(MEMBER);
+    $b = $w->browser()->loginAs(BOARD);
+    same(302, saveMember($w, $b, MEMBER, ['email' => 'neu.berger@example.org'])->status);
+    same([null, null], [$w->member('neu.berger@example.org')['password_hash'], $w->member('neu.berger@example.org')['password_set_at']]);
+    same(422, $w->browser()->login('neu.berger@example.org')->status, 'old password is gone');
+    same(302, invite($w, $b, 'neu.berger@example.org')->status);
+});

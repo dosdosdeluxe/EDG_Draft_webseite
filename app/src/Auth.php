@@ -37,12 +37,10 @@ final class Auth {
             $member = $db->one("SELECT * FROM members WHERE email = ? AND status <> 'ausgetreten'", [$email]);
             $hash = $member['password_hash'] ?? null;
             $options = $this->app->config->passwordOptions();
-            if ($hash === null) {
-                Passwords::hash($password, $options); // same work as a real check
-                $right = false;
-            } else {
-                $right = password_verify($password, $hash);
-            }
+            // Without a hash of its own, check against a stored one: same cost, same time, and
+            // password_verify never throws (password_hash refuses a null byte on newer PHP).
+            $right = $hash !== null && password_verify($password, $hash);
+            if ($hash === null) password_verify($password, $this->comparisonHash($options));
             if (!$right) {
                 $rate->record($limits);
                 return self::NO;
@@ -51,7 +49,8 @@ final class Auth {
             if (Passwords::needsRehash($hash, $options)) $this->app->members->rehashPassword($id, Passwords::hash($password, $options));
 
             if (in_array($member['role'], self::SECOND_FACTOR_ROLES, true)) {
-                $mailLimits = [[$rate->bucket('mail15', $email), 3, 900], [$rate->bucket('mailday', $email), 10, 86400]];
+                // own counters: requests for a new password must not block the code
+                $mailLimits = [[$rate->bucket('code15', $email), 3, 900], [$rate->bucket('codeday', $email), 10, 86400]];
                 if (!$rate->isFree($mailLimits)) return ['status' => 'blocked'] + self::NO;
                 $rate->record($mailLimits);
                 $this->closeRequests($id, ['second_factor']);
@@ -68,6 +67,11 @@ final class Auth {
             }
             return ['status' => 'ok', 'session' => $this->startLogin($id, $device), 'mail' => null];
         });
+    }
+
+    private function comparisonHash(array $options): string {
+        $stored = $this->app->db->value('SELECT password_hash FROM members WHERE password_hash IS NOT NULL LIMIT 1');
+        return is_string($stored) ? $stored : Passwords::hash(App::randomToken(), $options);
     }
 
     /** Open set links and codes are no longer needed; a pending address change stays. */
@@ -218,9 +222,12 @@ final class Auth {
         $db = $this->app->db;
         return $db->transaction(function () use ($db, $email, $ip) {
             $rate = $this->app->rateLimit;
+            // Counted per address and IP: a stranger on one IP cannot use up the member's links.
+            // The daily cap per address protects the mailbox from many IPs.
             $limits = [
-                [$rate->bucket('mail15', $email), 3, 900],
-                [$rate->bucket('mailday', $email), 10, 86400],
+                [$rate->bucket('reset15', "$email|$ip"), 3, 900],
+                [$rate->bucket('resetday', "$email|$ip"), 10, 86400],
+                [$rate->bucket('resetaddr', $email), 30, 86400],
                 [$rate->bucket('ip', $ip), 20, 3600],
                 [$rate->bucket('all', ''), 200, 3600],
             ];

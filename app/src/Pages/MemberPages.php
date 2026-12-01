@@ -154,8 +154,9 @@ final class MemberPages {
                 $c->app->sessions->endAll($id);
                 $c->app->auth->closeRequests($id);
             }
-            // nobody keeps a password after leaving; coming back means setting a new one
-            if ($statusChanged && $f['status'] === 'ausgetreten') $members->clearPassword($id);
+            // Nobody keeps a password after leaving. A new address means a new password too: the board
+            // changes addresses when a mailbox is lost, and whoever had it may have set the old password.
+            if ($emailChanged || ($statusChanged && $f['status'] === 'ausgetreten')) $members->clearPassword($id);
             return [null, $mail];
         });
 

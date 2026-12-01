@@ -91,14 +91,14 @@ test('reset requests keep the mail limits and always give the same answer', func
     $w = new World();
     $answers = [];
     for ($i = 0; $i < 4; $i++) {
-        $res = $w->browser(['REMOTE_ADDR' => "10.1.0.$i"])->requestReset(MEMBER);
+        $res = $w->browser(['REMOTE_ADDR' => '10.1.0.1'])->requestReset(MEMBER);
         $answers[] = [$res->status, location($res)];
     }
     same(3, count($w->mailsTo(MEMBER)));
     same($answers[0], $answers[3]);
     for ($i = 0; $i < 12; $i++) {
         $w->wait(1000);
-        $w->browser(['REMOTE_ADDR' => "10.1.1.$i"])->requestReset(MEMBER);
+        $w->browser(['REMOTE_ADDR' => '10.1.0.1'])->requestReset(MEMBER);
     }
     same(10, count($w->mailsTo(MEMBER)));
 
@@ -148,4 +148,24 @@ test('the password itself is stored nowhere and sent nowhere', function () {
         lacks(TEST_PASSWORD, $flat, $table);
         lacks($hash, $flat, $table);
     }
+});
+
+test('review: a stranger on one IP cannot use up the reset mails of a member', function () {
+    $w = new World();
+    for ($i = 0; $i < 12; $i++) { $w->browser(['REMOTE_ADDR' => '10.66.0.1'])->requestReset(MEMBER); $w->wait(1000); }
+    same(10, count($w->mailsTo(MEMBER)), 'one IP gets at most 10 a day');
+    $w->browser(['REMOTE_ADDR' => '10.77.0.1'])->requestReset(MEMBER);
+    same(11, count($w->mailsTo(MEMBER)), 'the member on another IP still gets a link');
+    $flood = new World();
+    for ($i = 0; $i < 31; $i++) $flood->browser(['REMOTE_ADDR' => "10.5.$i.9"])->requestReset(MEMBER);
+    same(30, count($flood->mailsTo(MEMBER)), 'but never more than 30 a day to one address');
+});
+
+test('review: a null byte in a new password is refused, not truncated', function () {
+    $w = new World();
+    $w->browser()->requestReset(MEMBER);
+    $res = $w->browser()->setPasswordWith($w->resetToken(MEMBER), "x\0Abschlag am Sonntag");
+    same(422, $res->status);
+    contains('Das Passwort enthält Zeichen, die nicht erlaubt sind.', $res->body);
+    same(null, $w->member(MEMBER)['password_hash']);
 });

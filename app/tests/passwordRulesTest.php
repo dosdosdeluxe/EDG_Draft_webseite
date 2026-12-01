@@ -34,3 +34,10 @@ test('password_cost is optional and only accepted from 4 to 31', function () {
         same([], $w->app->config->passwordOptions(), var_export($cost, true));
     }
 });
+
+test('review: control characters and broken UTF-8 are refused', function () {
+    $m = ['email' => 'a.berger@example.org', 'first_name' => 'A.', 'last_name' => 'Berger'];
+    foreach (["x\0Abschlag am Sonntag", "Abschlag am\tSonntag 9", "Abschlag am Sonntag \xC3"] as $pw) {
+        same('Das Passwort enthält Zeichen, die nicht erlaubt sind.', Edg\Passwords::problem($pw, $pw, $m), bin2hex($pw));
+    }
+});
