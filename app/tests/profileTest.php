@@ -73,7 +73,7 @@ test('asking for a new address changes nothing until it is confirmed there', fun
     $body = $w->lastMail('neu@example.org')['body'];
     contains(BASE_URL . '?r=email-confirm&t=', $body);
     lacks('login-link', $body);
-    same(1, count($w->mailsTo(MEMBER)), 'only the login mail so far');
+    same(0, count($w->mailsTo(MEMBER)), 'nothing to the old address before the confirmation');
 });
 
 test('opening the confirmation link twice changes nothing, the POST works once', function () {
@@ -160,19 +160,6 @@ test('only the newest confirmation link works and it expires after 30 minutes', 
     $t = confirmToken($w, 'zwei@example.org');
     $w->wait(1801);
     same(410, confirmAddress($w, $t)->status);
-    same(MEMBER, $w->member(MEMBER)['email']);
-});
-
-test('login links and confirmation links are not interchangeable', function () {
-    $w = new World();
-    $b = $w->browser()->loginAs(MEMBER);
-    askNewAddress($w, $b, 'neu@example.org');
-    $change = confirmToken($w, 'neu@example.org');
-    $anon = $w->browser(); $anon->get('login');
-    same(410, $anon->post('login-link', ['t' => $change])->status);
-    $w->wait(1000);
-    $w->browser()->requestLogin(MEMBER);
-    same(410, confirmAddress($w, $w->token(MEMBER))->status);
     same(MEMBER, $w->member(MEMBER)['email']);
 });
 

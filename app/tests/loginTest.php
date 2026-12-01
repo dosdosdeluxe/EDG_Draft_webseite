@@ -1,220 +1,193 @@
 <?php
-test('known, unknown and left addresses get the same answer', function () {
-    $w = new World();
-    $seen = [];
-    foreach ([MEMBER, 'niemand@example.org', LEFT] as $email) {
-        $b = $w->browser();
-        $res = $b->requestLogin($email);
-        $page = $b->get('login-code');
-        $seen[] = [$res->status, location($res), neutral($page), array_keys($b->cookies)];
-    }
-    same($seen[0], $seen[1]);
-    same($seen[0], $seen[2]);
-    same(3, (int) $w->value('SELECT COUNT(*) FROM login_requests'));
-    same(1, count($w->mailsTo(MEMBER)));
-    same(0, count($w->mailsTo('niemand@example.org')));
-    same(0, count($w->mailsTo(LEFT)));
-});
+const WRONG_PASSWORD = 'Abschlag am Sonntag 8';
+function wrongCode(string $right): string { return $right === '000000' ? '111111' : '000000'; }
 
-test('the address is accepted regardless of case and spaces', function () {
-    $w = new World();
-    $w->browser()->requestLogin('  A.Berger@Example.ORG ');
-    same(1, count($w->mailsTo(MEMBER)));
-});
-
-test('an invalid address gets an error message and no request row', function () {
-    $w = new World();
-    $res = $w->browser()->requestLogin("a@example.org\r\nBcc: x@example.org");
+test('the right password logs in, a wrong one gets the generic answer', function () {
+    $w = new World(); $w->givePassword(MEMBER);
+    $b = $w->browser();
+    $res = $b->login(MEMBER, WRONG_PASSWORD);
     same(422, $res->status);
-    same(0, (int) $w->value('SELECT COUNT(*) FROM login_requests'));
-});
-
-test('token is stored only hashed and the code only as HMAC', function () {
-    $w = new World();
-    $w->browser()->requestLogin(MEMBER);
-    $row = $w->row('SELECT * FROM login_requests');
-    same(hash('sha256', $w->token(MEMBER)), $row['token_hash']);
-    $flat = implode('|', array_map('strval', $row));
-    lacks($w->token(MEMBER), $flat);
-    lacks($w->code(MEMBER), $row['code_mac']);
-    same(1800, (int) $row['expires_at'] - (int) $row['created_at']);
-});
-
-test('opening the link twice uses nothing, the POST works once', function () {
-    $w = new World();
-    $w->browser()->requestLogin(MEMBER);
-    $t = $w->token(MEMBER);
-    $mail = $w->browser();   // another browser, like a mail scanner or a phone
-    foreach ([1, 2] as $i) {
-        $page = $mail->get('login-link', ['t' => $t]);
-        same(200, $page->status);
-        contains(MEMBER, $page->body, 'shows the account');
-        contains('Jetzt anmelden', $page->body);
-    }
-    same(0, (int) $w->value('SELECT COUNT(*) FROM sessions'));
-    $res = $mail->post('login-link', ['t' => $t]);
-    same(302, $res->status);
-    same('?r=home', location($res));
-    same(200, $mail->get('home')->status);
-    $again = $w->browser();
-    $again->get('login-link', ['t' => $t]);
-    $again->get('login');
-    same(410, $again->post('login-link', ['t' => $t])->status);
-    same(1, (int) $w->value('SELECT COUNT(*) FROM sessions'));
-});
-
-test('link and code expire after 30 minutes', function () {
-    $w = new World();
-    $b = $w->browser();
-    $b->requestLogin(MEMBER);
-    $b->get('login-code');
-    $w->wait(1801);
-    same(422, $b->post('login-code', ['code' => $w->code(MEMBER)])->status);
-    same(410, $b->get('login-link', ['t' => $w->token(MEMBER)])->status);
-    $b->get('login');
-    same(410, $b->post('login-link', ['t' => $w->token(MEMBER)])->status);
-    same(0, (int) $w->value('SELECT COUNT(*) FROM sessions'));
-});
-
-test('the code logs in the browser that asked for it', function () {
-    $w = new World();
-    $b = $w->browser();
-    $b->requestLogin(MEMBER);
-    $b->get('login-code');
-    $res = $b->post('login-code', ['code' => ' ' . substr($w->code(MEMBER), 0, 3) . ' ' . substr($w->code(MEMBER), 3)]);
-    same(302, $res->status);
+    contains('E-Mail-Adresse oder Passwort stimmt nicht.', $res->body);
+    contains('value="' . MEMBER . '"', $res->body);
+    lacks(WRONG_PASSWORD, $res->body);
+    same(302, $b->get('home')->status);
+    same('?r=home', location($b->login(MEMBER)));
     same(200, $b->get('home')->status);
 });
 
-test('the code is useless in another browser', function () {
+test('board and admin get a code by mail, members do not', function () {
     $w = new World();
-    $w->browser()->requestLogin(MEMBER);
-    $other = $w->browser();
-    $other->get('login-code');
-    same(422, $other->post('login-code', ['code' => $w->code(MEMBER)])->status);
+    foreach ([BOARD, ADMIN] as $email) {
+        $w->givePassword($email);
+        $b = $w->browser();
+        same('?r=login-code', location($b->login($email)));
+        same(302, $b->get('home')->status, 'no session before the code');
+        $mail = $w->lastMail($email);
+        same('login_code', $mail['kind']);
+        same('Ihr Anmeldecode für die Eagle Golfers', $mail['subject']);
+        lacks('t=', $mail['body']);
+        contains('Der Code gilt 10 Minuten.', $mail['body']);
+        $page = $b->get('login-code');
+        contains('Deshalb haben wir Ihnen zusätzlich einen Code geschickt.', $page->body);
+        same(302, $b->post('login-code', ['code' => $w->code($email)])->status);
+        same(200, $b->get('home')->status);
+    }
+    $w->givePassword(MEMBER);
+    same('?r=home', location($w->browser()->login(MEMBER)));
+    same(0, count($w->mailsTo(MEMBER)));
 });
 
-test('only the newest request of a browser accepts its code', function () {
-    $w = new World();
-    $b = $w->browser();
-    $b->requestLogin(MEMBER);
-    $old = $w->code(MEMBER);
-    $w->wait(5);
-    $b->requestLogin(MEMBER);
-    $b->get('login-code');
-    if ($old !== $w->code(MEMBER)) same(422, $b->post('login-code', ['code' => $old])->status);
-    same(302, $b->post('login-code', ['code' => $w->code(MEMBER)])->status);
+test('wrong password, unknown, left and passwordless addresses get the same answer', function () {
+    $w = new World(); $w->givePassword(MEMBER); $w->givePassword(LEFT);
+    $seen = [];
+    foreach ([[MEMBER, WRONG_PASSWORD], ['niemand@example.org', TEST_PASSWORD], [LEFT, TEST_PASSWORD], [MEMBER2, TEST_PASSWORD]] as [$email, $pw]) {
+        $res = $w->browser()->login($email, $pw);
+        $seen[] = [$res->status, location($res), str_replace($email, 'X', neutral($res))];
+    }
+    same($seen[0], $seen[1]); same($seen[0], $seen[2]); same($seen[0], $seen[3]);
+    same(0, (int) $w->value('SELECT COUNT(*) FROM sessions'));
 });
 
-function wrongCode(string $right): string { return $right === '000000' ? '111111' : '000000'; }
-
-test('five wrong codes lock the request', function () {
+test('the address is accepted regardless of case and spaces, the password only as typed', function () {
     $w = new World();
+    $w->browser()->requestReset(MEMBER);
+    same(302, $w->browser()->setPasswordWith($w->resetToken(MEMBER), ' Grüne Wiese am See ')->status);
+    same(422, $w->browser()->login(MEMBER, 'Grüne Wiese am See')->status);
+    same('?r=home', location($w->browser()->login(' A.Berger@Example.ORG ', ' Grüne Wiese am See ')));
+});
+
+test('an old hash is renewed at login and the time of setting stays', function () {
+    $w = new World();
+    $w->app->db->exec('UPDATE members SET password_hash = ?, password_set_at = 1000 WHERE email = ?',
+        [password_hash(TEST_PASSWORD, PASSWORD_DEFAULT, ['cost' => 5]), MEMBER]);
+    same('?r=home', location($w->browser()->login(MEMBER)));
+    same(4, password_get_info($w->member(MEMBER)['password_hash'])['options']['cost']);
+    same(1000, (int) $w->member(MEMBER)['password_set_at']);
+});
+
+test('ten wrong passwords per address and hour block the address, also unknown ones', function () {
+    $w = new World(); $w->givePassword(MEMBER);
+    foreach ([MEMBER, 'niemand@example.org'] as $email) {
+        for ($i = 0; $i < 10; $i++) same(422, $w->browser(['REMOTE_ADDR' => "10.3.$i.1"])->login($email, WRONG_PASSWORD)->status);
+    }
+    $blocked = $w->browser(['REMOTE_ADDR' => '10.4.0.1'])->login(MEMBER);
+    same(429, $blocked->status);
+    contains('Zu viele Versuche.', $blocked->body);
+    $unknown = $w->browser(['REMOTE_ADDR' => '10.4.0.2'])->login('niemand@example.org');
+    same([429, str_replace(MEMBER, 'X', neutral($blocked))], [$unknown->status, str_replace('niemand@example.org', 'X', neutral($unknown))]);
+    $w->wait(3601);
+    same('?r=home', location($w->browser(['REMOTE_ADDR' => '10.4.0.3'])->login(MEMBER)));
+});
+
+test('thirty wrong passwords per IP and hour block that IP', function () {
+    $w = new World(); $w->givePassword(MEMBER);
+    for ($i = 0; $i < 30; $i++) $w->browser()->login("x$i@example.org", WRONG_PASSWORD);
+    same(429, $w->browser()->login(MEMBER)->status);
+    same('?r=home', location($w->browser(['REMOTE_ADDR' => '10.9.9.9'])->login(MEMBER)));
+});
+
+test('a new password lifts the block of the address', function () {
+    $w = new World(); $w->givePassword(MEMBER);
+    for ($i = 0; $i < 10; $i++) $w->browser(['REMOTE_ADDR' => "10.5.$i.1"])->login(MEMBER, WRONG_PASSWORD);
+    same(429, $w->browser(['REMOTE_ADDR' => '10.6.0.1'])->login(MEMBER)->status);
+    $w->browser()->requestReset(MEMBER);
+    $w->browser()->setPasswordWith($w->resetToken(MEMBER), 'Neuer Abschlag am Montag');
+    same('?r=home', location($w->browser(['REMOTE_ADDR' => '10.6.0.2'])->login(MEMBER, 'Neuer Abschlag am Montag')));
+});
+
+test('the code works once, only in this browser, and expires after 10 minutes', function () {
+    $w = new World(); $w->givePassword(BOARD);
     $b = $w->browser();
-    $b->requestLogin(MEMBER);
+    $b->login(BOARD);
+    $code = $w->code(BOARD);
+    $other = $w->browser(); $other->get('login-code');
+    same(422, $other->post('login-code', ['code' => $code])->status);
     $b->get('login-code');
-    for ($i = 0; $i < 5; $i++) same(422, $b->post('login-code', ['code' => wrongCode($w->code(MEMBER))])->status);
-    same(422, $b->post('login-code', ['code' => $w->code(MEMBER)])->status);
-    same(5, (int) $w->value('SELECT failed_tries FROM login_requests'));
+    same(302, $b->post('login-code', ['code' => $code])->status);
+    yes($w->value("SELECT used_at FROM login_requests WHERE purpose = 'second_factor'") !== null, 'code used');
+    $w->wait(1000);
+    $late = $w->browser();
+    $late->login(BOARD);
+    $w->wait(601);
+    $late->get('login-code');
+    $res = $late->post('login-code', ['code' => $w->code(BOARD)]);
+    same(422, $res->status);
+    contains('Der Code passt nicht oder gilt nicht mehr.', $res->body);
+});
+
+test('five wrong codes lock the code', function () {
+    $w = new World(); $w->givePassword(BOARD);
+    $b = $w->browser();
+    $b->login(BOARD);
+    $b->get('login-code');
+    for ($i = 0; $i < 5; $i++) same(422, $b->post('login-code', ['code' => wrongCode($w->code(BOARD))])->status);
+    same(422, $b->post('login-code', ['code' => $w->code(BOARD)])->status);
+    same(5, (int) $w->value("SELECT failed_tries FROM login_requests WHERE purpose = 'second_factor'"));
 });
 
 test('ten wrong codes per address and day block further tries', function () {
-    $w = new World();
+    $w = new World(); $w->givePassword(BOARD);
     foreach ([0, 1] as $round) {
         $b = $w->browser(['REMOTE_ADDR' => "10.0.1.$round"]);
-        $b->requestLogin(MEMBER);
+        $b->login(BOARD);
         $b->get('login-code');
-        for ($i = 0; $i < 5; $i++) $b->post('login-code', ['code' => wrongCode($w->code(MEMBER))]);
+        for ($i = 0; $i < 5; $i++) $b->post('login-code', ['code' => wrongCode($w->code(BOARD))]);
         $w->wait(1000);
     }
     $b = $w->browser(['REMOTE_ADDR' => '10.0.2.9']);
-    $b->requestLogin(MEMBER);
+    $b->login(BOARD);
     $b->get('login-code');
-    same(422, $b->post('login-code', ['code' => $w->code(MEMBER)])->status);
+    same(422, $b->post('login-code', ['code' => $w->code(BOARD)])->status);
 });
 
 test('thirty wrong codes per IP and hour block further tries', function () {
     $w = new World();
-    $people = [MEMBER, MEMBER2, BOARD, BOARD2, CAPTAIN, EDITOR];
-    foreach ($people as $email) {
-        $b = $w->browser();
-        $b->requestLogin($email);
-        $b->get('login-code');
-        for ($i = 0; $i < 5; $i++) $b->post('login-code', ['code' => wrongCode($w->code($email))]);
+    foreach ([BOARD, BOARD2, ADMIN, ADMIN2] as $email) $w->givePassword($email);
+    foreach ([BOARD, BOARD2, ADMIN] as $email) {
+        foreach ([0, 1] as $round) {
+            $b = $w->browser();
+            $b->login($email);
+            $b->get('login-code');
+            for ($i = 0; $i < 5; $i++) $b->post('login-code', ['code' => wrongCode($w->code($email))]);
+        }
     }
     $b = $w->browser();
-    $b->requestLogin(ADMIN);
+    $b->login(ADMIN2);
     $b->get('login-code');
-    same(422, $b->post('login-code', ['code' => $w->code(ADMIN)])->status);
+    same(422, $b->post('login-code', ['code' => $w->code(ADMIN2)])->status);
 });
 
-test('at most 3 mails per address in 15 minutes and 10 per day, answer unchanged', function () {
-    $w = new World();
-    $answers = [];
-    for ($i = 0; $i < 4; $i++) {
-        $res = $w->browser(['REMOTE_ADDR' => "10.1.0.$i"])->requestLogin(MEMBER);
-        $answers[] = [$res->status, location($res)];
-    }
-    same(3, count($w->mailsTo(MEMBER)));
-    same($answers[0], $answers[3]);
-    for ($i = 0; $i < 12; $i++) {
-        $w->wait(1000);
-        $w->browser(['REMOTE_ADDR' => "10.1.1.$i"])->requestLogin(MEMBER);
-    }
-    same(10, count($w->mailsTo(MEMBER)));
-    $w->wait(86400);
-    $w->browser()->requestLogin(MEMBER);
-    same(11, count($w->mailsTo(MEMBER)));
-});
-
-test('at most 20 requests per IP and hour', function () {
-    $w = new World();
-    for ($i = 0; $i < 20; $i++) $w->browser()->requestLogin("x$i@example.org");
-    $w->browser()->requestLogin(MEMBER);
-    same(0, count($w->mailsTo(MEMBER)));
-    $w->browser(['REMOTE_ADDR' => '10.9.9.9'])->requestLogin(MEMBER);
-    same(1, count($w->mailsTo(MEMBER)));
-});
-
-test('at most 200 requests per hour in total', function () {
-    $w = new World();
-    for ($i = 0; $i < 200; $i++) $w->browser(['REMOTE_ADDR' => "10.2." . intdiv($i, 10) . ".1"])->requestLogin("y$i@example.org");
-    $w->browser(['REMOTE_ADDR' => '10.9.9.9'])->requestLogin(MEMBER);
-    same(0, count($w->mailsTo(MEMBER)));
-});
-
-test('rate limit keys contain no address and no IP in clear text', function () {
-    $w = new World();
-    $w->browser()->requestLogin(MEMBER);
-    foreach ($w->rows('SELECT bucket FROM rate_events') as $r) {
-        lacks('berger', $r['bucket']);
-        lacks('10.0.0.1', $r['bucket']);
-    }
-});
-
-test('logging in closes the other open requests of the account', function () {
-    $w = new World();
-    $first = $w->browser();
-    $first->requestLogin(MEMBER);
-    $oldToken = $w->token(MEMBER);
-    $w->wait(5);
-    $w->browser()->loginAs(MEMBER);
-    $b = $w->browser();
-    $b->get('login');
-    same(410, $b->post('login-link', ['t' => $oldToken])->status);
-});
-
-test('a member who left after asking cannot use the link', function () {
-    $w = new World();
-    $b = $w->browser();
-    $b->requestLogin(MEMBER);
+test('a member who left cannot log in, even with the right password', function () {
+    $w = new World(); $w->givePassword(MEMBER);
     $w->app->db->exec("UPDATE members SET status = 'ausgetreten' WHERE email = ?", [MEMBER]);
-    $b->get('login');
-    same(410, $b->post('login-link', ['t' => $w->token(MEMBER)])->status);
+    same(422, $w->browser()->login(MEMBER)->status);
 });
 
 test('a dormant member can log in', function () {
     (new World())->browser()->loginAs(DORMANT);
+});
+
+test('logging in closes open set links but keeps a pending address change', function () {
+    $w = new World();
+    $b = $w->browser()->loginAs(MEMBER);
+    $b->refreshCsrf();
+    $b->post('profile-email', ['email' => 'neu@example.org', 'current_password' => TEST_PASSWORD]);
+    preg_match('/email-confirm&t=([A-Za-z0-9_-]+)/', $w->lastMail('neu@example.org')['body'], $m);
+    $w->wait(1000);
+    $w->browser()->requestReset(MEMBER);
+    $reset = $w->resetToken(MEMBER);
+    same('?r=home', location($w->browser()->login(MEMBER)));
+    same(410, $w->browser()->setPasswordWith($reset)->status);
+    $anon = $w->browser(); $anon->get('login');
+    same('?r=login&geaendert=1', location($anon->post('email-confirm', ['t' => $m[1]])));
+});
+
+test('the login form helps password managers and points to the forgotten password', function () {
+    $page = (new World())->browser()->get('login')->body;
+    contains('autocomplete="username"', $page);
+    contains('autocomplete="current-password"', $page);
+    contains('href="?r=password-forgot"', $page);
+    contains('Noch kein Passwort? Über „Passwort vergessen?“ legen Sie eins fest.', $page);
 });
 
 test('session cookie is hardened, stored hashed and lasts exactly 90 days', function () {

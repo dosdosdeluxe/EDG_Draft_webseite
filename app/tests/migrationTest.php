@@ -20,7 +20,10 @@ test('migration 002 keeps address changes and drops login links, codes, sessions
     $columns = array_column($db->all('PRAGMA table_info(members)'), 'name');
     yes(in_array('password_hash', $columns, true) && in_array('password_set_at', $columns, true), 'password columns');
     $db->exec("INSERT INTO login_requests (member_id, email_key, purpose, token_hash, created_at, expires_at) VALUES (1, 'k', 'invite', 'h3', 1, 2)");
-    // TASK4: purpose 'login' must be refused once the link login is gone
+    $threw = false;
+    try { $db->exec("INSERT INTO login_requests (member_id, email_key, purpose, token_hash, created_at, expires_at) VALUES (1, 'k', 'login', 'h4', 1, 2)"); }
+    catch (PDOException $e) { $threw = true; }
+    yes($threw, 'purpose login must be refused');
     $db = null;
     foreach (glob("$dir/*") as $f) unlink($f);
     rmdir($dir);

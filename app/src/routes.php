@@ -12,11 +12,9 @@ function routes(): array {
     $profile = ProfilePages::class;
     return [
         'GET login' => ['public', [$auth, 'loginForm']],
-        'POST login' => ['public', [$auth, 'requestLogin']],
+        'POST login' => ['public', [$auth, 'login']],
         'GET login-code' => ['public', [$auth, 'codeForm']],
         'POST login-code' => ['public', [$auth, 'useCode']],
-        'GET login-link' => ['public', [$auth, 'linkPage']],
-        'POST login-link' => ['public', [$auth, 'useLink']],
         'GET postfach' => ['public', [$auth, 'mailbox']],
         'GET password-forgot' => ['public', [$auth, 'forgotForm']],
         'POST password-forgot' => ['public', [$auth, 'requestReset']],

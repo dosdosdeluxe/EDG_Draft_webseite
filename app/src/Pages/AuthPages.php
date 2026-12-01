@@ -3,20 +3,35 @@ namespace Edg;
 defined('EDG_APP') || exit;
 
 final class AuthPages {
-    public static function loginForm(Context $c): Response {
-        if ($c->member) return Response::redirect('?r=home');
-        return $c->page('login', 'Anmeldung', ['error' => '', 'loggedOut' => $c->request->param('abgemeldet') === '1', 'changed' => $c->request->param('geaendert') === '1']);
+    private static function loginPage(Context $c, string $error = '', string $email = '', int $status = 200): Response {
+        return $c->page('login', 'Anmeldung', [
+            'error' => $error, 'email' => $email,
+            'loggedOut' => $c->request->param('abgemeldet') === '1', 'changed' => $c->request->param('geaendert') === '1',
+        ], $status);
     }
 
-    public static function requestLogin(Context $c): Response {
+    public static function loginForm(Context $c): Response {
+        if ($c->member) return Response::redirect('?r=home');
+        return self::loginPage($c);
+    }
+
+    /** The password is never trimmed and never shown again. */
+    public static function login(Context $c): Response {
         $email = Config::email($c->request->input('email'));
         if (!Config::isValidEmail($email)) {
-            return $c->page('login', 'Anmeldung', ['error' => 'Bitte geben Sie eine gültige E-Mail-Adresse ein.', 'loggedOut' => false, 'changed' => false], 422);
+            return self::loginPage($c, 'Bitte geben Sie eine gültige E-Mail-Adresse ein.', '', 422);
         }
-        $mail = $c->app->auth->request($email, hash('sha256', $c->preToken()), $c->ip());
-        $response = Response::redirect('?r=login-code');
-        if ($mail !== null) $response->after[] = fn () => $c->app->mailer->deliver($mail);
-        return $response;
+        $result = $c->app->auth->login($email, $c->request->input('password'), hash('sha256', $c->preToken()), $c->ip(), $c->device());
+        if ($result['status'] === 'ok') return self::startSession($c, $result['session']);
+        if ($result['status'] === 'code') {
+            $response = Response::redirect('?r=login-code');
+            if ($result['mail'] !== null) $response->after[] = fn () => $c->app->mailer->deliver($result['mail']);
+            return $response;
+        }
+        if ($result['status'] === 'blocked') {
+            return self::loginPage($c, 'Zu viele Versuche. Bitte versuchen Sie es in einer Stunde noch einmal oder legen Sie über „Passwort vergessen?“ ein neues Passwort fest.', $email, 429);
+        }
+        return self::loginPage($c, 'E-Mail-Adresse oder Passwort stimmt nicht.', $email, 422);
     }
 
     public static function codeForm(Context $c): Response {
@@ -29,26 +44,9 @@ final class AuthPages {
             ? $c->app->auth->useCode($code, hash('sha256', $c->preToken()), $c->ip(), $c->device()) : null;
         if ($token === null) {
             return $c->page('login-code', 'Anmeldung bestätigen',
-                ['error' => 'Der Code passt nicht oder gilt nicht mehr. Prüfen Sie die neueste E-Mail oder fordern Sie eine neue an.'], 422);
+                ['error' => 'Der Code passt nicht oder gilt nicht mehr. Melden Sie sich neu an, dann bekommen Sie einen neuen Code.'], 422);
         }
         return self::startSession($c, $token);
-    }
-
-    public static function linkPage(Context $c): Response {
-        $token = $c->request->param('t');
-        $account = $c->app->auth->accountForLink($token);
-        if ($account === null) return self::linkInvalid($c);
-        return $c->page('login-link', 'Jetzt anmelden', ['account' => $account, 'token' => $token]);
-    }
-
-    public static function useLink(Context $c): Response {
-        $token = $c->app->auth->useLink($c->request->input('t'), $c->device());
-        return $token === null ? self::linkInvalid($c) : self::startSession($c, $token);
-    }
-
-    private static function linkInvalid(Context $c): Response {
-        return $c->message(410, 'Link nicht mehr gültig',
-            'Dieser Link ist abgelaufen oder wurde schon benutzt. Fordern Sie auf der Anmeldeseite einen neuen an.');
     }
 
     private static function startSession(Context $c, string $token, string $to = '?r=home'): Response {

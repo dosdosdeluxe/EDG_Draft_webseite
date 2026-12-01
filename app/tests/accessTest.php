@@ -9,7 +9,6 @@ function expectedAccess(): array {
     return [
         'GET login' => $public, 'POST login' => $public,
         'GET login-code' => $public, 'POST login-code' => $public,
-        'GET login-link' => $public, 'POST login-link' => $public,
         'GET postfach' => $public,
         'GET password-forgot' => $public, 'POST password-forgot' => $public,
         'GET password-set' => $public, 'POST password-set' => $public,
@@ -99,15 +98,15 @@ test('no GET route changes the database', function () {
     $w = new World();
     $b = $w->browser()->loginAs(ADMIN);
     $anon = $w->browser();
-    $anon->requestLogin(MEMBER);
+    $anon->requestReset(MEMBER);
     $id = $w->member(MEMBER)['id'];
     $before = $w->dump();
     $w->wait(7200);
     foreach (array_keys(expectedAccess()) as $key) {
         [$method, $route] = explode(' ', $key);
         if ($method !== 'GET') continue;
-        $b->get($route, ['id' => $id, 't' => $w->token(MEMBER)]);
-        $anon->get($route, ['id' => $id, 't' => $w->token(MEMBER)]);
+        $b->get($route, ['id' => $id, 't' => $w->resetToken(MEMBER)]);
+        $anon->get($route, ['id' => $id, 't' => $w->resetToken(MEMBER)]);
     }
     same($before, $w->dump());
 });
@@ -121,7 +120,7 @@ test('a GET route that tries to write fails, and POST can write afterwards', fun
     catch (PDOException $e) { $threw = true; }
     yes($threw, 'write during GET went through');
     same(30, (int) $w->value('SELECT COUNT(*) FROM members'));
-    same(302, $b->requestLogin(MEMBER)->status);
+    same(302, $b->requestReset(MEMBER)->status);
 });
 
 test('the app is locked without the dev password protection', function () {

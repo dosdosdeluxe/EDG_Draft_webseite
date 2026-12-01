@@ -5,7 +5,7 @@
   <?php if (!$mails): ?><p class="app-karte">Das Postfach ist leer.</p><?php endif ?>
   <?php
   // only our own links become clickable, everything else stays text
-  $linkStart = preg_quote(e($baseUrl . '?r='), '~') . '(?:login-link|password-set|email-confirm)' . preg_quote(e('&t='), '~');
+  $linkStart = preg_quote(e($baseUrl . '?r='), '~') . '(?:password-set|email-confirm)' . preg_quote(e('&t='), '~');
   foreach ($mails as $mail): ?>
     <article class="app-karte app-mail">
       <h2><?= e($mail['subject']) ?></h2>

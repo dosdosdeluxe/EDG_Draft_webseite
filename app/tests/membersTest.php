@@ -77,16 +77,15 @@ test('an address change ends sessions and links, informs the old address and is 
     $w = new World();
     $victim = $w->browser()->loginAs(MEMBER);
     $w->wait(1000);
-    $w->browser()->requestLogin(MEMBER);
-    $oldToken = $w->token(MEMBER);
+    $w->browser()->requestReset(MEMBER);
+    $oldToken = $w->resetToken(MEMBER);
     $b = $w->browser()->loginAs(BOARD);
     same(302, saveMember($w, $b, MEMBER, ['email' => 'Neu.Berger@example.org'])->status);
     same('neu.berger@example.org', $w->member('neu.berger@example.org')['email']);
     same(302, $victim->get('home')->status);
-    $anon = $w->browser(); $anon->get('login');
-    same(410, $anon->post('login-link', ['t' => $oldToken])->status);
+    same(410, $w->browser()->setPasswordWith($oldToken)->status);
     contains('geändert', $w->lastMail(MEMBER)['body']);
-    lacks('login-link', $w->lastMail(MEMBER)['body']);
+    lacks('password-set', $w->lastMail(MEMBER)['body']);
     same(1, (int) $w->value("SELECT COUNT(*) FROM audit_log WHERE action = 'email_change'"));
 });
 
@@ -232,7 +231,7 @@ test('member data is escaped everywhere and no page contains a script', function
     $own = $w->browser()->loginAs(MEMBER);
     $pages = [
         $b->get('members'), $b->get('members', ['q' => $evil]), $b->get('member', ['id' => $w->member(MEMBER)['id']]),
-        $own->get('home'), $w->browser()->get('postfach'), $w->browser()->get('login-link', ['t' => $evil]),
+        $own->get('home'), $w->browser()->get('postfach'), $w->browser()->get('password-set', ['t' => $evil]),
     ];
     foreach ($pages as $page) lacks('<script', $page->body);
     contains('&lt;script&gt;', $pages[2]->body);

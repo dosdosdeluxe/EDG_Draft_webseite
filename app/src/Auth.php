@@ -2,13 +2,19 @@
 namespace Edg;
 defined('EDG_APP') || exit;
 
-/** Passwordless login: one mail with a link and a six digit code, both valid for 30 minutes. */
+/**
+ * Login with address and password. Board and admin also enter a code that comes by mail.
+ * Invitations and "forgot password" lead to the same page to set a password.
+ */
 final class Auth {
-    private const VALID = 30 * 60;
     public const CHANGE_VALID = 30 * 60;
     public const RESET_VALID = 3600;
     public const INVITE_VALID = 14 * 86400;
-    private const TRIES_PER_REQUEST = 5;
+    /** These roles see every member's data, a password alone is not enough for them. */
+    public const SECOND_FACTOR_ROLES = ['vorstand', 'admin'];
+    public const CODE_VALID = 600;
+    public const CODE_TRIES = 5;
+    private const NO = ['status' => 'wrong', 'session' => null, 'mail' => null];
     private App $app;
     public function __construct(App $app) { $this->app = $app; }
 
@@ -17,62 +23,66 @@ final class Auth {
         return hash_hmac('sha256', "code|$tokenHash|$code", $this->app->config->secret());
     }
 
-    /** Behaves the same for every address. Returns the id of the mail to deliver, if there is one. */
-    public function request(string $email, string $browserHash, string $ip): ?int {
+    /**
+     * Checks address and password. Every unknown, left or passwordless address costs the same work and counts
+     * as a failed try, so neither the answer nor the block tells which addresses exist.
+     * @return array{status:string,session:?string,mail:?int} status ok, code, wrong or blocked
+     */
+    public function login(string $email, string $password, string $browserHash, string $ip, string $device): array {
         $db = $this->app->db;
-        return $db->transaction(function () use ($db, $email, $browserHash, $ip) {
+        return $db->transaction(function () use ($db, $email, $password, $browserHash, $ip, $device) {
             $rate = $this->app->rateLimit;
-            $limits = [
-                [$rate->bucket('mail15', $email), 3, 900],
-                [$rate->bucket('mailday', $email), 10, 86400],
-                [$rate->bucket('ip', $ip), 20, 3600],
-                [$rate->bucket('all', ''), 200, 3600],
-            ];
-            if (!$rate->isFree($limits)) return null;
-            $rate->record($limits);
-
+            $limits = [[$rate->bucket('pwfail', $email), 10, 3600], [$rate->bucket('pwfailip', $ip), 30, 3600]];
+            if (!$rate->isFree($limits)) return ['status' => 'blocked'] + self::NO;
             $member = $db->one("SELECT * FROM members WHERE email = ? AND status <> 'ausgetreten'", [$email]);
-            $token = App::randomToken();
-            $tokenHash = hash('sha256', $token);
-            $code = sprintf('%06d', random_int(0, 999999));
-            $now = $this->app->now();
-            $db->exec('DELETE FROM login_requests WHERE expires_at < ?', [$now - 86400]);
-            $db->exec("INSERT INTO login_requests (member_id, email_key, purpose, token_hash, code_mac, browser_hash, created_at, expires_at)
-                VALUES (?, ?, 'login', ?, ?, ?, ?, ?)",
-                [$member['id'] ?? null, $this->emailKey($email), $tokenHash, $this->codeMac($tokenHash, $code), $browserHash, $now, $now + self::VALID]);
-            if (!$member) return null;
+            $hash = $member['password_hash'] ?? null;
+            $options = $this->app->config->passwordOptions();
+            if ($hash === null) {
+                Passwords::hash($password, $options); // same work as a real check
+                $right = false;
+            } else {
+                $right = password_verify($password, $hash);
+            }
+            if (!$right) {
+                $rate->record($limits);
+                return self::NO;
+            }
+            $id = (int) $member['id'];
+            if (Passwords::needsRehash($hash, $options)) $this->app->members->rehashPassword($id, Passwords::hash($password, $options));
 
-            $link = $this->app->config->baseUrl() . '?r=login-link&t=' . $token;
-            return $this->app->mailer->queue('login', (int) $member['id'], $member['email'], 'Ihre Anmeldung bei den Eagle Golfers',
-                "Guten Tag,\n\nmit diesem Link melden Sie sich an:\n$link\n\n"
-                . "Oder geben Sie auf der Anmeldeseite diesen Zahlencode ein:\n\n    $code\n\n"
-                . "Link und Code gelten 30 Minuten.\nWenn Sie nichts angefordert haben, müssen Sie nichts tun.\n");
+            if (in_array($member['role'], self::SECOND_FACTOR_ROLES, true)) {
+                $mailLimits = [[$rate->bucket('mail15', $email), 3, 900], [$rate->bucket('mailday', $email), 10, 86400]];
+                if (!$rate->isFree($mailLimits)) return ['status' => 'blocked'] + self::NO;
+                $rate->record($mailLimits);
+                $this->closeRequests($id, ['second_factor']);
+                $tokenHash = hash('sha256', App::randomToken());
+                $code = sprintf('%06d', random_int(0, 999999));
+                $now = $this->app->now();
+                $db->exec("INSERT INTO login_requests (member_id, email_key, purpose, token_hash, code_mac, browser_hash, created_at, expires_at)
+                    VALUES (?, ?, 'second_factor', ?, ?, ?, ?, ?)",
+                    [$id, $this->emailKey($email), $tokenHash, $this->codeMac($tokenHash, $code), $browserHash, $now, $now + self::CODE_VALID]);
+                $mail = $this->app->mailer->queue('login_code', $id, $member['email'], 'Ihr Anmeldecode für die Eagle Golfers',
+                    "Guten Tag,\n\nIhr Code für die Anmeldung:\n\n    $code\n\nDer Code gilt 10 Minuten.\n"
+                    . "Wenn Sie sich nicht gerade angemeldet haben, kennt jemand Ihr Passwort. Bitte legen Sie dann über „Passwort vergessen?“ ein neues fest.\n");
+                return ['status' => 'code', 'session' => null, 'mail' => $mail];
+            }
+            return ['status' => 'ok', 'session' => $this->startLogin($id, $device), 'mail' => null];
         });
     }
 
-    private function open(string $token): ?array {
-        return $this->app->db->one("SELECT r.id, r.email_key, r.member_id, m.email FROM login_requests r JOIN members m ON m.id = r.member_id
-            WHERE r.token_hash = ? AND r.purpose = 'login' AND r.used_at IS NULL AND r.expires_at > ? AND m.status <> 'ausgetreten'",
-            [hash('sha256', $token), $this->app->now()]);
-    }
-
-    /** Reading only: mail scanners open links, that must not use them up. */
-    public function accountForLink(string $token): ?string { return $this->open($token)['email'] ?? null; }
-
-    /** @return string|null the new session token */
-    public function useLink(string $token, string $device): ?string {
-        return $this->app->db->transaction(function () use ($token, $device) {
-            $request = $this->open($token);
-            return $request ? $this->consume($request, $device) : null;
-        });
+    /** Open set links and codes are no longer needed; a pending address change stays. */
+    private function startLogin(int $memberId, string $device): string {
+        $this->closeRequests($memberId, ['invite', 'reset', 'second_factor']);
+        $this->app->audit->log('login', $memberId, $memberId);
+        return $this->app->sessions->create($memberId, $device);
     }
 
     /** Only the newest request of this browser accepts a code. */
     public function useCode(string $code, string $browserHash, string $ip, string $device): ?string {
         $db = $this->app->db;
         return $db->transaction(function () use ($db, $code, $browserHash, $ip, $device) {
-            $r = $db->one("SELECT * FROM login_requests WHERE browser_hash = ? AND purpose = 'login' ORDER BY id DESC LIMIT 1", [$browserHash]);
-            if (!$r || $r['used_at'] !== null || $r['expires_at'] <= $this->app->now() || $r['failed_tries'] >= self::TRIES_PER_REQUEST) return null;
+            $r = $db->one("SELECT * FROM login_requests WHERE browser_hash = ? AND purpose = 'second_factor' ORDER BY id DESC LIMIT 1", [$browserHash]);
+            if (!$r || $r['used_at'] !== null || $r['expires_at'] <= $this->app->now() || $r['failed_tries'] >= self::CODE_TRIES) return null;
             $rate = $this->app->rateLimit;
             $limits = [['codeday:' . $r['email_key'], 10, 86400], [$rate->bucket('codeip', $ip), 30, 3600]];
             if (!$rate->isFree($limits)) return null;
@@ -114,7 +124,7 @@ final class Auth {
             $token = App::randomToken();
             $db->exec("INSERT INTO login_requests (member_id, email_key, purpose, new_email, token_hash, code_mac, browser_hash, created_at, expires_at)
                 VALUES (?, ?, 'email_change', ?, ?, '', '', ?, ?)",
-                [$member['id'], $this->emailKey($newEmail), $newEmail, hash('sha256', $token), $now, $now + self::VALID]);
+                [$member['id'], $this->emailKey($newEmail), $newEmail, hash('sha256', $token), $now, $now + self::CHANGE_VALID]);
             return $this->app->mailer->queue('email_confirm', (int) $member['id'], $newEmail, 'Bitte bestätigen Sie Ihre neue E-Mail-Adresse',
                 "Guten Tag,\n\ndiese Adresse soll der neue Zugang für den Mitgliederbereich werden. Zum Bestätigen:\n"
                 . $this->app->config->baseUrl() . "?r=email-confirm&t=$token\n\n"
@@ -155,9 +165,7 @@ final class Auth {
         if ($db->exec('UPDATE login_requests SET used_at = ? WHERE id = ? AND used_at IS NULL AND expires_at > ?', [$now, $request['id'], $now]) !== 1) {
             return null;
         }
-        $this->closeRequests((int) $request['member_id']);
-        $this->app->audit->log('login', (int) $request['member_id'], (int) $request['member_id']);
-        return $this->app->sessions->create((int) $request['member_id'], $device);
+        return $this->startLogin((int) $request['member_id'], $device);
     }
 
     /** Closes the open links of a member, all of them or only those of the given purposes. */

@@ -44,12 +44,12 @@ test('the export contains no token, code, hash or working link', function () {
     $w = new World();
     $b = $w->browser()->loginAs(MEMBER);
     $b->refreshCsrf();
-    $b->post('profile-email', ['email' => 'neu@example.org']);
+    $b->post('profile-email', ['email' => 'neu@example.org', 'current_password' => TEST_PASSWORD]);
     $change = $w->lastMail('neu@example.org')['body'];
     preg_match('/t=([A-Za-z0-9_-]+)/', $change, $m);
     $w->wait(1000);
-    $w->browser()->requestLogin(MEMBER);
-    $secrets = [$w->token(MEMBER), $w->code(MEMBER), $m[1], $b->cookies['__Secure-edg_session']];
+    $w->browser()->requestReset(MEMBER);
+    $secrets = [$w->resetToken(MEMBER), $m[1], $b->cookies['__Secure-edg_session'], $w->member(MEMBER)['password_hash'], TEST_PASSWORD];
     foreach ($w->rows('SELECT token_hash, code_mac, browser_hash, email_key FROM login_requests') as $r) $secrets = array_merge($secrets, array_filter(array_values($r)));
     foreach ($w->rows('SELECT token_hash FROM sessions') as $r) $secrets[] = $r['token_hash'];
     $b->refreshCsrf();
@@ -118,7 +118,7 @@ test('what the own actions changed about others stays out of the export', functi
 test('the export uses words, not internal values', function () {
     $w = new World();
     $b = $w->browser()->loginAs(MEMBER);
-    $b->post('profile-email', ['email' => 'neu@example.org']);
+    $b->post('profile-email', ['email' => 'neu@example.org', 'current_password' => TEST_PASSWORD]);
     $b->refreshCsrf();
     $b->post('profile-consent', ['kind' => 'turnierergebnisse', 'action' => 'erteilt']);
     $b->refreshCsrf();

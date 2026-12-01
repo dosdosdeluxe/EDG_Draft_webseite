@@ -5,7 +5,7 @@ CREATE TABLE login_requests_new (
   id INTEGER PRIMARY KEY,
   member_id INTEGER REFERENCES members(id) ON DELETE CASCADE,
   email_key TEXT NOT NULL,
-  purpose TEXT NOT NULL CHECK (purpose IN ('invite','reset','email_change','second_factor','login')),
+  purpose TEXT NOT NULL CHECK (purpose IN ('invite','reset','email_change','second_factor')),
   new_email TEXT,
   token_hash TEXT NOT NULL UNIQUE,
   code_mac TEXT NOT NULL DEFAULT '',

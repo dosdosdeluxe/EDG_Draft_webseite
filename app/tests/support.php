@@ -68,9 +68,10 @@ final class World {
     public function member(string $email): array { return $this->row('SELECT * FROM members WHERE email = ?', [$email]) ?? throw new Failure("no member $email"); }
     public function mailsTo(string $email): array { return $this->rows('SELECT * FROM outbox WHERE recipient = ? ORDER BY id', [$email]); }
     public function lastMail(string $email): array { $m = $this->mailsTo($email); if (!$m) throw new Failure("no mail to $email"); return $m[count($m) - 1]; }
-    public function token(string $email): string {
-        if (!preg_match('/login-link&t=([A-Za-z0-9_-]+)/', $this->lastMail($email)['body'], $m)) throw new Failure('no link in mail');
-        return $m[1];
+    /** Straight into the database with the cheapest cost, the way through the forms is tested elsewhere. */
+    public function givePassword(string $email, string $pw = TEST_PASSWORD): void {
+        $this->app->db->exec('UPDATE members SET password_hash = ?, password_set_at = ? WHERE email = ?',
+            [password_hash($pw, PASSWORD_DEFAULT, ['cost' => 4]), $this->now, $email]);
     }
     public function resetToken(string $email): string {
         if (!preg_match('/password-set&t=([A-Za-z0-9_-]+)/', $this->lastMail($email)['body'], $m)) throw new Failure('no set link in mail');
@@ -134,16 +135,23 @@ final class Browser {
         $this->get('password-set', ['t' => $token]);
         return $this->post('password-set', ['t' => $token, 'password' => $pw, 'password_repeat' => $repeat ?? $pw]);
     }
-    public function requestLogin(string $email): Response {
+    public function login(string $email, string $pw = TEST_PASSWORD): Response {
         $this->get('login');
-        return $this->post('login', ['email' => $email]);
+        return $this->post('login', ['email' => $email, 'password' => $pw]);
     }
+    /**
+     * Gives the account a password if it has none, logs in and, for board and admin, enters the mailed code.
+     * Rate counters are cleared afterwards so that several logins in one test do not hit the mail limit.
+     */
     public function loginAs(string $email): self {
-        $this->requestLogin($email);
-        $t = $this->w->token($email);
-        $this->get('login-link', ['t' => $t]);
-        $res = $this->post('login-link', ['t' => $t]);
-        same(302, $res->status, "login of $email");
+        if ($this->w->value('SELECT password_hash FROM members WHERE email = ?', [$email]) === null) $this->w->givePassword($email);
+        $res = $this->login($email);
+        if (location($res) === '?r=login-code') {
+            $this->get('login-code');
+            $res = $this->post('login-code', ['code' => $this->w->code($email)]);
+        }
+        same('?r=home', location($res), "login of $email");
+        $this->w->app->db->exec('DELETE FROM rate_events');
         $this->refreshCsrf();
         return $this;
     }
