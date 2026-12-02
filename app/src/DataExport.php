@@ -27,6 +27,12 @@ final class DataExport {
             'reject_reason' => 'Ablehnungsgrund', 'reminded_at' => 'Redakteure erinnert am',
         ], 'hidden' => ['id' => 'row number', 'author_id' => 'the member', 'tournament_id' => 'shown as the tournament name', 'version' => 'technical',
             'reviewed_by' => 'another person', 'form_token' => 'technical']],
+        'matchplay_matches' => ['title' => 'Matchplay-Partien', 'columns' => [
+            'round' => 'Runde', 'status' => 'Stand', 'winner_id' => 'Sieger', 'result' => 'Ergebnis', 'reported_at' => 'Gemeldet am', 'confirmed_at' => 'Bestätigt am',
+            'disputed_at' => 'Widerspruch am', 'dispute_reason' => 'Begründung des Widerspruchs', 'released_at' => 'Freigegeben am',
+        ], 'hidden' => ['id' => 'row number', 'season_id' => 'the season', 'position' => 'technical', 'player_a' => 'the players, the other is another person',
+            'player_b' => 'the players, the other is another person', 'reported_by' => 'one of the two players',
+            'released_by' => 'another person', 'released_auto' => 'technical', 'reminded_at' => 'technical', 'version' => 'technical']],
         'media' => ['title' => 'Fotos (von Ihnen hochgeladen)', 'columns' => [
             'width' => 'Breite in Pixeln', 'height' => 'Höhe in Pixeln', 'bytes' => 'Größe in Byte', 'alt' => 'Bildbeschreibung',
             'consent_at' => 'Einverständnis bestätigt am', 'created_at' => 'Hochgeladen am',
@@ -62,6 +68,7 @@ final class DataExport {
     ];
     public const EXCLUDED_TABLES = [
         'post_media' => 'only the order of photos within posts',
+        'matchplay_seasons' => 'the club\'s seasons; what concerns the member is under the matches',
         'rate_events' => 'counters against abuse, only keyed hashes, kept for at most a day',
         'tournaments' => 'the club\'s tournaments; what concerns the member is under registrations and organizers',
         'import_batches' => 'upload of the board, about other people, deleted after an hour',
@@ -74,7 +81,9 @@ final class DataExport {
         'handicap_add' => 'Vorgabe eingetragen', 'consent_withdraw' => 'Widerruf eingetragen', 'sessions_end' => 'Anmeldungen beendet',
         'members_export' => 'Mitgliederliste exportiert', 'data_export' => 'Datenexport', 'password_set' => 'Passwort festgelegt', 'invite_sent' => 'Einladung verschickt', 'password_change' => 'Passwort geändert', 'members_import' => 'Mitglieder importiert', 'message_sent' => 'Nachricht an Mitglieder verschickt', 'organizer_add' => 'Als Veranstalter eingetragen',
         'organizer_remove' => 'Als Veranstalter entfernt', 'tournament_cancel' => 'Turnier abgesagt', 'entry_remove' => 'Anmeldung durch die Turnierleitung entfernt', 'tournament_invite' => 'Turniereinladungen verschickt', 'starter_csv' => 'Starterliste heruntergeladen',
-        'post_publish' => 'Beitrag veröffentlicht', 'post_reject' => 'Beitrag abgelehnt', 'post_offline' => 'Beitrag offline genommen', 'post_delete' => 'Beitrag gelöscht', 'media_delete' => 'Foto gelöscht',
+        'post_publish' => 'Beitrag veröffentlicht', 'post_reject' => 'Beitrag abgelehnt', 'post_offline' => 'Beitrag offline genommen', 'post_delete' => 'Beitrag gelöscht', 'matchplay_season' => 'Matchplay-Saison angelegt', 'matchplay_pairing' => 'Matchplay-Paarung eingetragen',
+        'matchplay_report' => 'Matchplay-Ergebnis gemeldet', 'matchplay_confirm' => 'Matchplay-Ergebnis bestätigt', 'matchplay_dispute' => 'Matchplay-Ergebnis bestritten',
+        'matchplay_release' => 'Matchplay-Ergebnis freigegeben', 'matchplay_reject' => 'Matchplay-Ergebnis zurückgewiesen', 'media_delete' => 'Foto gelöscht',
     ];
 
     /** Stored codes in words, per column. */
@@ -112,6 +121,7 @@ final class DataExport {
         if ($table === 'posts') {
             return $app->db->all('SELECT p.*, t.name AS tournament FROM posts p LEFT JOIN tournaments t ON t.id = p.tournament_id WHERE p.author_id = ? ORDER BY p.id', [$id]);
         }
+        if ($table === 'matchplay_matches') return $app->db->all('SELECT * FROM matchplay_matches WHERE player_a = ? OR player_b = ? ORDER BY id', [$id, $id]);
         if ($table === 'media') return $app->db->all('SELECT * FROM media WHERE uploaded_by = ? ORDER BY id', [$id]);
         if ($table === 'member_avatars') return $app->db->all('SELECT * FROM member_avatars WHERE member_id = ?', [$id]);
         if ($table === 'member_roles') return $app->db->all('SELECT * FROM member_roles WHERE member_id = ? ORDER BY role', [$id]);
@@ -134,6 +144,9 @@ final class DataExport {
                     // and a post has its own stages, its text is shown exactly as written
                     if ($table === 'outbox' && $column === 'kind') $line[] = self::MAIL_KINDS[$row[$column]] ?? (string) $row[$column];
                     elseif ($table === 'posts' && $column === 'status') $line[] = Posts::STATUS[$row[$column]];
+                    elseif ($table === 'matchplay_matches' && $column === 'status') $line[] = Matchplay::STATUS[$row[$column]];
+                    // the opponent is another person: only said who won, not named
+                    elseif ($table === 'matchplay_matches' && $column === 'winner_id') $line[] = $row[$column] === null ? '' : ((int) $row[$column] === $id ? 'Sie' : 'Ihr Gegner');
                     elseif ($table === 'posts' && $column === 'body') $line[] = (string) $row[$column];
                     else $line[] = self::readable($column, $row[$column], $row, $id);
                 }

@@ -113,6 +113,7 @@ final class Router {
             $c->member['organizes'] = $this->app->tournaments->organizerWindowOpen((int) $c->member['id'], $this->app->now());
             // former organizers keep the link to their own posts
             $c->member['has_posts'] = $this->app->posts->hasPosts((int) $c->member['id']);
+            $c->member['has_matches'] = $this->app->matchplay->hasMatches((int) $c->member['id']);
         }
 
         // over post_max_size PHP drops the whole form; without this the answer would be "form expired"

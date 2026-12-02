@@ -213,6 +213,35 @@ async function ansichten(neueSeite, url, besuche) {
 
   await beitraege(neueSeite, url, besuche);
 
+  // Matchplay: Saison anlegen und paaren, zwei Spieler melden und widersprechen, der Spielführer entscheidet
+  const waehle = (auswahl, text) => auswahl.evaluate((el, t) => { el.value = [...el.options].find((o) => o.text.includes(t)).value; }, text);
+  s = await neueSeite();
+  await anmelden(s, url, KONTEN.spielfuehrer);
+  await s.goto(`${url}?r=matchplay-admin`); await besuche(s, 'spielführer: Matchplay ohne Saison');
+  await s.fill('#name', '');
+  await ungeprueftSenden(s, s.getByRole('button', { name: 'Saison anlegen' })); await besuche(s, 'spielführer: Saison unvollständig');
+  await s.fill('#name', 'Prüf-Matchplay'); await s.selectOption('#size', '4');
+  await s.getByRole('button', { name: 'Saison anlegen' }).click(); await s.waitForURL(/r=matchplay-admin&saison=\d+/); await besuche(s, 'spielführer: Saison mit leerem Turnierbaum');
+  for (const [i, [a, b]] of [['Berger', 'Neumann'], ['Schulz', 'Petersen']].entries()) {
+    // das Formular bleibt, solange die Partie offen ist: Partie 1 und 2 stehen untereinander
+    const formular = s.locator('form[action*="matchplay-pairing"]').nth(i);
+    await waehle(formular.locator('select[name="player_a"]'), a); await waehle(formular.locator('select[name="player_b"]'), b);
+    await formular.getByRole('button', { name: 'Paarung speichern' }).click(); await s.waitForURL(/ok=paarung/);
+  }
+  await besuche(s, 'spielführer: Paarungen eingetragen');
+  const spieler = await neueSeite();
+  await anmelden(spieler, url, KONTEN.mitglied);
+  await spieler.goto(`${url}?r=my-matchplay`); await besuche(spieler, 'mitglied: Matchplay, Ergebnis melden');
+  await spieler.getByRole('button', { name: 'Ergebnis melden' }).click(); await spieler.waitForURL(/ok=gemeldet/); await besuche(spieler, 'mitglied: Ergebnis gemeldet');
+  const gegner = await neueSeite();
+  await anmelden(gegner, url, 'r.neumann@example.org');
+  await gegner.goto(`${url}?r=my-matchplay`); await besuche(gegner, 'gegner: Ergebnis bestätigen oder widersprechen');
+  await gegner.getByRole('button', { name: 'Nein, ich widerspreche' }).click(); await besuche(gegner, 'gegner: Widerspruch ohne Begründung');
+  await gegner.fill('textarea[name="grund"]', 'Loch 12 war geteilt.');
+  await gegner.getByRole('button', { name: 'Nein, ich widerspreche' }).click(); await gegner.waitForURL(/ok=widerspruch/); await besuche(gegner, 'gegner: Widerspruch eingetragen');
+  await s.goto(`${url}?r=matchplay-admin`); await besuche(s, 'spielführer: strittiges Ergebnis wartet');
+  await s.getByRole('button', { name: 'Entscheiden und freigeben' }).click(); await s.waitForURL(/ok=freigegeben/); await besuche(s, 'spielführer: Ergebnis freigegeben');
+
   // Profil; die Adressänderung zuletzt, sie beendet die Anmeldung
   s = await neueSeite();
   await anmelden(s, url, 'r.neumann@example.org');

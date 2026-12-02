@@ -9,6 +9,8 @@ function expectedAccess(): array {
     $captain = ['spielfuehrer' => 'ok'] + $board;
     // the test sends ?id= of a member; no tournament has that id
     $captain404 = ['anon' => 'login', 'mitglied' => 'no', 'redakteur' => 'no', 'spielfuehrer' => '404', 'vorstand' => '404', 'admin' => '404'];
+    // no match has the id of a member, but you need to be logged in
+    $self404 = ['anon' => 'login', 'mitglied' => '404', 'redakteur' => '404', 'spielfuehrer' => '404', 'vorstand' => '404', 'admin' => '404'];
     // no post has the id of a member
     $writer404 = ['anon' => 'login', 'mitglied' => 'no', 'redakteur' => '404', 'spielfuehrer' => 'no', 'vorstand' => 'no', 'admin' => '404'];
     return [
@@ -37,6 +39,9 @@ function expectedAccess(): array {
         'GET news-post' => array_fill_keys(array_keys($public), '404'), 'GET media' => array_fill_keys(array_keys($public), '404'),
         'GET post-edit' => $writer404, 'POST post-save' => $writer404, 'GET post-preview' => $writer404, 'POST post-review' => $writer404,
         'GET post-delete' => $writer404, 'POST post-delete' => $writer404,
+        'GET matchplay-admin' => $captain, 'POST matchplay-season' => $captain, 'POST matchplay-pairing' => $captain404, 'POST matchplay-decide' => $captain404,
+        // no match has the id of a member
+        'GET my-matchplay' => $self, 'POST matchplay-report' => $self404, 'POST matchplay-confirm' => $self404,
         'GET message-new' => $board, 'POST message-new' => $board, 'POST message-send' => $board,
         'GET unsubscribe' => $public, 'POST unsubscribe' => $public,
         'GET members-import' => $board, 'POST members-import' => $board, 'POST members-import-apply' => $board,

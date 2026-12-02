@@ -4,6 +4,7 @@ $tiles = [
     ['members.import', 'members-import', 'Mitglieder importieren', 'Die Mitgliederliste als CSV-Datei aus Excel übernehmen.'],
     ['members.manage', 'members-invite', 'Einladungen verschicken', 'An alle ohne Passwort und ohne gültige Einladung.'],
     ['tournaments.manage', 'tournaments', 'Turniere', 'Anlegen, einladen, Anmeldungen und Warteliste, Starterliste.'],
+    ['tournaments.manage', 'matchplay-admin', 'Matchplay', 'Saison anlegen, Paarungen eintragen, Ergebnisse freigeben.'],
     ['members.message', 'message-new', 'Nachricht an Mitglieder', 'Rundmail an alle, die zugestimmt haben, mit Link zum Abbestellen.'],
 ];
 ?>
