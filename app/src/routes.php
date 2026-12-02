@@ -60,6 +60,7 @@ function routes(): array {
         'POST post-review' => ['posts.publish', [PostPages::class, 'review']],
         'GET post-delete' => ['posts.write', [PostPages::class, 'deleteForm']],
         'POST post-delete' => ['posts.write', [PostPages::class, 'delete']],
+        'GET matchplay' => ['public', [MatchplayPages::class, 'publicPage']],
         'GET matchplay-admin' => ['tournaments.manage', [MatchplayPages::class, 'adminPage']],
         'POST matchplay-season' => ['tournaments.manage', [MatchplayPages::class, 'createSeason']],
         'POST matchplay-pairing' => ['tournaments.manage', [MatchplayPages::class, 'pair']],

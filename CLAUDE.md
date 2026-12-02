@@ -132,6 +132,12 @@ die Punkte unter "Risiken" im Plan.
 - Fällige Turnier-Erinnerungen schickt jedes abgesendete Formular (`Router`), nie ein
   reiner Seitenaufruf: GET darf nichts schreiben. Nach einem Zeitsprung in Tests neu anmelden
   (Sitzungen halten 90 Tage), sonst ist ein Test durch die Weiterleitung scheinbar grün.
+- Matchplay (`app/src/Matchplay.php`): Ein Ergebnis geht offen, gemeldet, bestätigt (oder strittig), freigegeben. Jede Änderung ist ein UPDATE auf die gesehene Version.
+  Der Sieger rückt beim Freigeben vor; ein anderer Sieger oder Zurücknehmen geht nur, solange die nächste Partie offen ist (von hinten nach vorn).
+  Ohne Cron: Jedes abgesendete Formular gibt bestätigte Ergebnisse nach 24 Stunden frei und erinnert den Spielführer nach 12 Stunden (ohne Formular in diesem
+  Fenster keine Erinnerung). Die öffentliche Seite rechnet die 24 Stunden beim Lesen aus und schreibt nie. Ohne Einwilligung `name_ergebnisliste`, und nach dem
+  Austritt, stehen dort nur Initialen. Mails zum Spielbetrieb brauchen keine Rundmail-Einwilligung (Entscheidung B1), der Einwilligungstext muss das und die Initialen
+  nennen (juristisch prüfen).
 - Vorlagen nur mit dem Write-Werkzeug neu anlegen, nicht per Shell: `message.php` ist die
   allgemeine Meldungsvorlage und wurde einmal versehentlich überschrieben.
 

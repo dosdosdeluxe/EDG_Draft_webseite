@@ -39,7 +39,7 @@ function expectedAccess(): array {
         'GET news-post' => array_fill_keys(array_keys($public), '404'), 'GET media' => array_fill_keys(array_keys($public), '404'),
         'GET post-edit' => $writer404, 'POST post-save' => $writer404, 'GET post-preview' => $writer404, 'POST post-review' => $writer404,
         'GET post-delete' => $writer404, 'POST post-delete' => $writer404,
-        'GET matchplay-admin' => $captain, 'POST matchplay-season' => $captain, 'POST matchplay-pairing' => $captain404, 'POST matchplay-decide' => $captain404,
+        'GET matchplay' => $public, 'GET matchplay-admin' => $captain, 'POST matchplay-season' => $captain, 'POST matchplay-pairing' => $captain404, 'POST matchplay-decide' => $captain404,
         // no match has the id of a member
         'GET my-matchplay' => $self, 'POST matchplay-report' => $self404, 'POST matchplay-confirm' => $self404,
         'GET message-new' => $board, 'POST message-new' => $board, 'POST message-send' => $board,

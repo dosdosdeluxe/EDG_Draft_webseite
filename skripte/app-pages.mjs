@@ -229,6 +229,8 @@ async function ansichten(neueSeite, url, besuche) {
     await formular.getByRole('button', { name: 'Paarung speichern' }).click(); await s.waitForURL(/ok=paarung/);
   }
   await besuche(s, 'spielführer: Paarungen eingetragen');
+  const besucher = await neueSeite();
+  await besucher.goto(`${url}?r=matchplay`); await besuche(besucher, 'anonym: Turnierbaum ohne Ergebnisse');
   const spieler = await neueSeite();
   await anmelden(spieler, url, KONTEN.mitglied);
   await spieler.goto(`${url}?r=my-matchplay`); await besuche(spieler, 'mitglied: Matchplay, Ergebnis melden');
@@ -241,6 +243,7 @@ async function ansichten(neueSeite, url, besuche) {
   await gegner.getByRole('button', { name: 'Nein, ich widerspreche' }).click(); await gegner.waitForURL(/ok=widerspruch/); await besuche(gegner, 'gegner: Widerspruch eingetragen');
   await s.goto(`${url}?r=matchplay-admin`); await besuche(s, 'spielführer: strittiges Ergebnis wartet');
   await s.getByRole('button', { name: 'Entscheiden und freigeben' }).click(); await s.waitForURL(/ok=freigegeben/); await besuche(s, 'spielführer: Ergebnis freigegeben');
+  await besucher.goto(`${url}?r=matchplay`); await besuche(besucher, 'anonym: Turnierbaum mit Ergebnis');
   await s.locator('summary', { hasText: 'Ergebnis korrigieren' }).click(); await besuche(s, 'spielführer: Korrektur geöffnet');
   await s.getByRole('button', { name: 'Korrektur speichern' }).click(); await s.waitForURL(/ok=korrigiert/); await besuche(s, 'spielführer: Ergebnis korrigiert');
   await s.locator('summary', { hasText: 'Ergebnis korrigieren' }).click();

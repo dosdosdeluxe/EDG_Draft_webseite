@@ -1,6 +1,6 @@
 # Plan: Matchplay-Ergebnisse melden und freigeben (Schritt 8)
 
-Stand 2026-12-02. Status: **Entscheidungen getroffen, noch nichts gebaut.**
+Stand 2026-12-02. Status: **Teil 1 (Daten, Logik, Seiten, Korrektur nach Freigabe) und Teil 2 (Mails, Freigabe nach 24 Stunden, Erinnerung, öffentlicher Turnierbaum) gebaut.**
 
 **Entschieden am 2026-12-02:**
 - **A2:** Ohne Einwilligung „Name in Ergebnislisten“ zeigt der öffentliche Turnierbaum nur Initialen („A. B.“). Gegner und Spielführer sehen immer den Namen. Risiko, vor der Entscheidung genannt: In einem Verein mit etwa 50 Mitgliedern sind Initialen fast so identifizierend wie der Name, und der Einwilligungstext verspricht, dass der Name nur mit Einwilligung öffentlich steht. Das Risiko ist bewusst eingegangen, der Einwilligungstext muss deshalb Initialen erwähnen (juristisch zu prüfen).

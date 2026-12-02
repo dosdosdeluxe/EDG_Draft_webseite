@@ -5,6 +5,7 @@
   <div class="wrap app-nav__zeile">
     <a href="?r=home">Mein Bereich</a>
     <a href="?r=news">Aktuelles</a>
+    <a href="?r=matchplay">Turnierbaum</a>
     <a href="?r=profile">Meine Daten</a>
     <a href="?r=my-tournaments">Turniere</a>
     <?php if (!empty($me['has_matches'])): ?><a href="?r=my-matchplay">Matchplay</a><?php endif ?>

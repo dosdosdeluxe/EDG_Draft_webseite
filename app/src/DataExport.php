@@ -83,7 +83,7 @@ final class DataExport {
         'organizer_remove' => 'Als Veranstalter entfernt', 'tournament_cancel' => 'Turnier abgesagt', 'entry_remove' => 'Anmeldung durch die Turnierleitung entfernt', 'tournament_invite' => 'Turniereinladungen verschickt', 'starter_csv' => 'Starterliste heruntergeladen',
         'post_publish' => 'Beitrag veröffentlicht', 'post_reject' => 'Beitrag abgelehnt', 'post_offline' => 'Beitrag offline genommen', 'post_delete' => 'Beitrag gelöscht', 'matchplay_season' => 'Matchplay-Saison angelegt', 'matchplay_pairing' => 'Matchplay-Paarung eingetragen',
         'matchplay_report' => 'Matchplay-Ergebnis gemeldet', 'matchplay_confirm' => 'Matchplay-Ergebnis bestätigt', 'matchplay_dispute' => 'Matchplay-Ergebnis bestritten',
-        'matchplay_release' => 'Matchplay-Ergebnis freigegeben', 'matchplay_reject' => 'Matchplay-Ergebnis zurückgewiesen', 'matchplay_correct' => 'Matchplay-Ergebnis korrigiert', 'matchplay_revoke' => 'Matchplay-Freigabe zurückgenommen', 'media_delete' => 'Foto gelöscht',
+        'matchplay_release' => 'Matchplay-Ergebnis freigegeben', 'matchplay_reject' => 'Matchplay-Ergebnis zurückgewiesen', 'matchplay_correct' => 'Matchplay-Ergebnis korrigiert', 'matchplay_release_auto' => 'Matchplay-Ergebnis automatisch freigegeben', 'matchplay_revoke' => 'Matchplay-Freigabe zurückgenommen', 'media_delete' => 'Foto gelöscht',
     ];
 
     /** Stored codes in words, per column. */
@@ -96,7 +96,11 @@ final class DataExport {
     private const MAIL_KINDS = ['login' => 'Anmeldung', 'email_confirm' => 'Neue Adresse bestätigen', 'email_changed' => 'Hinweis auf geänderte Adresse',
         'password_reset' => 'Neues Passwort', 'password_changed' => 'Hinweis auf neues Passwort', 'invite' => 'Einladung', 'login_code' => 'Anmeldecode', 'rundmail' => 'Rundmail', 'tournament_invite' => 'Turniereinladung',
         'tournament_reminder' => 'Erinnerung an ein Turnier', 'tournament_promoted' => 'Nachgerückt', 'tournament_cancelled' => 'Turnier abgesagt',
-        'post_rejected' => 'Beitrag nicht freigegeben', 'post_reminder' => 'Erinnerung an eine Freigabe'];
+        'post_rejected' => 'Beitrag nicht freigegeben', 'post_reminder' => 'Erinnerung an eine Freigabe',
+        'match_reported' => 'Matchplay: Ergebnis zu bestätigen', 'match_disputed' => 'Matchplay: Widerspruch', 'match_rejected' => 'Matchplay: Ergebnis zurückgewiesen',
+        'match_won' => 'Matchplay: gewonnen', 'match_lost' => 'Matchplay: Partie ausgewertet', 'match_next' => 'Matchplay: Gegner steht fest',
+        'match_next_changed' => 'Matchplay: Gegner hat sich geändert', 'match_corrected' => 'Matchplay: Ergebnis korrigiert',
+        'match_revoked' => 'Matchplay: Freigabe zurückgenommen', 'match_reminder' => 'Matchplay: Erinnerung an die Freigabe'];
 
     public static function download(Context $c, int $memberId): Response {
         // logged first, so that the file names its own creation

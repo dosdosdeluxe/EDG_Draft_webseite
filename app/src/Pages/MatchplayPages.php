@@ -17,6 +17,23 @@ final class MatchplayPages {
     private const BLOCKED = 'Die nächste Partie hat schon begonnen. Nichts ist geändert. Korrigieren oder nehmen Sie erst dort zurück, von der letzten Runde nach vorn.';
     private const RESULT_PROBLEM = 'Bitte Sieger und Ergebnis angeben, zum Beispiel 3&2.';
 
+    /** The mails of an action that is already done: a failing mailer is logged and never turns it into an error page. @return int[] */
+    private static function mails(callable $make): array {
+        try {
+            return $make();
+        } catch (\Throwable $e) {
+            error_log('edg matchplay mail: ' . $e->getMessage());
+            return [];
+        }
+    }
+
+    /** A redirect that delivers the queued mails once the response is sent. @param int[] $mails */
+    private static function redirect(Context $c, string $to, array $mails = []): Response {
+        $response = Response::redirect($to);
+        foreach ($mails as $mail) $response->after[] = fn () => $c->app->mailer->deliver($mail);
+        return $response;
+    }
+
     private static function match(Context $c): ?array {
         $id = $c->request->param('id');
         return preg_match('/^[1-9]\d{0,9}$/', $id) ? $c->app->matchplay->find((int) $id) : null;
@@ -96,12 +113,12 @@ final class MatchplayPages {
             $problem = $m->revoke((int) $match['id'], $version);
             if ($problem !== null) return self::admin($c, [$problem === 'blocked' ? self::BLOCKED : self::CHANGED], 409);
             $c->app->audit->log('matchplay_revoke', $by, null, "Partie {$match['id']}");
-            return Response::redirect("?r=matchplay-admin&saison={$match['season_id']}&ok=zurueckgenommen");
+            return self::redirect($c, "?r=matchplay-admin&saison={$match['season_id']}&ok=zurueckgenommen", self::mails(fn () => $m->mailRevoked((int) $match['id'])));
         }
         if ($action === 'zurueckweisen') {
             if (!$m->reject((int) $match['id'], $version)) return self::admin($c, [self::CHANGED], 409);
             $c->app->audit->log('matchplay_reject', $by, null, "Partie {$match['id']}");
-            return Response::redirect("?r=matchplay-admin&saison={$match['season_id']}&ok=zurueck");
+            return self::redirect($c, "?r=matchplay-admin&saison={$match['season_id']}&ok=zurueck", self::mails(fn () => $m->mailRejected((int) $match['id'])));
         }
         if ($match['player_a'] === null || $match['player_b'] === null) return self::admin($c, ['Zuerst müssen beide Spieler eingetragen sein.'], 409);
         $winner = $c->request->input('winner');
@@ -111,11 +128,29 @@ final class MatchplayPages {
             $problem = $m->correct((int) $match['id'], $version, (int) $winner, $result);
             if ($problem !== null) return self::admin($c, [$problem === 'blocked' ? self::BLOCKED : self::CHANGED], 409);
             $c->app->audit->log('matchplay_correct', $by, null, "Partie {$match['id']}");
-            return Response::redirect("?r=matchplay-admin&saison={$match['season_id']}&ok=korrigiert");
+            return self::redirect($c, "?r=matchplay-admin&saison={$match['season_id']}&ok=korrigiert", self::mails(fn () => $m->mailCorrected((int) $match['id'], (int) $match['winner_id'] !== (int) $winner)));
         }
         if (!$m->release((int) $match['id'], $version, $by, (int) $winner, $result)) return self::admin($c, [self::CHANGED], 409);
         $c->app->audit->log('matchplay_release', $by, null, "Partie {$match['id']}");
-        return Response::redirect("?r=matchplay-admin&saison={$match['season_id']}&ok=freigegeben");
+        return self::redirect($c, "?r=matchplay-admin&saison={$match['season_id']}&ok=freigegeben", self::mails(fn () => $m->mailReleased((int) $match['id'])));
+    }
+
+    // ---- everybody ---------------------------------------------------------------------------------------
+
+    /** The bracket for visitors: released results only, names only with the consent of the player. Reads, never writes. */
+    public static function publicPage(Context $c): Response {
+        $m = $c->app->matchplay;
+        $wanted = $c->request->param('saison');
+        $season = preg_match('/^[1-9]\d{0,9}$/', $wanted) ? $m->season((int) $wanted) : null;
+        $season = $season ?? ($m->seasons()[0] ?? null);
+        $matches = $season ? $m->matches((int) $season['id']) : [];
+        $consent = [];
+        foreach ($matches as $match) {
+            foreach (['player_a', 'player_b'] as $slot) {
+                if ($match[$slot] !== null && !isset($consent[(int) $match[$slot]])) $consent[(int) $match[$slot]] = $m->mayShowName((int) $match[$slot]);
+            }
+        }
+        return $c->publicPage('matchplay-public', 'Matchplay', ['seasons' => $m->seasons(), 'season' => $season, 'matches' => $matches, 'consent' => $consent, 'now' => $c->app->now()]);
     }
 
     // ---- the players -------------------------------------------------------------------------------------
@@ -147,7 +182,7 @@ final class MatchplayPages {
             return self::mine($c, [self::CHANGED], 409);
         }
         $c->app->audit->log('matchplay_report', (int) $c->member['id'], null, "Partie {$match['id']}");
-        return Response::redirect('?r=my-matchplay&ok=gemeldet');
+        return self::redirect($c, '?r=my-matchplay&ok=gemeldet', self::mails(fn () => $c->app->matchplay->mailReported((int) $match['id'])));
     }
 
     public static function confirm(Context $c): Response {
@@ -167,7 +202,7 @@ final class MatchplayPages {
             }
             if (!$m->dispute((int) $match['id'], $version, $reason)) return self::mine($c, [self::CHANGED], 409);
             $c->app->audit->log('matchplay_dispute', (int) $c->member['id'], null, "Partie {$match['id']}");
-            return Response::redirect('?r=my-matchplay&ok=widerspruch');
+            return self::redirect($c, '?r=my-matchplay&ok=widerspruch', self::mails(fn () => $m->mailDisputed((int) $match['id'])));
         }
         if ($action !== 'bestaetigen') return $c->message(404, 'Nicht gefunden', 'Diese Aktion gibt es nicht.');
         if (!$m->confirm((int) $match['id'], $version)) return self::mine($c, [self::CHANGED], 409);

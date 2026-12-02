@@ -149,6 +149,17 @@ final class Router {
             } catch (\Throwable $e) {
                 error_log('edg post reminders: ' . $e->getMessage());
             }
+            // matchplay: results nobody touched for 24 hours are released, the captain is reminded after 12
+            try {
+                $due = array_merge($due, $this->app->matchplay->releaseDue());
+            } catch (\Throwable $e) {
+                error_log('edg matchplay release: ' . $e->getMessage());
+            }
+            try {
+                $due = array_merge($due, $this->app->matchplay->sendDueReminders());
+            } catch (\Throwable $e) {
+                error_log('edg matchplay reminders: ' . $e->getMessage());
+            }
         } else {
             $this->app->db->queryOnly(true);
         }

@@ -235,4 +235,230 @@ final class Matchplay {
             return true;
         });
     }
+
+    // ---- the public bracket ------------------------------------------------------------------------------
+
+    private const AUTO_AFTER = 24 * 3600;
+    private const REMIND_AFTER = 12 * 3600;
+
+    /** Public from the moment of the release, and from the moment the 24 hours rule applies, before anything wrote it down. */
+    public static function isPublic(array $match, int $now): bool {
+        if ($match['status'] === 'freigegeben') return true;
+        return $match['status'] === 'bestaetigt' && $match['confirmed_at'] !== null && (int) $match['confirmed_at'] + self::AUTO_AFTER <= $now;
+    }
+
+    /** "Rolf N." with the consent to the name in result lists, otherwise only initials: "R. N.". */
+    public static function publicName(array $match, string $slot, bool $consent): string {
+        $first = $match[$slot . '_first'] ?? null;
+        if ($first === null) return 'folgt';
+        $last = (string) $match[$slot . '_last'];
+        return $consent ? $first . ' ' . mb_substr($last, 0, 1, 'UTF-8') . '.' : mb_substr($first, 0, 1, 'UTF-8') . '. ' . mb_substr($last, 0, 1, 'UTF-8') . '.';
+    }
+
+    /** Whether the member allows the name in result lists. A member who never decided does not. */
+    public function mayShowName(int $memberId): bool {
+        $member = $this->app->members->find($memberId);
+        // somebody who has left is no longer covered by a consent that nobody withdrew
+        if (!$member || $member['status'] === 'ausgetreten') return false;
+        return (($this->app->members->consents($memberId)['name_ergebnisliste']['action'] ?? '') === 'erteilt');
+    }
+
+    // ---- release after 24 hours and reminders (no cron: any form sent does it) ------------------------------
+
+    /** Releases confirmed results that nobody touched for 24 hours. @return int[] ids of the mails to deliver */
+    public function releaseDue(): array {
+        $mails = [];
+        $due = $this->app->db->all("SELECT id, version, winner_id, result FROM matchplay_matches WHERE status = 'bestaetigt' AND confirmed_at <= ? ORDER BY confirmed_at, id",
+            [$this->app->now() - self::AUTO_AFTER]);
+        foreach ($due as $m) {
+            // one match that cannot be released must not hold back the others, nor lose the mails already queued
+            try {
+                if (!$this->release((int) $m['id'], (int) $m['version'], null, (int) $m['winner_id'], (string) $m['result'], true)) continue;
+                $this->app->audit->log('matchplay_release_auto', null, null, 'Partie ' . $m['id']);
+                $mails = array_merge($mails, $this->mailReleased((int) $m['id']));
+            } catch (\Throwable $e) {
+                error_log('edg matchplay release of ' . $m['id'] . ': ' . $e->getMessage());
+            }
+        }
+        return $mails;
+    }
+
+    /** Reminds the captain once, after 12 hours, of a result that waits for a release or a decision. @return int[] */
+    public function sendDueReminders(): array {
+        $mails = [];
+        $due = $this->app->db->all("SELECT m.id FROM matchplay_matches m WHERE m.reminded_at IS NULL AND (
+            (m.status = 'bestaetigt' AND m.confirmed_at <= ?) OR (m.status = 'strittig' AND m.disputed_at <= ?)) ORDER BY m.id",
+            [$this->app->now() - self::REMIND_AFTER, $this->app->now() - self::REMIND_AFTER]);
+        foreach ($due as $row) {
+            $mails = array_merge($mails, $this->app->db->transaction(function () use ($row): array {
+                $match = $this->find((int) $row['id']);
+                $recipients = $this->captains();
+                // read again inside the transaction: a request that was faster has sent it already
+                if (!$match || !$recipients || $match['reminded_at'] !== null || !in_array($match['status'], ['bestaetigt', 'strittig'], true)) return [];
+                $disputed = $match['status'] === 'strittig';
+                $what = $disputed
+                    ? 'Es liegt ein Widerspruch vor: ' . $match['dispute_reason'] . ' Bitte entscheiden Sie.'
+                    : 'Das Ergebnis ist von beiden bestätigt. Geben Sie es nicht frei, wird es 24 Stunden nach der Bestätigung von selbst freigegeben.';
+                $ids = [];
+                foreach ($recipients as $r) {
+                    $ids[] = $this->tell((int) $r['id'], 'match_reminder', $disputed ? 'Ein Matchplay-Ergebnis ist strittig' : 'Ein Matchplay-Ergebnis wartet auf Freigabe',
+                        "Guten Tag {$r['first_name']},\n\n" . self::roundOf($match) . ' (' . $match['season_name'] . '): ' . self::name($match, 'a') . ' gegen ' . self::name($match, 'b')
+                        . ': ' . self::name($match, 'w') . ' gewinnt ' . $match['result'] . ".\n\n$what\n\n" . $this->url('matchplay-admin') . "\n");
+                }
+                $ids = array_values(array_filter($ids));
+                // used up only when a mail was really queued: with the mail switched off or no valid address it is tried again
+                if ($ids) $this->app->db->exec('UPDATE matchplay_matches SET reminded_at = ? WHERE id = ?', [$this->app->now(), $match['id']]);
+                return $ids;
+            }));
+        }
+        return $mails;
+    }
+
+    /** Captains, or board and admins if there is none. Not those who have left. */
+    private function captains(): array {
+        foreach (['spielfuehrer', 'vorstand'] as $role) {
+            $rows = $this->app->db->all("SELECT * FROM members WHERE status <> 'ausgetreten' AND id IN (SELECT member_id FROM member_roles WHERE role = ?) ORDER BY id", [$role]);
+            if ($rows) return $role === 'vorstand' ? array_merge($rows, $this->app->db->all("SELECT * FROM members WHERE status <> 'ausgetreten' AND id IN (SELECT member_id FROM member_roles WHERE role = 'admin') ORDER BY id")) : $rows;
+        }
+        return $this->app->db->all("SELECT * FROM members WHERE status <> 'ausgetreten' AND id IN (SELECT member_id FROM member_roles WHERE role = 'admin') ORDER BY id");
+    }
+
+    // ---- mails ---------------------------------------------------------------------------------------------
+
+    private function url(string $route): string { return $this->app->config->baseUrl() . '?r=' . $route; }
+
+    /** One mail to a member, unless he has left. Null if nothing was queued. */
+    private function tell(int $memberId, string $kind, string $subject, string $body): ?int {
+        $member = $this->app->members->find($memberId);
+        if (!$member || $member['status'] === 'ausgetreten') return null;
+        return $this->app->mailer->queue($kind, $memberId, $member['email'], $subject, $body);
+    }
+
+    /** The player waiting in the next match for the winner of this one, or null. */
+    private function waitingIn(array $match): ?int {
+        $next = $this->nextOf($match);
+        if ($next === null) return null;
+        $other = self::slotOf($match) === 'player_a' ? 'player_b' : 'player_a';
+        return $next[$other] === null ? null : (int) $next[$other];
+    }
+
+    private function greeting(int $memberId): string {
+        $member = $this->app->members->find($memberId);
+        return 'Guten Tag' . ($member ? ' ' . $member['first_name'] : '') . ",\n\n";
+    }
+
+    private function line(array $match): string { return self::roundOf($match) . ' (' . $match['season_name'] . '): ' . self::name($match, 'a') . ' gegen ' . self::name($match, 'b'); }
+
+    private function others(array $match): array { return array_filter([(int) $match['player_a'], (int) $match['player_b']]); }
+
+    /** @return int[] */
+    private function clean(array $ids): array { return array_values(array_filter($ids, fn ($id) => $id !== null)); }
+
+    /** To the opponent: please confirm. */
+    public function mailReported(int $id): array {
+        $match = $this->find($id);
+        if (!$match) return [];
+        $reporter = (int) $match['reported_by'];
+        $to = (int) $match['player_a'] === $reporter ? (int) $match['player_b'] : (int) $match['player_a'];
+        $name = (int) $match['player_a'] === $reporter ? self::name($match, 'a') : self::name($match, 'b');
+        return $this->clean([$this->tell($to, 'match_reported', 'Bitte bestätigen Sie das Ergebnis Ihrer Matchplay-Partie',
+            $this->greeting($to) . "$name hat das Ergebnis Ihrer Partie gemeldet.\n\n" . $this->line($match) . "\n" . self::name($match, 'w') . ' gewinnt ' . $match['result']
+            . ".\n\nStimmt das? Bitte bestätigen Sie es im Mitgliederbereich oder widersprechen Sie dort:\n" . $this->url('my-matchplay') . "\n")]);
+    }
+
+    /** To the one who reported: the opponent disagrees. */
+    public function mailDisputed(int $id): array {
+        $match = $this->find($id);
+        if (!$match) return [];
+        $to = (int) $match['reported_by'];
+        return $this->clean([$this->tell($to, 'match_disputed', 'Ihr Gegner widerspricht dem gemeldeten Ergebnis',
+            $this->greeting($to) . "Ihr Gegner widerspricht dem Ergebnis, das Sie gemeldet haben.\n\n" . $this->line($match) . "\nBegründung: " . $match['dispute_reason']
+            . "\n\nDer Spielführer entscheidet. Sie müssen nichts tun.\n" . $this->url('my-matchplay') . "\n")]);
+    }
+
+    /** To both: the report was rejected, the match is open. */
+    public function mailRejected(int $id): array {
+        $match = $this->find($id);
+        if (!$match) return [];
+        $ids = [];
+        foreach ($this->others($match) as $to) {
+            $ids[] = $this->tell($to, 'match_rejected', 'Das gemeldete Ergebnis Ihrer Matchplay-Partie wurde zurückgewiesen',
+                $this->greeting($to) . "Der Spielführer hat das gemeldete Ergebnis zurückgewiesen. Die Partie ist wieder offen.\n\n" . $this->line($match)
+                . "\n\nBitte melden Sie das Ergebnis noch einmal:\n" . $this->url('my-matchplay') . "\n");
+        }
+        return $this->clean($ids);
+    }
+
+    /** After a release: the winner, the loser and the player already waiting in the next match. */
+    public function mailReleased(int $id): array {
+        $match = $this->find($id);
+        if (!$match || $match['winner_id'] === null) return [];
+        $winner = (int) $match['winner_id'];
+        $loser = (int) $match['player_a'] === $winner ? (int) $match['player_b'] : (int) $match['player_a'];
+        $loserName = self::name($match, (int) $match['player_a'] === $winner ? 'b' : 'a');
+        $winnerName = self::name($match, 'w');
+        $next = $this->nextOf($match);
+        $ids = [];
+        if ($next === null) {
+            $ids[] = $this->tell($winner, 'match_won', 'Sie haben das Matchplay gewonnen',
+                $this->greeting($winner) . 'Sie haben das Finale gegen ' . $loserName . ' mit ' . $match['result'] . ' gewonnen und sind Sieger des ' . $match['season_name'] . ". Herzlichen Glückwunsch.\n");
+        } else {
+            $waiting = $this->waitingIn($match);
+            $nextRound = self::roundName((int) $match['size'], (int) $match['round'] + 1);
+            $opponent = $waiting === null ? 'Ihr Gegner steht noch nicht fest.' : 'Ihr Gegner: ' . $this->fullName($waiting) . '.';
+            $ids[] = $this->tell($winner, 'match_won', 'Sie sind im ' . $match['season_name'] . ' eine Runde weiter',
+                $this->greeting($winner) . 'Ihre Partie gegen ' . $loserName . ' ist freigegeben: Sie haben ' . $match['result'] . " gewonnen.\n\nAls Nächstes spielen Sie im $nextRound. $opponent\n"
+                . "Bitte vereinbaren Sie den Termin direkt untereinander und geben Sie ihn dem Spielführer durch.\n\n" . $this->url('my-matchplay') . "\n");
+            if ($waiting !== null) {
+                $ids[] = $this->tell($waiting, 'match_next', "Ihr Gegner im $nextRound steht fest",
+                    $this->greeting($waiting) . "$winnerName hat sich durchgesetzt (" . $match['result'] . ") und spielt im $nextRound gegen Sie.\n"
+                    . "Bitte vereinbaren Sie den Termin direkt untereinander und geben Sie ihn dem Spielführer durch.\n\n" . $this->url('my-matchplay') . "\n");
+            }
+        }
+        $ids[] = $this->tell($loser, 'match_lost', 'Ihre Matchplay-Partie ist ausgewertet',
+            $this->greeting($loser) . "Ihre Partie gegen $winnerName ist freigegeben: $winnerName hat " . $match['result'] . " gewonnen.\nDanke fürs Mitspielen.\n");
+        return $this->clean($ids);
+    }
+
+    private function fullName(int $memberId): string {
+        $m = $this->app->members->find($memberId);
+        return $m ? $m['first_name'] . ' ' . $m['last_name'] : 'noch offen';
+    }
+
+    /** After a correction: both players; the one waiting in the next match if the winner changed. */
+    public function mailCorrected(int $id, bool $winnerChanged): array {
+        $match = $this->find($id);
+        if (!$match) return [];
+        $ids = [];
+        foreach ($this->others($match) as $to) {
+            $ids[] = $this->tell($to, 'match_corrected', 'Das Ergebnis Ihrer Matchplay-Partie wurde korrigiert',
+                $this->greeting($to) . "Der Spielführer hat das Ergebnis Ihrer Partie korrigiert.\n\n" . $this->line($match) . "\nNeu: " . self::name($match, 'w') . ' gewinnt ' . $match['result']
+                . ($winnerChanged ? ".\nDer Sieger hat sich geändert" : '') . ".\n\n" . $this->url('my-matchplay') . "\n");
+        }
+        $waiting = $winnerChanged ? $this->waitingIn($match) : null;
+        if ($waiting !== null) {
+            $nextRound = self::roundName((int) $match['size'], (int) $match['round'] + 1);
+            $ids[] = $this->tell($waiting, 'match_next_changed', "Ihr Gegner im $nextRound hat sich geändert",
+                $this->greeting($waiting) . 'Das Ergebnis einer Partie wurde korrigiert. Im ' . $nextRound . ' spielt jetzt ' . self::name($match, 'w') . " gegen Sie.\n\n" . $this->url('my-matchplay') . "\n");
+        }
+        return $this->clean($ids);
+    }
+
+    /** After taking a release back: both players, and the one waiting in the next match. */
+    public function mailRevoked(int $id): array {
+        $match = $this->find($id);
+        if (!$match) return [];
+        $ids = [];
+        foreach ($this->others($match) as $to) {
+            $ids[] = $this->tell($to, 'match_revoked', 'Die Freigabe Ihrer Matchplay-Partie wurde zurückgenommen',
+                $this->greeting($to) . "Der Spielführer hat die Freigabe zurückgenommen. Die Partie ist wieder offen.\n\n" . $this->line($match) . "\n\n" . $this->url('my-matchplay') . "\n");
+        }
+        $waiting = $this->waitingIn($match);
+        if ($waiting !== null) {
+            $nextRound = self::roundName((int) $match['size'], (int) $match['round'] + 1);
+            $ids[] = $this->tell($waiting, 'match_next_changed', "Ihr Gegner im $nextRound steht nicht mehr fest",
+                $this->greeting($waiting) . "Eine Freigabe wurde zurückgenommen. Ihr Gegner im $nextRound steht nicht mehr fest. Sie hören, sobald es wieder feststeht.\n\n" . $this->url('my-matchplay') . "\n");
+        }
+        return $this->clean($ids);
+    }
 }
