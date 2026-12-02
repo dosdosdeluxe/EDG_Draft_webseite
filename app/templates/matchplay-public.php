@@ -5,7 +5,7 @@ $name = fn (array $m, string $slot): string => Matchplay::publicName($m, $slot, 
 $byRound = [];
 foreach ($matches as $m) $byRound[(int) $m['round']][] = $m;
 ?>
-<section class="section"><div class="wrap">
+<section class="section"><div class="wrap wrap--schmal">
   <h1>Matchplay<?= $season ? ' ' . e((string) $season['year']) : '' ?></h1>
   <?php if (!$season): ?>
     <p>Es gibt noch keine Saison. Der Turnierbaum erscheint, sobald der Spielführer ihn angelegt hat.</p>

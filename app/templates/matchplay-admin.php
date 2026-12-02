@@ -20,7 +20,7 @@ $decide = function (array $m, string $label) use ($csrfField): void {
 $byRound = [];
 foreach ($matches as $m) $byRound[(int) $m['round']][] = $m;
 ?>
-<section class="section"><div class="wrap">
+<section class="section"><div class="wrap wrap--schmal">
   <h1>Matchplay</h1>
   <?php if ($done !== null): ?><p class="meldung meldung--ok" role="status"><span aria-hidden="true">&#10003;</span> <?= e($done) ?></p><?php endif ?>
   <?php if ($errors): ?>

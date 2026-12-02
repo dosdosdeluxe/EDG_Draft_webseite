@@ -37,6 +37,20 @@
     <button class="btn btn--ghost" type="submit">Bestätigungslink anfordern</button>
   </form>
 
+  <form class="app-karte" method="post" action="?r=profile-colors">
+    <?= $csrfField ?>
+    <fieldset class="app-rollen">
+      <legend><h2>Darstellung</h2></legend>
+      <p class="hilfe">Gilt im Mitgliederbereich, sobald Sie angemeldet sind.</p>
+      <?php foreach (MemberRepo::COLOR_PROFILES as $key => $label): ?>
+        <label class="schalter app-profil"><input type="radio" name="profil" value="<?= e($key) ?>"<?= $m['color_profile'] === $key ? ' checked' : '' ?>>
+          <span class="schalter__text"><strong><?= e($label) ?></strong></span>
+          <span class="app-profil__punkte app-profil__punkte--<?= e($key) ?>" aria-hidden="true"><i></i><i></i><i></i></span></label>
+      <?php endforeach ?>
+    </fieldset>
+    <button class="btn btn--primary" type="submit">Darstellung speichern</button>
+  </form>
+
   <div class="app-karte">
     <form method="post" action="?r=profile-avatar">
       <?= $csrfField ?>
@@ -73,20 +87,6 @@
     </form>
     <?php endif ?>
   </div>
-
-  <form class="app-karte" method="post" action="?r=profile-colors">
-    <?= $csrfField ?>
-    <fieldset class="app-rollen">
-      <legend><h2>Darstellung</h2></legend>
-      <p class="hilfe">Gilt im Mitgliederbereich, sobald Sie angemeldet sind.</p>
-      <?php foreach (MemberRepo::COLOR_PROFILES as $key => $label): ?>
-        <label class="schalter app-profil"><input type="radio" name="profil" value="<?= e($key) ?>"<?= $m['color_profile'] === $key ? ' checked' : '' ?>>
-          <span class="schalter__text"><strong><?= e($label) ?></strong></span>
-          <span class="app-profil__punkte app-profil__punkte--<?= e($key) ?>" aria-hidden="true"><i></i><i></i><i></i></span></label>
-      <?php endforeach ?>
-    </fieldset>
-    <button class="btn btn--primary" type="submit">Darstellung speichern</button>
-  </form>
 
   <form class="app-karte" method="post" action="?r=profile-password">
     <?= $csrfField ?>
