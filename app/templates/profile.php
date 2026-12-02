@@ -43,12 +43,15 @@
       <fieldset class="app-rollen">
         <legend><h2>Mein Avatar</h2></legend>
         <p class="hilfe">Ein Motiv, das neben Ihrem Namen erscheint. Sehen kann es im Prototyp nur Ihr eigenes Konto.</p>
+        <?php foreach (Avatars::GROUPS as $group => $keys): ?>
+        <h3 class="app-motive__gruppe"><?= e($group) ?></h3>
         <div class="app-motive">
-        <?php foreach (Avatars::MOTIFS as $key => $label): ?>
+        <?php foreach ($keys as $key): ?>
           <label class="app-motiv"><input type="radio" name="motiv" value="<?= e($key) ?>"<?= ($avatar['motif'] ?? '') === $key ? ' checked' : '' ?>>
-            <?= Avatars::svg($key, 'app-motiv__bild') ?><span><?= e($label) ?></span></label>
+            <?= Avatars::svg($key, 'app-motiv__bild') ?><span><?= e(Avatars::MOTIFS[$key]) ?></span></label>
         <?php endforeach ?>
         </div>
+        <?php endforeach ?>
       </fieldset>
       <button class="btn btn--primary" type="submit">Motiv speichern</button>
     </form>

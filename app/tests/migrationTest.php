@@ -11,7 +11,7 @@ test('migration 002 keeps address changes and drops login links, codes, sessions
     $db->exec("INSERT INTO sessions (member_id, token_hash, created_at, last_seen_at, expires_at, device) VALUES (1, 's', 1, 1, 9, 'x')");
     $db->exec("INSERT INTO outbox (kind, member_id, recipient, subject, body, created_at) VALUES ('login', 1, 'a@example.org', 'S', 'B', 1), ('email_confirm', 1, 'n@example.org', 'S', 'B', 1)");
     $db->migrate(__DIR__ . '/../migrations', fn () => null);
-    same(8, (int) $db->value('PRAGMA user_version'));
+    same(9, (int) $db->value('PRAGMA user_version'));
     // PHP 8.0 returns SQLite integers as strings
     same([['email_change', 'n@example.org', 'h2', 3, 4]], array_map(fn ($r) => [$r['purpose'], $r['new_email'], $r['token_hash'], (int) $r['created_at'], (int) $r['expires_at']],
         $db->all('SELECT purpose, new_email, token_hash, created_at, expires_at FROM login_requests')));
@@ -60,4 +60,29 @@ test('clear removes one rate bucket only', function () {
     $rate->record($a); $rate->record($b);
     $rate->clear($a[0][0]);
     same([$b[0][0]], array_column($w->rows('SELECT bucket FROM rate_events'), 'bucket'));
+});
+
+test('the avatar table is rebuilt without losing a motif or a photo', function () {
+    $dir = sys_get_temp_dir() . '/edg-mig-' . bin2hex(random_bytes(5));
+    mkdir($dir);
+    $db = new Edg\Db($dir . '/m.sqlite');
+    // up to 008 only: copy the first eight migrations
+    mkdir("$dir/m");
+    foreach (glob(__DIR__ . '/../migrations/00[1-8].sql') as $file) copy($file, "$dir/m/" . basename($file));
+    $db->migrate("$dir/m", fn () => null);
+    $db->exec("INSERT INTO members (id, first_name, last_name, email, joined_on, status, role) VALUES (1, 'A', 'B', 'a@example.org', '2020-01-01', 'aktiv', 'mitglied'), (2, 'C', 'D', 'c@example.org', '2020-01-01', 'aktiv', 'mitglied')");
+    $db->exec("INSERT INTO member_avatars (member_id, motif, image, updated_at) VALUES (1, 'pokal', NULL, 5)");
+    $db->exec("INSERT INTO member_avatars (member_id, motif, image, updated_at) VALUES (2, NULL, x'ffd8ffe0', 6)");
+    copy(__DIR__ . '/../migrations/009.sql', "$dir/m/009.sql");
+    $db->migrate("$dir/m", fn () => null);
+    same(9, (int) $db->value('PRAGMA user_version'));
+    same(['pokal', null], [$db->value('SELECT motif FROM member_avatars WHERE member_id = 1'), $db->value('SELECT motif FROM member_avatars WHERE member_id = 2')]);
+    same(4, strlen((string) $db->value('SELECT image FROM member_avatars WHERE member_id = 2')), 'the photo is still there');
+    $db->exec("INSERT INTO members (id, first_name, last_name, email, joined_on, status, role) VALUES (3, 'E', 'F', 'e@example.org', '2020-01-01', 'aktiv', 'mitglied')");
+    $db->exec("INSERT INTO member_avatars (member_id, motif, image, updated_at) VALUES (3, 'trikot-orange', NULL, 7)");
+    same('trikot-orange', $db->value('SELECT motif FROM member_avatars WHERE member_id = 3'), 'a new motif is accepted');
+    $db->exec("INSERT INTO members (id, first_name, last_name, email, joined_on, status, role) VALUES (4, 'G', 'H', 'g@example.org', '2020-01-01', 'aktiv', 'mitglied')");
+    $refused = false;
+    try { $db->exec("INSERT INTO member_avatars (member_id, motif, image, updated_at) VALUES (4, NULL, NULL, 8)"); } catch (Throwable $e) { $refused = str_contains($e->getMessage(), 'CHECK'); }
+    yes($refused, 'one of motif and photo must still be given');
 });

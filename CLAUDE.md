@@ -138,6 +138,10 @@ die Punkte unter "Risiken" im Plan.
   Fenster keine Erinnerung). Die öffentliche Seite rechnet die 24 Stunden beim Lesen aus und schreibt nie. Ohne Einwilligung `name_ergebnisliste`, und nach dem
   Austritt, stehen dort nur Initialen. Mails zum Spielbetrieb brauchen keine Rundmail-Einwilligung (Entscheidung B1), der Einwilligungstext muss das und die Initialen
   nennen (juristisch prüfen).
+- Avatar-Motive stehen in `Avatars::MOTIFS` (Namen) und `Avatars::GROUPS` (Gruppen im Auswahlfeld). Die Trikots folgen Mustern alter und neuer Fußballtrikots
+  (Streifen, Nadelstreifen, Kragen, Schärpen), **ohne Wappen, Sponsoren, Herstellerzeichen und Schriftzüge**, und ihre Namen nennen weder Verein, Marke noch Jahr
+  (`avatarTest.php` prüft das). Neues Motiv: Eintrag in `MOTIFS` und `GROUPS`, Zeichnung in `DRAWINGS` oder `JERSEYS`, dann Sichtprüfung. Die Datenbank prüft die
+  Motivnamen nicht mehr (Migration 009), das macht die App.
 - Vorlagen nur mit dem Write-Werkzeug neu anlegen, nicht per Shell: `message.php` ist die
   allgemeine Meldungsvorlage und wurde einmal versehentlich überschrieben.
 
