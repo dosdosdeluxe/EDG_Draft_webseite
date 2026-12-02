@@ -241,6 +241,10 @@ async function ansichten(neueSeite, url, besuche) {
   await gegner.getByRole('button', { name: 'Nein, ich widerspreche' }).click(); await gegner.waitForURL(/ok=widerspruch/); await besuche(gegner, 'gegner: Widerspruch eingetragen');
   await s.goto(`${url}?r=matchplay-admin`); await besuche(s, 'spielführer: strittiges Ergebnis wartet');
   await s.getByRole('button', { name: 'Entscheiden und freigeben' }).click(); await s.waitForURL(/ok=freigegeben/); await besuche(s, 'spielführer: Ergebnis freigegeben');
+  await s.locator('summary', { hasText: 'Ergebnis korrigieren' }).click(); await besuche(s, 'spielführer: Korrektur geöffnet');
+  await s.getByRole('button', { name: 'Korrektur speichern' }).click(); await s.waitForURL(/ok=korrigiert/); await besuche(s, 'spielführer: Ergebnis korrigiert');
+  await s.locator('summary', { hasText: 'Ergebnis korrigieren' }).click();
+  await s.getByRole('button', { name: 'Freigabe zurücknehmen' }).click(); await s.waitForURL(/ok=zurueckgenommen/); await besuche(s, 'spielführer: Freigabe zurückgenommen');
 
   // Profil; die Adressänderung zuletzt, sie beendet die Anmeldung
   s = await neueSeite();

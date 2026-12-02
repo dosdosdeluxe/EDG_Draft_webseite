@@ -359,3 +359,131 @@ test('the export names who won, as you or your opponent', function () {
     contains('Sieger', $theirs);
     lacks('Ihr Gegner', preg_replace('/.*Matchplay-Partien/s', '', $theirs), 'the opponent won, not the one who looks');
 });
+
+/** A season of 4 where the first match is released with MEMBER as winner. */
+function releasedFirst(World $w): array {
+    $s = seasonOf4($w);
+    $cap = $w->browser()->loginAs(CAPTAIN);
+    same(302, decide($w, $cap, $s['first'], 'freigeben', ['winner' => (string) mid($w, MEMBER)])->status);
+    return $s + ['cap' => $cap];
+}
+function slotsOf(World $w, int $match): array {
+    $m = $w->row('SELECT player_a, player_b FROM matchplay_matches WHERE id = ?', [$match]);
+    return [$m['player_a'] === null ? null : (int) $m['player_a'], $m['player_b'] === null ? null : (int) $m['player_b']];
+}
+
+test('a released result can be corrected: same winner, only the result', function () {
+    $w = new World();
+    $s = releasedFirst($w);
+    $before = matchVersion($w, $s['final']);
+    same(302, decide($w, $s['cap'], $s['first'], 'korrigieren', ['winner' => (string) mid($w, MEMBER), 'result_type' => 'up', 'up' => '1'])->status);
+    $m = $w->row('SELECT * FROM matchplay_matches WHERE id = ?', [$s['first']]);
+    same(['freigegeben', '1 auf', mid($w, MEMBER)], [$m['status'], $m['result'], (int) $m['winner_id']]);
+    same($before, matchVersion($w, $s['final']), 'the next match is not touched');
+    same(1, (int) $w->value("SELECT COUNT(*) FROM audit_log WHERE action = 'matchplay_correct'"));
+});
+
+test('a result can be corrected even when the next round is already played, if the winner stays', function () {
+    $w = new World();
+    $s = releasedFirst($w);
+    decide($w, $s['cap'], $s['second'], 'freigeben', ['winner' => (string) mid($w, EDITOR)]);
+    decide($w, $s['cap'], $s['final'], 'freigeben', ['winner' => (string) mid($w, MEMBER)]);
+    same(302, decide($w, $s['cap'], $s['first'], 'korrigieren', ['winner' => (string) mid($w, MEMBER), 'result_type' => 'nm', 'n' => '5', 'm' => '4'])->status);
+    same('5&4', $w->value('SELECT result FROM matchplay_matches WHERE id = ?', [$s['first']]));
+});
+
+test('another winner replaces the place in the next round while that match is still open', function () {
+    $w = new World();
+    $s = releasedFirst($w);
+    same([mid($w, MEMBER), null], slotsOf($w, $s['final']));
+    $before = matchVersion($w, $s['final']);
+    same(302, decide($w, $s['cap'], $s['first'], 'korrigieren', ['winner' => (string) mid($w, MEMBER2)])->status);
+    same(mid($w, MEMBER2), (int) $w->value('SELECT winner_id FROM matchplay_matches WHERE id = ?', [$s['first']]));
+    same([mid($w, MEMBER2), null], slotsOf($w, $s['final']), 'the corrected winner takes the place');
+    yes(matchVersion($w, $s['final']) !== $before, 'a form of the next match opened before is outdated');
+});
+
+test('another winner is refused once the next match has begun, and nothing changes', function () {
+    $w = new World();
+    $s = releasedFirst($w);
+    decide($w, $s['cap'], $s['second'], 'freigeben', ['winner' => (string) mid($w, EDITOR)]);
+    report($w, $w->browser()->loginAs(MEMBER), $s['final'], mid($w, MEMBER));
+    same('gemeldet', $w->value('SELECT status FROM matchplay_matches WHERE id = ?', [$s['final']]));
+    $res = decide($w, $s['cap'], $s['first'], 'korrigieren', ['winner' => (string) mid($w, MEMBER2)]);
+    same(409, $res->status);
+    contains('nächste Partie', $res->body);
+    same(mid($w, MEMBER), (int) $w->value('SELECT winner_id FROM matchplay_matches WHERE id = ?', [$s['first']]));
+    same(mid($w, MEMBER), (int) $w->value('SELECT player_a FROM matchplay_matches WHERE id = ?', [$s['final']]));
+});
+
+test('a correction needs a valid result and a winner of the match, and a released match', function () {
+    $w = new World();
+    $s = releasedFirst($w);
+    same(422, decide($w, $s['cap'], $s['first'], 'korrigieren', ['winner' => (string) mid($w, EDITOR)])->status, 'not a player of the match');
+    same(422, decide($w, $s['cap'], $s['first'], 'korrigieren', ['winner' => (string) mid($w, MEMBER), 'n' => '3', 'm' => '3'])->status, 'invalid result');
+    same(409, decide($w, $s['cap'], $s['first'], 'korrigieren', ['winner' => (string) mid($w, MEMBER), 'version' => '1'])->status, 'old version');
+    same(409, decide($w, $s['cap'], $s['second'], 'korrigieren', ['winner' => (string) mid($w, EDITOR)])->status, 'a match that was not released');
+});
+
+test('a release can be withdrawn while the next match is open, the winner leaves the next round', function () {
+    $w = new World();
+    $s = releasedFirst($w);
+    same(302, decide($w, $s['cap'], $s['first'], 'zuruecknehmen')->status);
+    $m = $w->row('SELECT * FROM matchplay_matches WHERE id = ?', [$s['first']]);
+    same(['offen', null, null, null, null, 0], [$m['status'], $m['winner_id'], $m['result'], $m['released_by'], $m['released_at'], (int) $m['released_auto']]);
+    same([null, null], slotsOf($w, $s['final']), 'the place in the next round is free again');
+    same(1, (int) $w->value("SELECT COUNT(*) FROM audit_log WHERE action = 'matchplay_revoke'"));
+    same(302, report($w, $w->browser()->loginAs(MEMBER2), $s['first'], mid($w, MEMBER2))->status, 'the match can be played again');
+});
+
+test('a release cannot be withdrawn once the next match has begun, only from the back', function () {
+    $w = new World();
+    $s = releasedFirst($w);
+    decide($w, $s['cap'], $s['second'], 'freigeben', ['winner' => (string) mid($w, EDITOR)]);
+    decide($w, $s['cap'], $s['final'], 'freigeben', ['winner' => (string) mid($w, MEMBER)]);
+    $res = decide($w, $s['cap'], $s['first'], 'zuruecknehmen');
+    same(409, $res->status);
+    contains('nächste Partie', $res->body);
+    same('freigegeben', $w->value('SELECT status FROM matchplay_matches WHERE id = ?', [$s['first']]));
+    // from the back: the final first, then the semi final
+    same(302, decide($w, $s['cap'], $s['final'], 'zuruecknehmen')->status, 'the final has no next match');
+    same(302, decide($w, $s['cap'], $s['first'], 'zuruecknehmen')->status);
+    same('offen', $w->value('SELECT status FROM matchplay_matches WHERE id = ?', [$s['first']]));
+    same([null, mid($w, EDITOR)], slotsOf($w, $s['final']), 'only the withdrawn place is free');
+});
+
+test('only a released match can be withdrawn', function () {
+    $w = new World();
+    $s = seasonOf4($w);
+    $cap = $w->browser()->loginAs(CAPTAIN);
+    same(409, decide($w, $cap, $s['first'], 'zuruecknehmen')->status);
+    report($w, $w->browser()->loginAs(MEMBER), $s['first'], mid($w, MEMBER));
+    same(409, decide($w, $cap, $s['first'], 'zuruecknehmen')->status, 'reported is not released');
+});
+
+test('the captain overview offers the correction for released matches', function () {
+    $w = new World();
+    $s = releasedFirst($w);
+    $page = $s['cap']->get('matchplay-admin');
+    contains('Korrektur speichern', $page->body);
+    contains('Freigabe zurücknehmen', $page->body);
+});
+
+test('the correction itself refuses a winner who does not play the match', function () {
+    $w = new World();
+    $s = releasedFirst($w);
+    $version = (int) matchVersion($w, $s['first']);
+    yes($w->app->matchplay->correct($s['first'], $version, mid($w, EDITOR), '3&2') !== null, 'refused');
+    same(mid($w, MEMBER), (int) $w->value('SELECT winner_id FROM matchplay_matches WHERE id = ?', [$s['first']]));
+    same((string) $version, matchVersion($w, $s['first']), 'nothing was written');
+});
+
+test('another winner is also refused when the next match is already released', function () {
+    $w = new World();
+    $s = releasedFirst($w);
+    decide($w, $s['cap'], $s['second'], 'freigeben', ['winner' => (string) mid($w, EDITOR)]);
+    decide($w, $s['cap'], $s['final'], 'freigeben', ['winner' => (string) mid($w, EDITOR)]);
+    same(409, decide($w, $s['cap'], $s['first'], 'korrigieren', ['winner' => (string) mid($w, MEMBER2)])->status);
+    same(mid($w, MEMBER), (int) $w->value('SELECT winner_id FROM matchplay_matches WHERE id = ?', [$s['first']]));
+    same(mid($w, EDITOR), (int) $w->value('SELECT winner_id FROM matchplay_matches WHERE id = ?', [$s['final']]));
+});

@@ -88,6 +88,25 @@ foreach ($matches as $m) $byRound[(int) $m['round']][] = $m;
             <?php $decide($m, 'Eintragen und freigeben') ?>
           </details>
         <?php endif ?>
+        <?php if ($m['status'] === 'freigegeben'): ?>
+          <details class="app-karte"><summary>Partie <?= (int) $m['position'] ?>: Ergebnis korrigieren oder Freigabe zurücknehmen</summary>
+            <p class="hilfe">Ein anderer Sieger oder das Zurücknehmen geht nur, solange die nächste Partie noch nicht begonnen hat. Ist dort schon etwas gemeldet oder freigegeben, ändern Sie zuerst dort, von der letzten Runde nach vorn.</p>
+            <form method="post" action="?r=matchplay-decide&amp;id=<?= $id ?>">
+              <?= $csrfField ?><input type="hidden" name="version" value="<?= (int) $m['version'] ?>">
+              <div class="feld"><label for="cw-<?= $id ?>">Sieger</label>
+                <select id="cw-<?= $id ?>" name="winner">
+                  <?php foreach (['a', 'b'] as $slot): $pid = (int) $m['player_' . $slot]; ?>
+                    <option value="<?= $pid ?>"<?= (int) $m['winner_id'] === $pid ? ' selected' : '' ?>><?= e(Matchplay::name($m, $slot)) ?></option>
+                  <?php endforeach ?>
+                </select></div>
+              <?= View::partial('matchplay-result', ['key' => "correct-$id", 'f' => Matchplay::fields($m['result'])]) ?>
+              <p class="app-knoepfe">
+                <button class="btn btn--primary" type="submit" name="aktion" value="korrigieren">Korrektur speichern</button>
+                <button class="btn btn--ghost" type="submit" name="aktion" value="zuruecknehmen">Freigabe zurücknehmen</button>
+              </p>
+            </form>
+          </details>
+        <?php endif ?>
       <?php endforeach ?>
     <?php endforeach ?>
   <?php endif ?>

@@ -8,11 +8,13 @@ defined('EDG_APP') || exit;
  */
 final class MatchplayPages {
     private const DONE = ['saison' => 'Die Saison ist angelegt.', 'paarung' => 'Die Paarung ist gespeichert.',
-        'freigegeben' => 'Das Ergebnis ist freigegeben.', 'zurueck' => 'Das Ergebnis wurde zurückgewiesen. Die Partie ist wieder offen.'];
+        'freigegeben' => 'Das Ergebnis ist freigegeben.', 'zurueck' => 'Das Ergebnis wurde zurückgewiesen. Die Partie ist wieder offen.',
+        'korrigiert' => 'Das Ergebnis ist korrigiert.', 'zurueckgenommen' => 'Die Freigabe ist zurückgenommen. Die Partie ist wieder offen.'];
     private const MINE_DONE = ['gemeldet' => 'Ihr Ergebnis ist gemeldet. Ihr Gegner bekommt Gelegenheit, es zu bestätigen.',
         'bestaetigt' => 'Danke, Sie haben das Ergebnis bestätigt. Es wartet jetzt auf die Freigabe.',
         'widerspruch' => 'Ihr Widerspruch ist eingetragen. Der Spielführer entscheidet.'];
     private const CHANGED = 'Die Partie wurde inzwischen geändert. Nichts ist gespeichert. Bitte prüfen Sie den aktuellen Stand.';
+    private const BLOCKED = 'Die nächste Partie hat schon begonnen. Nichts ist geändert. Korrigieren oder nehmen Sie erst dort zurück, von der letzten Runde nach vorn.';
     private const RESULT_PROBLEM = 'Bitte Sieger und Ergebnis angeben, zum Beispiel 3&2.';
 
     private static function match(Context $c): ?array {
@@ -85,11 +87,17 @@ final class MatchplayPages {
         $match = self::match($c);
         if (!$match) return self::notFound($c);
         $action = $c->request->input('aktion');
-        if (!in_array($action, ['freigeben', 'zurueckweisen'], true)) return $c->message(404, 'Nicht gefunden', 'Diese Aktion gibt es nicht.');
+        if (!in_array($action, ['freigeben', 'zurueckweisen', 'korrigieren', 'zuruecknehmen'], true)) return $c->message(404, 'Nicht gefunden', 'Diese Aktion gibt es nicht.');
         $version = (int) $c->request->input('version');
         if ((int) $match['version'] !== $version) return self::admin($c, [self::CHANGED], 409);
         $by = (int) $c->member['id'];
         $m = $c->app->matchplay;
+        if ($action === 'zuruecknehmen') {
+            $problem = $m->revoke((int) $match['id'], $version);
+            if ($problem !== null) return self::admin($c, [$problem === 'blocked' ? self::BLOCKED : self::CHANGED], 409);
+            $c->app->audit->log('matchplay_revoke', $by, null, "Partie {$match['id']}");
+            return Response::redirect("?r=matchplay-admin&saison={$match['season_id']}&ok=zurueckgenommen");
+        }
         if ($action === 'zurueckweisen') {
             if (!$m->reject((int) $match['id'], $version)) return self::admin($c, [self::CHANGED], 409);
             $c->app->audit->log('matchplay_reject', $by, null, "Partie {$match['id']}");
@@ -99,6 +107,12 @@ final class MatchplayPages {
         $winner = $c->request->input('winner');
         $result = self::resultOf($c);
         if (!in_array($winner, [(string) $match['player_a'], (string) $match['player_b']], true) || $result === null) return self::admin($c, [self::RESULT_PROBLEM], 422);
+        if ($action === 'korrigieren') {
+            $problem = $m->correct((int) $match['id'], $version, (int) $winner, $result);
+            if ($problem !== null) return self::admin($c, [$problem === 'blocked' ? self::BLOCKED : self::CHANGED], 409);
+            $c->app->audit->log('matchplay_correct', $by, null, "Partie {$match['id']}");
+            return Response::redirect("?r=matchplay-admin&saison={$match['season_id']}&ok=korrigiert");
+        }
         if (!$m->release((int) $match['id'], $version, $by, (int) $winner, $result)) return self::admin($c, [self::CHANGED], 409);
         $c->app->audit->log('matchplay_release', $by, null, "Partie {$match['id']}");
         return Response::redirect("?r=matchplay-admin&saison={$match['season_id']}&ok=freigegeben");

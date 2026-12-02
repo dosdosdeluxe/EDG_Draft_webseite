@@ -161,6 +161,61 @@ final class Matchplay {
         return $this->move($id, $version, ['gemeldet', 'bestaetigt', 'strittig'], "status = 'offen', " . self::CLEAR, []);
     }
 
+    /** The match the winner moves into, or null for the final. */
+    public function nextOf(array $match): ?array {
+        if ((int) $match['round'] >= self::rounds((int) $match['size'])) return null;
+        return $this->app->db->one('SELECT * FROM matchplay_matches WHERE season_id = ? AND round = ? AND position = ?',
+            [$match['season_id'], (int) $match['round'] + 1, (int) (((int) $match['position'] + 1) / 2)]);
+    }
+
+    /** The column of the next match that this match feeds. Only these two names ever reach SQL. */
+    private static function slotOf(array $match): string { return (int) $match['position'] % 2 === 1 ? 'player_a' : 'player_b'; }
+
+    /**
+     * Corrects winner and result of a released match. The same winner is always possible. Another winner replaces
+     * the place in the next match, which is only allowed while nothing has been reported there.
+     * @return ?string null on success, 'stale' if the match is not what the person saw, 'winner' if he does not play it, 'blocked' if the next match has begun
+     */
+    public function correct(int $id, int $version, int $winner, string $result): ?string {
+        return $this->app->db->transaction(function () use ($id, $version, $winner, $result): ?string {
+            $match = $this->find($id);
+            if (!$match || $match['status'] !== 'freigegeben' || (int) $match['version'] !== $version) return 'stale';
+            // whoever calls this: the winner is one of the two players
+            if (!in_array($winner, [(int) $match['player_a'], (int) $match['player_b']], true)) return 'winner';
+            $next = $this->nextOf($match);
+            $other = (int) $match['winner_id'] !== $winner;
+            if ($other && $next !== null && $next['status'] !== 'offen') return 'blocked';
+            $this->app->db->exec('UPDATE matchplay_matches SET winner_id = ?, result = ?, version = version + 1 WHERE id = ?', [$winner, $result, $id]);
+            if ($other && $next !== null) {
+                $slot = self::slotOf($match);
+                $moved = $this->app->db->exec("UPDATE matchplay_matches SET $slot = ?, version = version + 1 WHERE id = ? AND status = 'offen' AND $slot = ?",
+                    [$winner, $next['id'], $match['winner_id']]);
+                if ($moved !== 1) throw new \RuntimeException('matchplay: the place in the next round could not be replaced');
+            }
+            return null;
+        });
+    }
+
+    /**
+     * Takes a release back: the match is open again and the winner leaves the next match, which must still be open.
+     * @return ?string null on success, 'stale' or 'blocked' as with correct()
+     */
+    public function revoke(int $id, int $version): ?string {
+        return $this->app->db->transaction(function () use ($id, $version): ?string {
+            $match = $this->find($id);
+            if (!$match || $match['status'] !== 'freigegeben' || (int) $match['version'] !== $version) return 'stale';
+            $next = $this->nextOf($match);
+            if ($next !== null && $next['status'] !== 'offen') return 'blocked';
+            $this->app->db->exec("UPDATE matchplay_matches SET status = 'offen', released_by = NULL, released_at = NULL, released_auto = 0, " . self::CLEAR . ', version = version + 1 WHERE id = ?', [$id]);
+            if ($next !== null) {
+                $slot = self::slotOf($match);
+                $moved = $this->app->db->exec("UPDATE matchplay_matches SET $slot = NULL, version = version + 1 WHERE id = ? AND status = 'offen' AND $slot = ?", [$next['id'], $match['winner_id']]);
+                if ($moved !== 1) throw new \RuntimeException('matchplay: the winner was not in the next round');
+            }
+            return null;
+        });
+    }
+
     /** Releases a match with the result as the captain decided it, and moves the winner into the next round. */
     public function release(int $id, int $version, ?int $by, int $winner, string $result, bool $auto = false): bool {
         return $this->app->db->transaction(function () use ($id, $version, $by, $winner, $result, $auto): bool {
@@ -171,7 +226,7 @@ final class Matchplay {
             $match = $this->find($id);
             if ((int) $match['round'] < self::rounds((int) $match['size'])) {
                 // the column names are these two and nothing else
-                $slot = (int) $match['position'] % 2 === 1 ? 'player_a' : 'player_b';
+                $slot = self::slotOf($match);
                 $filled = $this->app->db->exec("UPDATE matchplay_matches SET $slot = ?, version = version + 1 WHERE season_id = ? AND round = ? AND position = ? AND $slot IS NULL",
                     [$winner, $match['season_id'], (int) $match['round'] + 1, (int) (((int) $match['position'] + 1) / 2)]);
                 // never silently: the whole release is rolled back

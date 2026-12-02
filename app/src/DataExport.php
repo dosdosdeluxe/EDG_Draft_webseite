@@ -83,7 +83,7 @@ final class DataExport {
         'organizer_remove' => 'Als Veranstalter entfernt', 'tournament_cancel' => 'Turnier abgesagt', 'entry_remove' => 'Anmeldung durch die Turnierleitung entfernt', 'tournament_invite' => 'Turniereinladungen verschickt', 'starter_csv' => 'Starterliste heruntergeladen',
         'post_publish' => 'Beitrag veröffentlicht', 'post_reject' => 'Beitrag abgelehnt', 'post_offline' => 'Beitrag offline genommen', 'post_delete' => 'Beitrag gelöscht', 'matchplay_season' => 'Matchplay-Saison angelegt', 'matchplay_pairing' => 'Matchplay-Paarung eingetragen',
         'matchplay_report' => 'Matchplay-Ergebnis gemeldet', 'matchplay_confirm' => 'Matchplay-Ergebnis bestätigt', 'matchplay_dispute' => 'Matchplay-Ergebnis bestritten',
-        'matchplay_release' => 'Matchplay-Ergebnis freigegeben', 'matchplay_reject' => 'Matchplay-Ergebnis zurückgewiesen', 'media_delete' => 'Foto gelöscht',
+        'matchplay_release' => 'Matchplay-Ergebnis freigegeben', 'matchplay_reject' => 'Matchplay-Ergebnis zurückgewiesen', 'matchplay_correct' => 'Matchplay-Ergebnis korrigiert', 'matchplay_revoke' => 'Matchplay-Freigabe zurückgenommen', 'media_delete' => 'Foto gelöscht',
     ];
 
     /** Stored codes in words, per column. */
