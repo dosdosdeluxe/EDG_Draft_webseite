@@ -160,6 +160,8 @@ die Punkte unter "Risiken" im Plan.
 - Browser-Tests teilen sich eine Datenbank: Keine Konten wiederverwenden, deren Adresse oder
   Passwort ein früherer Test ändert, und Vorstandskonten nicht zu oft anmelden (Anmeldungen sind
   je Konto begrenzt). Einzeln grün heißt nicht in der Suite grün.
+  Bilder mit `loading="lazy"` erst prüfen, wenn sie geladen sind (`waitForFunction` auf `complete`),
+  nicht sofort nach dem Sichtbarwerden.
 
 ## Prüfen vor dem Abhaken
 

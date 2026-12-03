@@ -481,7 +481,8 @@ test('the editor adds an archive entry with photo and link, a member sees the ph
   assert.match(await eintrag.innerText(), /Eagle Tour: Gesamtsieger/);
   const bild = eintrag.getByRole('img', { name: 'Siegerpokal' });
   await bild.waitFor();
-  assert.ok(await bild.evaluate((img) => img.complete && img.naturalWidth > 0), 'Foto geladen');
+  // lazy loading: the picture is there before its bytes are, so wait for them
+  await seite.waitForFunction((el) => el.complete && el.naturalWidth > 0, await bild.elementHandle(), { timeout: 10000 });
   assert.equal(await eintrag.getByRole('link', { name: /Fotos ansehen/ }).getAttribute('href'), 'https://example.org/eagle-tour-2016');
   assert.equal(await seite.getByRole('link', { name: 'Eintrag hinzufügen' }).count(), 0);
   assert.deepEqual(probleme, []);
