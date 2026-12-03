@@ -36,6 +36,8 @@ function expectedAccess(): array {
         'GET posts' => $self,
         'GET media-library' => ['redakteur' => 'ok', 'admin' => 'ok'] + ['anon' => 'login', 'mitglied' => 'no', 'spielfuehrer' => 'no', 'vorstand' => 'no'], 'POST media-delete' => $writer404,
         // no published post and no photo has the id of a member
+        // no archive entry has the id of a member
+        'GET archive' => $self, 'GET archive-edit' => $writer404, 'POST archive-save' => $writer404, 'GET archive-delete' => $writer404, 'POST archive-delete' => $writer404,
         'GET news' => $public,
         'GET news-post' => array_fill_keys(array_keys($public), '404'), 'GET media' => array_fill_keys(array_keys($public), '404'),
         'GET post-edit' => $writer404, 'POST post-save' => $writer404, 'GET post-preview' => $writer404, 'POST post-review' => $writer404,

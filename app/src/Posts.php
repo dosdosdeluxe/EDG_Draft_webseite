@@ -111,13 +111,14 @@ final class Posts {
         if (trim($f['body']) === '' || $length > 20000 || preg_match('/^[^\x00-\x08\x0b\x0c\x0e-\x1f\x7f]*$/u', $f['body']) !== 1) {
             $errors[] = 'Bitte einen Text angeben (höchstens 20.000 Zeichen).';
         }
-        if ($f['video_url'] !== '' && !self::isVideoUrl($f['video_url'])) {
+        if ($f['video_url'] !== '' && !self::isWebLink($f['video_url'])) {
             $errors[] = 'Der Video-Link muss eine vollständige Adresse sein, die mit https:// beginnt.';
         }
         return $errors;
     }
 
-    private static function isVideoUrl(string $url): bool {
+    /** A full https address without user data; for video links and the links of the archive. */
+    public static function isWebLink(string $url): bool {
         if (strlen($url) > 300 || strncmp($url, 'https://', 8) !== 0 || preg_match('/^[^\p{Z}\p{C}\\\\"<>]+$/u', $url) !== 1) return false;
         $parts = parse_url($url);
         return is_array($parts) && ($parts['host'] ?? '') !== '' && !isset($parts['user']) && !isset($parts['pass']);

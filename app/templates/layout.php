@@ -8,6 +8,7 @@
     <a href="?r=matchplay">Turnierbaum</a>
     <a href="?r=profile">Meine Daten</a>
     <a href="?r=my-tournaments">Turniere</a>
+    <a href="?r=archive">Archiv</a>
     <?php if (!empty($me['has_matches'])): ?><a href="?r=my-matchplay">Matchplay</a><?php endif ?>
     <?php if (Permissions::allows($me, 'posts.write') || !empty($me['has_posts'])): ?><a href="?r=posts">Beiträge</a><?php endif ?>
     <?php if (Permissions::allows($me, 'admin.area')): ?><a href="?r=admin">Verwaltung</a><?php endif ?>

@@ -463,6 +463,35 @@ test('flights, history, print and downloads work on the flights page without bre
   assert.deepEqual(probleme, [], 'CSP oder Skriptfehler');
 });
 
+test('the editor adds an archive entry with photo and link, a member sees the photo and visitors are sent to the login', async () => {
+  const red = await neueSeite();
+  await anmelden(red.seite, app.url, 's.hoffmann@example.org');
+  await red.seite.goto(`${app.url}?r=archive-edit`);
+  await red.seite.fill('#year', '2016'); await red.seite.fill('#event', 'Eagle Tour'); await red.seite.fill('#title', 'Gesamtsieger');
+  await red.seite.fill('#name', 'Testa Siegerin'); await red.seite.fill('#link', 'https://example.org/eagle-tour-2016');
+  await red.seite.setInputFiles('#foto', TESTFOTO); await red.seite.fill('#alt', 'Siegerpokal');
+  await red.seite.locator('input[name="einverstanden"]').check();
+  await red.seite.getByRole('button', { name: 'Eintrag speichern' }).click();
+  await red.seite.waitForURL(/r=archive&ok=1/);
+
+  const { seite, probleme } = await neueSeite();
+  await anmelden(seite, app.url, 'p.winter@example.org');
+  await seite.getByRole('link', { name: 'Archiv', exact: true }).click();
+  const eintrag = seite.locator('li', { hasText: 'Testa Siegerin' });
+  assert.match(await eintrag.innerText(), /Eagle Tour: Gesamtsieger/);
+  const bild = eintrag.getByRole('img', { name: 'Siegerpokal' });
+  await bild.waitFor();
+  assert.ok(await bild.evaluate((img) => img.complete && img.naturalWidth > 0), 'Foto geladen');
+  assert.equal(await eintrag.getByRole('link', { name: /Fotos ansehen/ }).getAttribute('href'), 'https://example.org/eagle-tour-2016');
+  assert.equal(await seite.getByRole('link', { name: 'Eintrag hinzufügen' }).count(), 0);
+  assert.deepEqual(probleme, []);
+
+  const gast = await (await browser.newContext()).newPage();
+  await gast.goto(`${app.url}?r=archive`);
+  assert.match(gast.url(), /r=login/);
+  await gast.context().close();
+});
+
 test('with mail switched off there is no mailbox', async () => {
   const aus = mkdtempSync(join(PROJECT, 'build', 'daten-'));
   await app.close();

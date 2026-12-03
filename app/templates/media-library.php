@@ -18,9 +18,9 @@
         <p><?= trim($m['alt']) !== '' ? e($m['alt']) : '<span aria-hidden="true">&#9888;</span> Beschreibung fehlt' ?></p>
         <p><?= $m['consent_at'] !== null ? '<span aria-hidden="true">&#10003;</span> Einverständnis bestätigt' : '<span aria-hidden="true">&#9888;</span> Einverständnis fehlt' ?></p>
         <p class="hilfe">Hochgeladen von <?= e($m['first_name'] . ' ' . $m['last_name']) ?> am <?= e(localDate((int) $m['created_at'])) ?></p>
-        <?php if ($uses > 0): ?>
-          <p>In <?= $uses ?> <?= $uses === 1 ? 'Beitrag' : 'Beiträgen' ?> verwendet</p>
-        <?php else: ?>
+        <?php if ($uses > 0): ?><p>In <?= $uses ?> <?= $uses === 1 ? 'Beitrag' : 'Beiträgen' ?> verwendet</p><?php endif ?>
+        <?php if ((int) $m['archive_uses'] > 0): ?><p>Im Archiv verwendet</p><?php endif ?>
+        <?php if ($uses === 0 && (int) $m['archive_uses'] === 0): ?>
           <p>Nirgends verwendet</p>
           <form method="post" action="?r=media-delete&amp;id=<?= $mid ?>"><?= $csrfField ?><button class="btn btn--ghost" type="submit">Endgültig löschen<span class="sr-only">: Foto <?= $mid ?></span></button></form>
         <?php endif ?>

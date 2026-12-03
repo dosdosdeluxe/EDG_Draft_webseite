@@ -143,3 +143,8 @@
 .app-foto legend { font-weight: 600; padding: 0 6px; }
 .app-foto img { display: block; margin-bottom: 14px; }
 article.app-beitrag img { display: block; margin: 12px 0; }
+
+/* ── Archiv ────────────────────────────────────────────────── */
+.app-archiv { list-style: none; padding: 0; margin: 0 0 24px; }
+.app-archiv li { border-top: 1px solid var(--border); padding: 14px 0; overflow-wrap: anywhere; }
+.app-archiv img { display: block; max-width: 100%; height: auto; border-radius: var(--radius); margin: 10px 0; }

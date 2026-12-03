@@ -152,6 +152,11 @@ die Punkte unter "Risiken" im Plan.
   erlaubt genau ihre Skripte per Hash (aus der Datei berechnet), nie `unsafe-inline` oder externe
   Quellen. Daten liegen nur im `localStorage` des Browsers. Nicht für Handy und Barrierefreiheit
   geprüft.
+- Archiv (`app/src/Archive.php`, `ArchivePages`, Migration `010.sql`, Entwurf `.planning/2026-12-03-design-archiv.md`):
+  Hall of Fame und Ehrenträger, nur angemeldet sichtbar, gepflegt mit dem Recht `posts.publish`. Namen sind freier
+  Text ohne Konto (die Datenauskunft findet sie nicht). Ein Foto je Eintrag über `Media::process`/`insert`, sichtbar
+  für Mitglieder nur mit Beschreibung und Einverständnis. Ein Foto gilt als benutzt, solange ein Beitrag **oder** ein
+  Archiveintrag darauf zeigt (`Media::deleteIfUnused`). Links nur verlinken, nie einbetten.
 - Browser-Tests teilen sich eine Datenbank: Keine Konten wiederverwenden, deren Adresse oder
   Passwort ein früherer Test ändert, und Vorstandskonten nicht zu oft anmelden (Anmeldungen sind
   je Konto begrenzt). Einzeln grün heißt nicht in der Suite grün.
@@ -236,7 +241,7 @@ Offen:
   vom Vorstand bestätigen lassen. Fristen in `organisatorisches.json` dagegen prüfen.
 - **`public/bilder/` ist leer**, die Galerie zeigt nichts.
 - **Mitgliederbereich:** Prototyp mit Fahrplan-Schritt 1 bis 8 (Anmeldung, Verwaltung, Avatar,
-  Turniere, Beiträge, Matchplay-Ergebnisse) und Flights im Starterlisten-Tool. Seit 2026-12-02 auf
+  Turniere, Beiträge, Matchplay-Ergebnisse), Flights im Starterlisten-Tool und Archiv (lokal, 2026-12-03). Seit 2026-12-02 auf
   dev26 in der Testphase (Flights seit 2026-12-03). Schritt 7 ist die
   Browser-Rechtschreibprüfung in den Beitragsfeldern (keine KI, Entwurf
   `.planning/2026-12-01-design-schritt-7-ki-korrektur.md` zurückgestellt). Nicht gebaut:

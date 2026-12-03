@@ -20,6 +20,7 @@ final class App {
     public Posts $posts;
     public Media $media;
     public Matchplay $matchplay;
+    public Archive $archive;
     /** null: decided by the server's extensions (tests set it) */
     public ?bool $photoSupport = null;
     /** @var callable():int */
@@ -43,6 +44,7 @@ final class App {
         $this->posts = new Posts($this);
         $this->media = new Media($this);
         $this->matchplay = new Matchplay($this);
+        $this->archive = new Archive($this);
         $this->db->migrate(__DIR__ . '/../migrations', fn () => seed($this));
     }
 

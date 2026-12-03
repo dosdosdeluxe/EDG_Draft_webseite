@@ -155,6 +155,34 @@ async function beitraege(neueSeite, url, besuche) {
   await farbprofil(s, url, 'klassisch');
 }
 
+/** Archiv: leer, Formular mit Fehlern, Einträge mit Foto und Link, Löschen; Mitglieder nur lesend. */
+async function archiv(neueSeite, url, besuche) {
+  const m = await neueSeite();
+  await anmelden(m, url, KONTEN.mitglied);
+  await m.goto(`${url}?r=archive`); await besuche(m, 'mitglied: Archiv leer');
+  const s = await neueSeite();
+  await anmelden(s, url, KONTEN.redakteur);
+  await s.goto(`${url}?r=archive-edit`); await besuche(s, 'redakteur: Archiveintrag hinzufügen');
+  await ungeprueftSenden(s, s.getByRole('button', { name: 'Eintrag speichern' })); await besuche(s, 'redakteur: Archiveintrag unvollständig');
+  await s.fill('#year', '2019'); await s.fill('#event', 'Clubmeisterschaft'); await s.fill('#title', 'Clubmeister');
+  await s.fill('#name', 'Dr. Maximiliane Donaudampfschifffahrtsgesellschaft-Kapitänin'); await s.fill('#link', 'https://example.org/fotos');
+  await s.setInputFiles('#foto', TESTFOTO); await s.fill('#alt', 'Ein roter Punkt'); await s.locator('input[name="einverstanden"]').check();
+  await s.getByRole('button', { name: 'Eintrag speichern' }).click(); await s.waitForURL(/r=archive&ok=1/); await besuche(s, 'redakteur: Archiv mit Eintrag');
+  await s.goto(`${url}?r=archive-edit`);
+  await s.locator('input[name="chapter"][value="ehrentraeger"]').check();
+  await s.fill('#year', '2015'); await s.fill('#title', 'Ehrenmitglied'); await s.fill('#name', 'Otto Ehre');
+  await s.getByRole('button', { name: 'Eintrag speichern' }).click(); await s.waitForURL(/r=archive&ok=1/);
+  await m.goto(`${url}?r=archive`); await besuche(m, 'mitglied: Archiv');
+  await s.locator('a', { hasText: /^Bearbeiten/ }).first().click(); await besuche(s, 'redakteur: Archiveintrag bearbeiten');
+  await s.goto(`${url}?r=archive`); await s.locator('a', { hasText: /^Löschen/ }).last().click(); await besuche(s, 'redakteur: Archiveintrag löschen, Rückfrage');
+  await s.getByRole('button', { name: 'Ja, Eintrag löschen' }).click(); await s.waitForURL(/ok=geloescht/); await besuche(s, 'redakteur: Archiveintrag gelöscht');
+  for (const profil of ['grau', 'modern']) {
+    await farbprofil(m, url, profil);
+    await m.goto(`${url}?r=archive`); await besuche(m, `${profil}: Archiv`);
+  }
+  await farbprofil(m, url, 'klassisch');
+}
+
 async function ansichten(neueSeite, url, besuche) {
   vergessen(url);
   let s = await neueSeite();
@@ -212,6 +240,7 @@ async function ansichten(neueSeite, url, besuche) {
   await s.goto(turnier); await s.getByRole('button', { name: 'Turnier absagen' }).click(); await besuche(s, 'spielführer: Turnier abgesagt');
 
   await beitraege(neueSeite, url, besuche);
+  await archiv(neueSeite, url, besuche);
 
   // Matchplay: Saison anlegen und paaren, zwei Spieler melden und widersprechen, der Spielführer entscheidet
   const waehle = (auswahl, text) => auswahl.evaluate((el, t) => { el.value = [...el.options].find((o) => o.text.includes(t)).value; }, text);

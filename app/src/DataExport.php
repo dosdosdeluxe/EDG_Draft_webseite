@@ -37,6 +37,10 @@ final class DataExport {
             'width' => 'Breite in Pixeln', 'height' => 'Höhe in Pixeln', 'bytes' => 'Größe in Byte', 'alt' => 'Bildbeschreibung',
             'consent_at' => 'Einverständnis bestätigt am', 'created_at' => 'Hochgeladen am',
         ], 'hidden' => ['id' => 'row number', 'uploaded_by' => 'the member', 'file' => 'technical', 'consent_by' => 'may be another person']],
+        'archive_entries' => ['title' => 'Archiveinträge (von Ihnen angelegt)', 'columns' => [
+            'chapter' => 'Kapitel', 'year' => 'Jahr', 'event' => 'Event', 'title' => 'Titel oder Ehrung', 'name' => 'Name', 'link' => 'Link',
+            'created_at' => 'Angelegt am', 'updated_at' => 'Geändert am',
+        ], 'hidden' => ['id' => 'row number', 'created_by' => 'the author', 'media_id' => 'the photo is listed under Fotos', 'version' => 'technical', 'form_token' => 'technical']],
         'member_roles' => ['title' => 'Rollen', 'columns' => ['role' => 'Rolle'], 'hidden' => ['member_id' => 'the member']],
         'newsletter_drafts' => ['title' => 'Nachrichten an Mitglieder (von Ihnen geschrieben)', 'columns' => [
             'subject' => 'Betreff', 'created_at' => 'Geschrieben am', 'sent_at' => 'Verschickt am',
@@ -84,6 +88,7 @@ final class DataExport {
         'post_publish' => 'Beitrag veröffentlicht', 'post_reject' => 'Beitrag abgelehnt', 'post_offline' => 'Beitrag offline genommen', 'post_delete' => 'Beitrag gelöscht', 'matchplay_season' => 'Matchplay-Saison angelegt', 'matchplay_pairing' => 'Matchplay-Paarung eingetragen',
         'matchplay_report' => 'Matchplay-Ergebnis gemeldet', 'matchplay_confirm' => 'Matchplay-Ergebnis bestätigt', 'matchplay_dispute' => 'Matchplay-Ergebnis bestritten',
         'matchplay_release' => 'Matchplay-Ergebnis freigegeben', 'matchplay_reject' => 'Matchplay-Ergebnis zurückgewiesen', 'matchplay_correct' => 'Matchplay-Ergebnis korrigiert', 'matchplay_release_auto' => 'Matchplay-Ergebnis automatisch freigegeben', 'matchplay_revoke' => 'Matchplay-Freigabe zurückgenommen', 'media_delete' => 'Foto gelöscht',
+        'archive_add' => 'Archiveintrag angelegt', 'archive_change' => 'Archiveintrag geändert', 'archive_delete' => 'Archiveintrag gelöscht',
     ];
 
     /** Stored codes in words, per column. */
@@ -127,6 +132,7 @@ final class DataExport {
         }
         if ($table === 'matchplay_matches') return $app->db->all('SELECT * FROM matchplay_matches WHERE player_a = ? OR player_b = ? ORDER BY id', [$id, $id]);
         if ($table === 'media') return $app->db->all('SELECT * FROM media WHERE uploaded_by = ? ORDER BY id', [$id]);
+        if ($table === 'archive_entries') return $app->db->all('SELECT * FROM archive_entries WHERE created_by = ? ORDER BY id', [$id]);
         if ($table === 'member_avatars') return $app->db->all('SELECT * FROM member_avatars WHERE member_id = ?', [$id]);
         if ($table === 'member_roles') return $app->db->all('SELECT * FROM member_roles WHERE member_id = ? ORDER BY role', [$id]);
         if ($table === 'audit_log') {
@@ -182,6 +188,7 @@ final class DataExport {
                 return localDate((int) $value, 'd.m.Y, H:i');
             case 'joined_on': case 'valid_from': return germanDate((string) $value);
             case 'hcpi_tenths': return hcpi($value);
+            case 'chapter': return Archive::CHAPTERS[$value] ?? (string) $value;
             case 'status': return MemberRepo::STATUS[$value];
             case 'role': return Permissions::ROLES[$value];
             case 'state': return Entries::STATE[$value] ?? (string) $value;

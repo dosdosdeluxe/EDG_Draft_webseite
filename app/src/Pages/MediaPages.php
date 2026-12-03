@@ -17,7 +17,7 @@ final class MediaPages {
         $id = $c->request->param('id');
         $result = preg_match('/^[1-9]\d{0,9}$/', $id) ? $c->app->media->delete((int) $id) : null;
         if ($result === null) return $c->message(404, 'Nicht gefunden', 'Dieses Foto gibt es nicht.');
-        if (!$result) return self::show($c, ['Das Foto wird noch verwendet. Entfernen Sie es zuerst aus dem Beitrag.'], 422);
+        if (!$result) return self::show($c, ['Das Foto wird noch verwendet. Entfernen Sie es zuerst aus dem Beitrag oder dem Archiveintrag.'], 422);
         $c->app->audit->log('media_delete', (int) $c->member['id'], null, "Foto $id");
         return Response::redirect('?r=media-library&ok=1');
     }

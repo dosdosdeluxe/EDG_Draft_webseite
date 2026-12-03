@@ -3,7 +3,7 @@ namespace Edg;
 defined('EDG_APP') || exit;
 
 /**
- * Photos of posts. The files lie next to the database and only leave the server through PHP.
+ * Photos of posts and of the archive. The files lie next to the database and only leave the server through PHP.
  * The folder has its own .htaccess and every file name starts with ".ht-", because the app's
  * rule for "^\.ht" looks at file names only, not at folders.
  */
@@ -78,6 +78,8 @@ final class Media {
         if (self::isComplete($media) && $this->app->db->value("SELECT 1 FROM post_media pm JOIN posts p ON p.id = pm.post_id
             WHERE pm.media_id = ? AND p.status = 'veroeffentlicht' LIMIT 1", [$mediaId])) return $media;
         if ($member === null) return null;
+        // photos of the archive: every member who is logged in
+        if (self::isComplete($media) && $this->app->db->value('SELECT 1 FROM archive_entries WHERE media_id = ? LIMIT 1', [$mediaId])) return $media;
         if ((int) $media['uploaded_by'] === (int) $member['id'] || Permissions::allows($member, 'posts.publish')) return $media;
         // the author of a post sees what an editor added to it
         return $this->app->db->value('SELECT 1 FROM post_media pm JOIN posts p ON p.id = pm.post_id WHERE pm.media_id = ? AND p.author_id = ? LIMIT 1',
@@ -92,18 +94,19 @@ final class Media {
 
     /** All photos, newest first, with the number of posts that use each. */
     public function library(): array {
-        return $this->app->db->all('SELECT me.*, m.first_name, m.last_name, (SELECT COUNT(*) FROM post_media pm WHERE pm.media_id = me.id) AS uses
+        return $this->app->db->all('SELECT me.*, m.first_name, m.last_name, (SELECT COUNT(*) FROM post_media pm WHERE pm.media_id = me.id) AS uses,
+            (SELECT COUNT(*) FROM archive_entries a WHERE a.media_id = me.id) AS archive_uses
             FROM media me JOIN members m ON m.id = me.uploaded_by ORDER BY me.id DESC');
     }
 
     public function usedBytes(): int { return (int) $this->app->db->value('SELECT COALESCE(SUM(bytes), 0) FROM media'); }
 
-    /** @return ?bool null: no such photo; false: still used by a post */
+    /** @return ?bool null: no such photo; false: still used by a post or the archive */
     public function delete(int $id): ?bool {
         [$result, $media] = $this->app->db->transaction(function () use ($id): array {
             $media = $this->app->db->one('SELECT * FROM media WHERE id = ?', [$id]);
             if (!$media) return [null, null];
-            if ($this->app->db->value('SELECT 1 FROM post_media WHERE media_id = ? LIMIT 1', [$id])) return [false, null];
+            if ($this->inUse($id)) return [false, null];
             $this->app->db->exec('DELETE FROM media WHERE id = ?', [$id]);
             return [true, $media];
         });
@@ -116,36 +119,72 @@ final class Media {
     public function add(int $postId, int $by, string $bytes): ?string {
         if (!$this->app->posts->mayEditNow($by, $postId)) return self::LOCKED;
         if ($this->count($postId) >= self::MAX_PER_POST) return self::TOO_MANY;
-        if (!$this->allowedToday($by)) return self::TOO_OFTEN;
-        $decoded = Images::decode($bytes, self::MAX_BYTES, self::MAX_PIXELS);
-        if ($decoded['error'] !== null) return $decoded['error'] === 'size' ? self::tooBig(self::maxBytes()) : self::NOT_A_PHOTO;
-        $large = Images::fit($decoded['image'], self::LONG_EDGE);
-        $images = [false => Images::jpeg($large), true => Images::jpeg(Images::fit($large, self::THUMB_EDGE))];
-
-        $media = ['file' => bin2hex(random_bytes(16))];
-        $this->prepareDir();
+        ['error' => $error, 'photo' => $photo] = $this->process($by, $bytes);
+        if ($error !== null) return $error;
         try {
-            foreach ($images as $thumb => $jpeg) {
-                if (file_put_contents($this->path($media, (bool) $thumb), $jpeg) !== strlen($jpeg)) throw new \RuntimeException('media: file not written');
-            }
-            $problem = $this->app->db->transaction(function () use ($postId, $by, $media, $large, $images): ?string {
+            $problem = $this->app->db->transaction(function () use ($postId, $by, $photo): ?string {
                 // checked again: another upload may have been faster, or the post was handed in meanwhile
                 if (!$this->app->posts->mayEditNow($by, $postId)) return self::LOCKED;
                 if ($this->count($postId) >= self::MAX_PER_POST) return self::TOO_MANY;
-                $db = $this->app->db;
-                $db->exec('INSERT INTO media (uploaded_by, file, width, height, bytes, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-                    [$by, $media['file'], imagesx($large), imagesy($large), strlen($images[0]) + strlen($images[1]), $this->app->now()]);
-                $id = $db->lastId();
-                $db->exec('INSERT INTO post_media (post_id, media_id, position) VALUES (?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM post_media WHERE post_id = ?))',
+                $id = $this->insert($photo, $by);
+                $this->app->db->exec('INSERT INTO post_media (post_id, media_id, position) VALUES (?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM post_media WHERE post_id = ?))',
                     [$postId, $id, $postId]);
                 return null;
             });
         } catch (\Throwable $e) {
-            $this->removeFiles($media);
+            $this->removeFiles($photo);
             throw $e;
         }
-        if ($problem !== null) $this->removeFiles($media);
+        if ($problem !== null) $this->removeFiles($photo);
         return $problem;
+    }
+
+    /**
+     * Checks, shrinks and turns a photo and writes its two files. The row follows with insert(); the
+     * caller removes the files again if that fails.
+     * @return array{error:?string,photo:?array{file:string,width:int,height:int,bytes:int}}
+     */
+    public function process(int $by, string $bytes): array {
+        if (!$this->allowedToday($by)) return ['error' => self::TOO_OFTEN, 'photo' => null];
+        $decoded = Images::decode($bytes, self::MAX_BYTES, self::MAX_PIXELS);
+        if ($decoded['error'] !== null) return ['error' => $decoded['error'] === 'size' ? self::tooBig(self::maxBytes()) : self::NOT_A_PHOTO, 'photo' => null];
+        $large = Images::fit($decoded['image'], self::LONG_EDGE);
+        $images = [false => Images::jpeg($large), true => Images::jpeg(Images::fit($large, self::THUMB_EDGE))];
+
+        $photo = ['file' => bin2hex(random_bytes(16)), 'width' => imagesx($large), 'height' => imagesy($large), 'bytes' => strlen($images[0]) + strlen($images[1])];
+        $this->prepareDir();
+        try {
+            foreach ($images as $thumb => $jpeg) {
+                if (file_put_contents($this->path($photo, (bool) $thumb), $jpeg) !== strlen($jpeg)) throw new \RuntimeException('media: file not written');
+            }
+        } catch (\Throwable $e) {
+            $this->removeFiles($photo);
+            throw $e;
+        }
+        return ['error' => null, 'photo' => $photo];
+    }
+
+    /** The row of a processed photo, inside the caller's transaction. */
+    public function insert(array $photo, int $by): int {
+        $this->app->db->exec('INSERT INTO media (uploaded_by, file, width, height, bytes, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+            [$by, $photo['file'], $photo['width'], $photo['height'], $photo['bytes'], $this->app->now()]);
+        return $this->app->db->lastId();
+    }
+
+    /** Used by a post or an archive entry. */
+    private function inUse(int $mediaId): bool {
+        return (bool) $this->app->db->value('SELECT 1 FROM post_media WHERE media_id = ? UNION ALL SELECT 1 FROM archive_entries WHERE media_id = ? LIMIT 1', [$mediaId, $mediaId]);
+    }
+
+    /**
+     * Deletes the row of a photo nothing uses any more. Call inside a transaction.
+     * @return ?array the deleted photo; its files go with removeFiles() after the commit
+     */
+    public function deleteIfUnused(int $mediaId): ?array {
+        if ($this->inUse($mediaId)) return null;
+        $media = $this->app->db->one('SELECT * FROM media WHERE id = ?', [$mediaId]);
+        $this->app->db->exec('DELETE FROM media WHERE id = ?', [$mediaId]);
+        return $media;
     }
 
     private function prepareDir(): void {
@@ -172,16 +211,12 @@ final class Media {
     }
 
     /**
-     * Takes a photo off a post and deletes it when no other post uses it: whoever removes a photo,
+     * Takes a photo off a post and deletes it when nothing else uses it: whoever removes a photo,
      * for instance after a consent was withdrawn, expects it to be gone. Call inside a transaction.
      * @return ?array the deleted photo; its files go with removeFiles() after the commit
      */
     public function detach(int $postId, int $mediaId): ?array {
-        $db = $this->app->db;
-        if ($db->exec('DELETE FROM post_media WHERE post_id = ? AND media_id = ?', [$postId, $mediaId]) !== 1) return null;
-        if ($db->value('SELECT 1 FROM post_media WHERE media_id = ? LIMIT 1', [$mediaId])) return null;
-        $media = $db->one('SELECT * FROM media WHERE id = ?', [$mediaId]);
-        $db->exec('DELETE FROM media WHERE id = ?', [$mediaId]);
-        return $media;
+        if ($this->app->db->exec('DELETE FROM post_media WHERE post_id = ? AND media_id = ?', [$postId, $mediaId]) !== 1) return null;
+        return $this->deleteIfUnused($mediaId);
     }
 }
