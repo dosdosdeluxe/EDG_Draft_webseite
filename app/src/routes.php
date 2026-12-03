@@ -48,6 +48,7 @@ function routes(): array {
         'POST tournament-invite' => ['tournaments.manage', [TournamentPages::class, 'invite']],
         'POST tournament-remind' => ['tournaments.manage', [TournamentPages::class, 'remind']],
         'POST tournament-csv' => ['tournaments.manage', [TournamentPages::class, 'csv']],
+        'POST tournament-flights' => ['tournaments.manage', [TournamentPages::class, 'flights']],
         'GET news' => ['public', [NewsPages::class, 'list']],
         'GET news-post' => ['public', [NewsPages::class, 'post']],
         'GET media' => ['public', [NewsPages::class, 'photo']],

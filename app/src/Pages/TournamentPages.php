@@ -139,6 +139,14 @@ final class TournamentPages {
         ]);
     }
 
+    /** The starter list tool with everybody who has a place; the flights stay in the browser. */
+    public static function flights(Context $c): Response {
+        $t = self::target($c);
+        if (!$t) return self::notFound($c);
+        $c->app->audit->log('starter_flights', (int) $c->member['id'], null, $t['name']);
+        return StarterTool::page($t, $c->app->entries->starterCsv((int) $t['id']));
+    }
+
     public static function removeEntry(Context $c): Response {
         $t = self::target($c);
         if (!$t) return self::notFound($c);

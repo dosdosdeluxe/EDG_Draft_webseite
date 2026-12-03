@@ -1,0 +1,2549 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<!-- Copy of the golf starter list tool V1.4 for the members area. Fix bugs in the original first. -->
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Golf Starterlisten-Tool</title>
+<style>
+  :root {
+    --red: #E1000F;
+    --green: #E1000F;
+    --black: #0A0A0A;
+    --light: #FCEBEB;
+    --border: #D9D9D9;
+    --text-secondary: #5F5E5A;
+    --bg-secondary: #F4F4F4;
+    --warning: #854F0B;
+    --warning-bg: #FAEEDA;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--black); }
+  body {
+    font-family: Arial, Helvetica, sans-serif;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 0 0 32px;
+    color: #1A1A1A;
+    background: #fff;
+  }
+  .app-header {
+    background: var(--black);
+    color: #fff;
+    padding: 18px 24px;
+    margin-bottom: 24px;
+    border-bottom: 5px solid var(--red);
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .app-header h1 { color: #fff; margin: 0; border: none; padding: 0; }
+  .app-header .sub { color: #D9D9D9; margin: 0; font-size: 13px; }
+  .content { padding: 8px 28px 0; }
+  h1 { font-size: 22px; font-weight: 500; color: var(--red); margin: 0 0 4px; }
+  p.sub { color: var(--text-secondary); font-size: 13px; margin: 0 0 24px; }
+
+  .panel {
+    background: var(--bg-secondary);
+    border-radius: 10px;
+    padding: 16px 20px;
+    margin-bottom: 20px;
+    border-left: 5px solid var(--red);
+  }
+  .card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--black);
+    border-radius: 10px;
+    padding: 16px 20px;
+    margin-bottom: 20px;
+  }
+  label { font-size: 12px; color: var(--text-secondary); display:block; margin-bottom:3px; font-weight: 600; }
+  input, select, textarea, button {
+    font-family: inherit;
+    font-size: 13px;
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #fff;
+    color: #1A1A1A;
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: var(--red);
+  }
+  textarea { width: 100%; font-family: monospace; font-size: 12px; }
+  button {
+    cursor: pointer;
+    background: #fff;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+    border: 1.5px solid var(--black);
+    color: var(--black);
+    font-weight: bold;
+    white-space: nowrap;
+  }
+  button:hover { background: var(--red); color: #fff; border-color: var(--red); }
+  button:active { transform: scale(0.98); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  h2 { color: var(--black); border-bottom: 3px solid var(--red); padding-bottom: 4px; display: inline-block; font-size: 16px; font-weight: 700; margin: 0 0 12px; }
+
+  .form-row {
+    display: grid;
+    grid-template-columns: 1.4fr 1.2fr 0.6fr 0.6fr 0.7fr 0.7fr auto;
+    gap: 8px;
+    align-items: end;
+  }
+  .row-flex { display: flex; gap: 8px; margin-top: 6px; }
+
+  .player-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 13px;
+    margin-bottom: 6px;
+    overflow-x: auto;
+  }
+  .player-row span { min-width: 0; }
+  .name { font-weight: 600; flex: 1.4; }
+  .club { color: var(--text-secondary); flex: 1.2; }
+  .small { flex: 0.5; white-space: nowrap; }
+  .small2 { flex: 0.6; white-space: nowrap; }
+  .badge {
+    flex: 0.7;
+    padding: 2px 8px;
+    border-radius: 6px;
+    text-align: center;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .badge-Herren { background:#000000; color:#fff; }
+  .badge-Damen { background:#FCEBEB; color:#990000; }
+  .badge-AK30 { background:#E1000F; color:#fff; }
+  .badge-AK50 { background:#F5F5F5; color:#333; border: 1px solid #D9D9D9; }
+  .badge-Jugend { background:#fff; color:#E1000F; border: 1px solid #E1000F; }
+
+  .rm-btn {
+    flex: 0 0 auto;
+    padding: 4px 8px;
+    line-height: 1;
+    border-width: 1px;
+  }
+
+  .flight-header {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; flex-wrap: wrap; gap: 8px;
+  }
+  .flight-title { font-weight: 700; font-size: 15px; }
+  .flight-title .count { color: var(--text-secondary); font-weight: 400; }
+  .flight-row {
+    display:flex; align-items:center; gap:8px; padding: 6px 2px;
+    border-top: 1px solid var(--border); font-size:13px;
+    overflow-x: auto;
+  }
+  .warning {
+    font-size: 12px; color: var(--warning); background: var(--warning-bg);
+    padding: 6px 10px; border-radius: 8px; margin-top: 8px;
+  }
+  .flight-incomplete { border: 1.5px solid var(--warning) !important; }
+  .warning-incomplete { font-weight: 500; }
+
+  table.export-table {
+    width: 100%; border-collapse: collapse; font-size: 13px;
+  }
+  table.export-table th {
+    text-align: left; padding: 6px 10px; color: var(--text-secondary);
+    border-bottom: 2px solid var(--border);
+  }
+  table.export-table td {
+    padding: 6px 10px; border-top: 0.5px solid var(--border);
+  }
+  .note {
+    font-size: 12px; color: var(--text-secondary); font-style: italic; margin-top: 12px;
+  }
+  .status { font-size: 12px; color: #1D9E75; min-height: 16px; margin-top: 6px; }
+  .toolbar { display:flex; align-items:center; justify-content: space-between; margin-bottom: 12px; flex-wrap: wrap; gap: 10px; }
+  .toolbar-buttons { display:flex; gap:8px; flex-wrap: wrap; align-items: center; }
+  .help-list { font-size: 13px; color: var(--text-secondary); line-height: 1.7; padding-left: 18px; }
+  .help-icon {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 15px; height: 15px; border-radius: 50%;
+    background: var(--bg-secondary); color: var(--text-secondary);
+    font-size: 11px; font-weight: bold; font-style: normal;
+    cursor: help; position: relative; vertical-align: middle; margin-left: 3px;
+    border: 1px solid var(--border);
+  }
+  .help-icon .help-bubble {
+    visibility: hidden; opacity: 0;
+    position: absolute; bottom: 130%; left: 50%; transform: translateX(-50%);
+    background: #222; color: #fff; text-align: left;
+    padding: 8px 10px; border-radius: 8px; font-size: 11px; font-weight: normal;
+    width: 220px; line-height: 1.4; z-index: 50;
+    transition: opacity 0.15s;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  }
+  .help-icon .help-bubble::after {
+    content: ''; position: absolute; top: 100%; left: 50%; margin-left: -5px;
+    border-width: 5px; border-style: solid; border-color: #222 transparent transparent transparent;
+  }
+  .help-icon:hover .help-bubble, .help-icon:focus .help-bubble { visibility: visible; opacity: 1; }
+  body.hide-klasse .klasse-field { display: none !important; }
+  .day-btn { padding: 7px 16px; border-color: var(--black); }
+  .day-btn.day-active { background: var(--black); color: #fff; border-color: var(--black); }
+  .day-btn.day-active:hover { background: var(--red); border-color: var(--red); }
+  #logo-box img { width:100%; height:100%; object-fit:contain; }
+  [draggable="true"] { cursor: grab; }
+  .flight-dropzone { min-height: 32px; border-radius: 8px; transition: background 0.15s; }
+  .drop-hover { background: var(--bg-secondary); outline: 2px dashed var(--green); }
+
+  .tap-selected {
+    outline: 2px solid var(--red) !important;
+    background: var(--light) !important;
+  }
+  .insert-here-btn {
+    display: block;
+    width: 100%;
+    margin: 6px 0;
+    padding: 10px;
+    background: var(--bg-secondary);
+    border: 2px dashed var(--red);
+    color: var(--red);
+    font-weight: 700;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .insert-here-btn:hover { background: var(--red); color: #fff; }
+
+  .step-nav {
+    display: flex; align-items: center; justify-content: center;
+    gap: 0; margin-bottom: 32px; max-width: 600px; margin-left: auto; margin-right: auto;
+  }
+  .step-nav-item {
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    flex: 1; position: relative;
+  }
+  .step-nav-circle {
+    width: 32px; height: 32px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 14px;
+    background: #fff; border: 2px solid var(--border); color: var(--text-secondary);
+    transition: all 0.2s;
+  }
+  .step-nav-item.active .step-nav-circle { background: var(--black); border-color: var(--black); color: #fff; }
+  .step-nav-item.done .step-nav-circle { background: var(--red); border-color: var(--red); color: #fff; }
+  .step-nav-label { font-size: 12px; color: var(--text-secondary); font-weight: 600; }
+  .step-nav-item.active .step-nav-label { color: var(--black); }
+  .step-nav-line {
+    position: absolute; top: 16px; left: 50%; width: 100%; height: 2px;
+    background: var(--border); z-index: -1;
+  }
+  .step-nav-item:last-child .step-nav-line { display: none; }
+  .step-nav-item.done .step-nav-line { background: var(--red); }
+
+  .step-section { display: none; }
+  .step-section.active { display: block; }
+
+  .step-footer {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border);
+  }
+  .step-footer .spacer { flex: 1; }
+
+  /* ===== Responsive: Tablets (<= 900px) ===== */
+  @media (max-width: 900px) {
+    .app-header { padding: 14px 16px; }
+    .content { padding: 8px 14px 0; }
+    .form-row { grid-template-columns: 1fr 1fr !important; }
+    .step-nav { max-width: 100%; }
+    .step-nav-label { font-size: 11px; }
+  }
+
+  /* ===== Responsive: Phones (<= 600px) ===== */
+  @media (max-width: 600px) {
+    .app-header { padding: 12px 14px; flex-direction: column; align-items: flex-start; gap: 4px; }
+    .app-header h1 { font-size: 18px; }
+    .app-header .sub { font-size: 12px; }
+    .content { padding: 8px 10px 0; }
+
+    .form-row { grid-template-columns: 1fr !important; gap: 10px; }
+    .row-flex { flex-direction: column; align-items: stretch; }
+
+    .panel, .card { padding: 12px 14px; }
+
+    input, select, textarea, button {
+      font-size: 15px;
+      padding: 10px 12px;
+      min-height: 40px;
+    }
+    label { font-size: 12px; }
+
+    button { min-height: 40px; }
+    .rm-btn { min-height: 32px; padding: 6px 10px; }
+
+    .toolbar { flex-direction: column; align-items: stretch; gap: 8px; }
+    .toolbar h2 { font-size: 15px; }
+    .toolbar-buttons { width: 100%; }
+    .toolbar-buttons button, .toolbar-buttons select, .toolbar-buttons label {
+      flex: 1 1 auto;
+    }
+
+    /* Player/flight rows: stack into a card-like block instead of one long scrolling line */
+    .player-row, .flight-row {
+      flex-wrap: wrap;
+      overflow-x: visible;
+      gap: 6px 10px;
+      padding: 10px;
+    }
+    .player-row .name, .flight-row .name {
+      flex: 1 1 100%;
+      font-size: 14px;
+    }
+    .player-row .club, .flight-row .club {
+      flex: 1 1 100%;
+      font-size: 12px;
+    }
+    .player-row .small, .player-row .small2,
+    .flight-row .small, .flight-row .small2 {
+      flex: 0 1 auto;
+      font-size: 12px;
+      background: var(--bg-secondary);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .player-row select.edit-klasse, .player-row .swap-select, select.swap-select {
+      flex: 1 1 100%;
+      max-width: 100% !important;
+    }
+
+    .step-nav { gap: 0; margin-bottom: 20px; }
+    .step-nav-circle { width: 28px; height: 28px; font-size: 12px; }
+    .step-nav-label { font-size: 10px; }
+
+    .step-footer { flex-wrap: wrap; }
+    .step-footer button { flex: 1 1 auto; min-width: 120px; }
+
+    table.export-table { font-size: 11px; }
+    table.export-table th, table.export-table td { padding: 4px 6px; }
+
+    .help-icon .help-bubble { width: 160px; }
+
+    #logo-box { width: 60px !important; height: 45px !important; }
+
+    .panel[style*="justify-content: space-between"] > div,
+    .panel[style*="justify-content: space-between"] > label {
+      width: 100%;
+      flex-wrap: wrap;
+    }
+    #dataset-select { min-width: 0 !important; flex: 1; }
+  }
+</style>
+</head>
+<body>
+
+<!--EDG-KOPF-->
+<div class="app-header">
+  <h1>Golf Starterlisten-Tool</h1>
+  <p class="sub">Spieler erfassen, importieren, Flights zusammenstellen und exportieren.</p>
+</div>
+
+<div id="edg-hinweis" role="status" style="margin:12px 16px 0;font-weight:600"></div>
+<div class="content">
+
+<div class="step-nav">
+  <div class="step-nav-item active" data-step-nav="1">
+    <div class="step-nav-line"></div>
+    <div class="step-nav-circle">1</div>
+    <div class="step-nav-label">Spieler</div>
+  </div>
+  <div class="step-nav-item" data-step-nav="2">
+    <div class="step-nav-line"></div>
+    <div class="step-nav-circle">2</div>
+    <div class="step-nav-label">Flights</div>
+  </div>
+  <div class="step-nav-item" data-step-nav="3">
+    <div class="step-nav-line"></div>
+    <div class="step-nav-circle">3</div>
+    <div class="step-nav-label">Export</div>
+  </div>
+</div>
+
+<div class="step-section active" data-step="1">
+
+<div class="panel" style="display:flex; align-items:center; justify-content: space-between; flex-wrap: wrap; gap:12px;">
+  <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin:0;">
+    <input type="checkbox" id="toggle-klasse" checked style="width:auto;" />
+    Klasse/Altersgruppe verwenden
+    <span class="help-icon" tabindex="0">?<span class="help-bubble">Blendet das Klasse-Feld und die farbigen Klassen-Abzeichen überall aus, falls für dieses Turnier keine Altersklassen relevant sind. Spielerdaten bleiben erhalten.</span></span>
+  </label>
+  <div style="display:flex; align-items:center; gap:8px;">
+    <label for="dataset-select" style="margin:0;">Datensatz:<span class="help-icon" tabindex="0">?<span class="help-bubble">Ein Datensatz enthält Spielerpool, Flights (Tag 1+2), Turnierdaten und Historie eines Turniers. Mit "+ Neu" lassen sich mehrere Turniere parallel verwalten.</span></span></label>
+    <select id="dataset-select" style="min-width:160px;"></select>
+    <button id="new-dataset-btn" type="button" title="Neuen Datensatz anlegen">+ Neu</button>
+    <button id="duplicate-dataset-btn" type="button" title="Diesen Datensatz als Vorlage kopieren">Duplizieren</button>
+    <button id="delete-dataset-btn" type="button" title="Diesen Datensatz löschen">Löschen</button>
+  </div>
+  <div style="display:flex; align-items:center; gap:12px;">
+    <button id="export-json-btn" type="button" title="Kompletten Datensatz als JSON-Datei sichern">Datensatz exportieren (JSON)</button>
+    <label for="import-json" style="margin:0;">
+      <button type="button" id="import-json-trigger" title="Kompletten Datensatz (JSON) oder Spielerstamm (CSV) laden">Datensatz/Spieler importieren</button>
+    </label>
+    <input type="file" id="import-json" accept=".json,.csv,.txt,.xlsx,.xls" style="display:none;" />
+  </div>
+  <div style="display:flex; align-items:center; gap:12px;">
+    <span id="save-status" class="sub" style="margin:0; font-size:11px;"></span>
+    <button id="clear-storage-btn" type="button">Daten dieses Datensatzes zurücksetzen</button>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>Spieler hinzufügen <span class="sub" style="font-weight:normal; font-size:11px;">(Enter in einem Feld fügt den Spieler direkt hinzu)</span></h2>
+  <div class="form-row" style="grid-template-columns: 1.3fr 1.1fr 0.5fr 0.5fr 0.5fr 0.6fr 0.6fr auto;">
+    <div><label>Name, Vorname</label><input type="text" id="p-name" placeholder="Name, Vorname" /></div>
+    <div><label>Heimatclub</label><input type="text" id="p-club" placeholder="Heimatclub" /></div>
+    <div><label>HCP<span class="help-icon" tabindex="0">?<span class="help-bubble">Spielhandicap (Course Handicap) – das für den jeweiligen Platz/Tee errechnete Handicap. Wird auf der Startliste angezeigt.</span></span></label><input type="number" id="p-hcp" placeholder="HCP" step="0.1" /></div>
+    <div><label>HCPI<span class="help-icon" tabindex="0">?<span class="help-bubble">Handicap-Index – das offizielle, plattformübergreifende Vorgabe-Handicap des Spielers (unabhängig vom konkreten Platz).</span></span></label><input type="number" id="p-hcpi" placeholder="HCPI" step="0.1" /></div>
+    <div><label>Tee<span class="help-icon" tabindex="0">?<span class="help-bubble">Von welcher Abschlagfarbe der Spieler spielt (z.B. Herren Gelb, Damen Rot). Bestimmt Par/Slope/CR für die HCP-Berechnung.</span></span></label>
+      <select id="p-tee">
+        <option value="Gelb">Gelb</option>
+        <option value="Rot">Rot</option>
+        <option value="Blau">Blau</option>
+        <option value="Weiss">Weiß</option>
+      </select>
+    </div>
+    <div><label>Vorgabe<span class="help-icon" tabindex="0">?<span class="help-bubble">Die Stammvorgabe des Spielers laut Heimatclub – kann von HCPI/HCP leicht abweichen, je nach Anpassungsstand.</span></span></label><input type="number" id="p-vorgabe" placeholder="Vorgabe" step="0.1" /></div>
+    <div class="klasse-field"><label>Klasse<span class="help-icon" tabindex="0">?<span class="help-bubble">Altersklasse/Kategorie des Spielers (z.B. AK 30 = Altersklasse ab 30 Jahre). Wird als farbiges Abzeichen angezeigt und kann global ausgeblendet werden.</span></span></label>
+      <select id="p-klasse">
+        <option value="">–</option>
+        <option value="Herren">Herren</option>
+        <option value="Damen">Damen</option>
+        <option value="AK30">AK 30</option>
+        <option value="AK50">AK 50</option>
+        <option value="Jugend">Jugend</option>
+      </select>
+    </div>
+    <div><button id="add-btn">+ Hinzufügen</button></div>
+  </div>
+  <div class="form-row" style="grid-template-columns: 1.3fr 1.5fr 0.6fr; margin-top:8px;">
+    <div><label>Mannschaft/Verein (Wettkampf)<span class="help-icon" tabindex="0">?<span class="help-bubble">Für Mannschaftswettbewerbe (z.B. Verbandsliga): zu welcher Mannschaft der Spieler bei diesem Turnier gehört, getrennt vom Heimatclub. Wird für die Mannschaftswertung genutzt.</span></span></label><input type="text" id="p-team" placeholder="z. B. Mannschaft 1" /></div>
+    <div><label>Kontakt (Tel./E-Mail)<span class="help-icon" tabindex="0">?<span class="help-bubble">Optionale Kontaktdaten für interne Rückfragen, z.B. bei kurzfristigen Startzeit-Änderungen. Erscheint nicht auf der gedruckten Startliste.</span></span></label><input type="text" id="p-kontakt" placeholder="Telefon oder E-Mail" /></div>
+    <div style="display:flex; align-items:center; gap:6px; padding-top:18px;">
+      <input type="checkbox" id="p-startgeld" style="width:auto;" />
+      <label for="p-startgeld" style="margin:0; cursor:pointer;">Startgeld bezahlt<span class="help-icon" tabindex="0">?<span class="help-bubble">Interner Vermerk für die Organisation, ob der Spieler das Startgeld bereits bezahlt hat. Erscheint nicht auf der gedruckten Startliste, nur im Excel/CSV-Export.</span></span></label>
+    </div>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>Import</h2>
+
+  <div style="margin-bottom: 12px;">
+    <p class="sub" style="margin-bottom:4px;">Spielerstamm (CSV/Excel-Text einfügen oder Datei)</p>
+    <p class="sub" style="margin-bottom:4px; font-size:11px;">Spalten: Name, Verein, HCP, HCPI, Tee, Vorgabe, Klasse, Mannschaft, Kontakt, Startgeld(Ja/Nein) — getrennt durch Komma, Semikolon oder Tab, eine Zeile pro Spieler</p>
+    <textarea id="player-import" rows="3" placeholder="Mustermann, Max;Musterclub GC;-3,5;-3,1;Gelb;-4;Herren"></textarea>
+    <div class="row-flex">
+      <input type="file" id="player-file" accept=".csv,.txt,.xlsx,.xls" style="flex:1;" />
+      <button id="import-players-btn">Spieler importieren</button>
+    </div>
+    <p class="sub" style="margin:4px 0 0; font-size:11px;">Hinweis: .xlsx/.xls-Dateien aus Excel bitte vorher als CSV speichern ("Datei → Speichern als → CSV"), damit der Import sie lesen kann.</p>
+    <p id="import-players-status" class="status"></p>
+  </div>
+
+  <div style="border-top: 0.5px solid var(--border); padding-top: 12px;">
+    <p class="sub" style="margin-bottom:4px;">Spielhistorie (CSV/Excel-Text einfügen)</p>
+    <p class="sub" style="margin-bottom:4px; font-size:11px;">Spalten: Datum, Turnier, Spieler1, Spieler2, Spieler3, Spieler4 — eine Zeile pro Flight/Runde</p>
+    <textarea id="history-import" rows="3" placeholder="27.09.2025;Vereinsmeisterschaft R1;Mustermann, Max;Beispiel, Erik"></textarea>
+    <div class="row-flex">
+      <input type="file" id="history-file" accept=".csv,.txt,.xlsx,.xls" style="flex:1;" />
+      <button id="import-history-btn">Historie importieren</button>
+    </div>
+    <p id="import-history-status" class="status"></p>
+  </div>
+
+</div>
+
+<div class="card">
+  <h2>So gelangen Daten in die DB</h2>
+  <ol class="help-list">
+    <li>Spielerstamm aus eurer Mitgliederverwaltung (z.B. MyGolf/DGV-Export) als CSV exportieren: Name, Verein, HCP, Tee, Vorgabe, Klasse.</li>
+    <li>Datei oben bei "Spielerstamm" hochladen oder Inhalt einfügen, dann "Spieler importieren" klicken — Spieler landen direkt im Pool.</li>
+    <li>Für die Spielhistorie: Ergebnislisten/Startlisten früherer Turniere als CSV mit Datum, Turniername und den Spielern je Flight zusammenstellen (eine Zeile pro Flight).</li>
+    <li>Bei "Spielhistorie" hochladen oder einfügen und "Historie importieren" klicken.</li>
+    <li>Beim Auto-Vorschlag prüft das Tool die Historie und vermeidet Paarungen, die laut Historie bereits zusammen gespielt haben — sofern Alternativen verfügbar sind.</li>
+  </ol>
+</div>
+
+</div>
+<!-- Ende Step 1: Spieler -->
+
+<div class="step-section" data-step="2">
+
+<div class="card">
+  <h2>Flight-Einstellungen</h2>
+  <div class="form-row" style="grid-template-columns: 1fr 1fr 1fr;">
+    <div><label>Flight-Größe<span class="help-icon" tabindex="0">?<span class="help-bubble">Vorgabe für "Auto-Vorschlag Flights". Jeder einzelne Flight kann danach individuell über sein eigenes Größen-Dropdown angepasst werden (2er/3er/4er).</span></span></label>
+      <select id="f-size">
+        <option value="2">2er-Flights</option>
+        <option value="3">3er-Flights</option>
+        <option value="4" selected>4er-Flights</option>
+      </select>
+    </div>
+    <div><label>Anzahl Tees/Startbahnen<span class="help-icon" tabindex="0">?<span class="help-bubble">Bei 2 Tees verteilt der Auto-Vorschlag die Flights abwechselnd auf Tee 1 und Tee 10, jeweils mit eigener Startzeitfolge.</span></span></label>
+      <select id="f-tees">
+        <option value="1" selected>1 (nur Tee 1)</option>
+        <option value="2">2 (Tee 1 + Tee 10)</option>
+      </select>
+    </div>
+    <div><label>Tee-Zeit-Abstand<span class="help-icon" tabindex="0">?<span class="help-bubble">Zeitabstand zwischen aufeinanderfolgenden Flights beim Auto-Vorschlag, z.B. 10 Minuten = Flight 1 startet 08:00, Flight 2 um 08:10 usw.</span></span></label>
+      <select id="f-interval">
+        <option value="10" selected>10 Minuten</option>
+        <option value="15">15 Minuten</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Runden / Logo</h2>
+  <div style="display:flex; align-items:center; justify-content: space-between; flex-wrap: wrap; gap:12px;">
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap: wrap;">
+      <label style="margin:0;">Runde:</label>
+      <button id="day1-btn" class="day-btn day-active">Tag 1</button>
+      <button id="day2-btn" class="day-btn">Tag 2</button>
+      <button id="takeover-flights-btn" type="button" title="Übernimmt die Flight-Einteilung von Tag 1 unverändert für Tag 2" style="display:none;">Gleiche Flights wie Tag 1 übernehmen</button>
+      <button id="takeover-pool-btn" type="button" title="Legt alle Spieler von Tag 1 in den Pool von Tag 2, ohne feste Flight-Zuteilung" style="display:none;">Nur Spieler von Tag 1 in den Pool übernehmen</button>
+      <span class="help-icon" tabindex="0">?<span class="help-bubble">"Gleiche Flights übernehmen" kopiert die komplette Flight-Einteilung (inkl. Tee-Zeiten) von Tag 1. "Nur Spieler übernehmen" legt dieselben Teilnehmer lose in den Tag-2-Pool, sodass die Flights neu zusammengestellt werden können.</span></span>
+    </div>
+    <div style="display:flex; align-items:center; gap:8px;">
+      <label for="logo-upload" style="margin:0; cursor:pointer;">
+        <span id="logo-box" style="display:inline-flex; align-items:center; justify-content:center; width:80px; height:60px; border:1px dashed var(--border); border-radius:8px; font-size:11px; color: var(--text-secondary); text-align:center; overflow:hidden;">Logo<br/>hochladen</span>
+      </label>
+      <input type="file" id="logo-upload" accept="image/*" style="display:none;" />
+    </div>
+  </div>
+  <p id="takeover-status" class="status"></p>
+</div>
+
+<div class="toolbar">
+  <h2 style="margin:0;">Spielerpool (<span id="pool-count">0</span>)</h2>
+  <div style="display:flex; align-items:center; gap:8px;">
+    <input type="text" id="pool-search" placeholder="Suche: Name, Verein, Mannschaft, Klasse..." style="min-width:240px;" />
+    <button id="auto-btn">Auto-Vorschlag Flights</button>
+    <span class="help-icon" tabindex="0">?<span class="help-bubble">Verteilt alle Spieler im Pool automatisch nach HCP in Flights (Größe nach Einstellung), vermeidet wo möglich Wiederholungspaarungen aus der Historie und vergibt Tee-Zeiten. Bestehende Flights des aktuellen Tages werden dabei aufgelöst und neu eingeteilt.</span></span>
+    <button id="remove-duplicates-btn" type="button" title="Entfernt doppelte Spieler im Pool (gleicher Name + Verein), behält jeweils den ersten Eintrag">Pool-Duplikate entfernen</button>
+  </div>
+</div>
+<p id="dedupe-status" class="status"></p>
+<p class="sub" style="margin:-6px 0 10px; font-size:12px;">Tipp: Spieler per Drag &amp; Drop verschieben, oder antippen zum Auswählen und dann bei Pool/Flight auf "Hier einfügen" tippen (praktisch am Handy/Tablet).</p>
+<div id="bulk-bar" style="display:none; align-items:center; gap:8px; margin-bottom:8px; padding:8px 12px; background: var(--bg-secondary); border-radius:8px; font-size:13px;">
+  <span id="bulk-count" style="font-weight:500;"></span>
+  <button id="bulk-startgeld-on" type="button">Startgeld: Ja setzen</button>
+  <button id="bulk-startgeld-off" type="button">Startgeld: Nein setzen</button>
+  <label style="margin:0; display:flex; align-items:center; gap:4px;">
+    Mannschaft:
+    <input type="text" id="bulk-team-input" placeholder="z. B. Mannschaft 1" style="width:120px;" />
+    <button id="bulk-team-apply" type="button">Setzen</button>
+  </label>
+  <button id="bulk-delete" type="button">Aus Pool entfernen</button>
+  <button id="bulk-clear-selection" type="button" style="margin-left:auto;">Auswahl aufheben</button>
+</div>
+<div id="pool-list" style="margin-bottom: 24px;"></div>
+
+<div class="toolbar">
+  <h2 style="margin:0;">Flights – <span id="day-label">Tag 1</span> (<span id="flight-count">0</span>)</h2>
+  <div class="toolbar-buttons">
+    <label style="display:flex; align-items:center; gap:6px; margin:0; font-size:13px; font-weight:normal;">
+      <input type="checkbox" id="toggle-team-view" style="width:auto;" />
+      Mannschaftswertung
+      <span class="help-icon" tabindex="0">?<span class="help-bubble">Zeigt statt der Flight-Übersicht eine Gruppierung aller Spieler dieses Tages nach Heimatclub oder Mannschaft – inkl. leerer Ergebnis-Spalte für Resultate.</span></span>
+    </label>
+    <select id="team-grouping" style="display:none;">
+      <option value="club">nach Heimatclub</option>
+      <option value="team">nach Mannschaft</option>
+    </select>
+    <button id="clear-flights-btn" title="Alle Spieler aus allen Flights zurück in den Pool">Alle Flights leeren</button>
+  </div>
+</div>
+<div id="integrity-warning" style="display:none;" class="warning"></div>
+<div id="flights-container"></div>
+<div id="team-view" class="card" style="display:none; margin-top:12px;"></div>
+
+</div>
+<!-- Ende Step 2: Flights -->
+
+<div class="step-section" data-step="3">
+
+<div class="card">
+  <h2>Turnierdaten (für PDF-Kopf)<span class="help-icon" tabindex="0">?<span class="help-bubble">Diese Angaben erscheinen im Kopfbereich der Bildschirmanzeige und des PDF-Exports, ähnlich wie auf einer offiziellen Starterliste.</span></span></h2>
+  <div class="form-row" style="grid-template-columns: 2fr 1fr 1fr;">
+    <div><label>Turniername / Liga</label><input type="text" id="t-titel" style="width:100%;" /></div>
+    <div>
+      <label>Startzeit / Turnierdatum<span class="help-icon" tabindex="0">?<span class="help-bubble">Uhrzeit des ersten Abschlags und Datum des Turniertages. Wird automatisch zu "Start HH:MM Uhr - TT.MM.JJJJ" zusammengesetzt.</span></span></label>
+      <div style="display:flex; gap:4px;">
+        <input type="time" id="t-start-time" value="08:40" style="width:90px;" />
+        <input type="date" id="t-start-date" style="flex:1;" />
+      </div>
+    </div>
+    <div>
+      <label>Stand<span class="help-icon" tabindex="0">?<span class="help-bubble">Zeitpunkt, zu dem die Startliste zuletzt aktualisiert wurde. Erscheint rechtsbündig im PDF/Bildschirmanzeige als "Stand: ...".</span></span></label>
+      <div style="display:flex; gap:4px;">
+        <input type="date" id="t-stand-date" style="flex:1;" />
+        <input type="time" id="t-stand-time" style="width:90px;" />
+      </div>
+    </div>
+  </div>
+  <div class="form-row" style="grid-template-columns: 0.7fr 1.3fr 2fr 2fr; margin-top:8px;">
+    <div><label>Löcher</label>
+      <select id="t-loecher">
+        <option value="18">18-Loch</option>
+        <option value="27">27-Loch</option>
+        <option value="36">36-Loch</option>
+      </select>
+    </div>
+    <div><label>Spielform (Details)</label><input type="text" id="t-spielform" style="width:100%;" /></div>
+    <div><label>Spielleitung</label><input type="text" id="t-spielleitung" style="width:100%;" /></div>
+    <div><label>Platzdaten<span class="help-icon" tabindex="0">?<span class="help-bubble">Par, Slope und Course Rating (CR) je Tee-Farbe – steht meist auf der Scorecard des Platzes und wird für HCP-Berechnungen benötigt.</span></span></label><input type="text" id="t-platz" style="width:100%;" /></div>
+  </div>
+</div>
+
+<div class="toolbar">
+  <h2 style="margin:0;">Export – <span id="day-label-export">Tag 1</span></h2>
+  <div class="toolbar-buttons">
+    <button id="toggle-columns-btn" title="Welche Spalten in Bildschirmanzeige, Excel/CSV und PDF erscheinen sollen">Spalten...</button>
+    <button id="export-screen-btn">Bildschirmanzeige</button>
+    <button id="export-csv-btn" title="Lädt eine CSV-Datei herunter, die direkt in Excel geöffnet werden kann">Excel/CSV-Export</button>
+    <button id="export-pdf-btn">PDF-Export</button>
+    <button id="export-pdf-both-btn" title="PDF mit Flights von Tag 1 und Tag 2 in einem Dokument">PDF (beide Tage)</button>
+  </div>
+</div>
+<div id="columns-panel" class="card" style="display:none; margin-bottom:12px;">
+  <p style="font-weight:500; font-size:14px; margin:0 0 8px;">Spalten für Export/Anzeige auswählen</p>
+  <div style="display:flex; flex-wrap:wrap; gap:14px; font-size:13px;">
+    <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" class="col-toggle" data-col="hcp" checked style="width:auto;" />HCP</label>
+    <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" class="col-toggle" data-col="hcpi" checked style="width:auto;" />HCPI</label>
+    <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" class="col-toggle" data-col="vorgabe" checked style="width:auto;" />Vorgabe</label>
+    <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" class="col-toggle" data-col="klasse" checked style="width:auto;" />Klasse</label>
+    <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" class="col-toggle" data-col="team" style="width:auto;" />Mannschaft</label>
+    <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" class="col-toggle" data-col="startgeld" style="width:auto;" />Startgeld</label>
+    <label style="display:flex; align-items:center; gap:6px; margin:0;"><input type="checkbox" class="col-toggle" data-col="ergebnis" checked style="width:auto;" />Ergebnis</label>
+  </div>
+  <p class="sub" style="margin:8px 0 0; font-size:11px;">Name, Heimatclub, Tee und Tee-Zeit sind immer enthalten.</p>
+</div>
+
+<div id="screen-view" class="card" style="display:none; margin-top: 20px;"></div>
+
+</div>
+<!-- Ende Step 3: Export -->
+
+<div class="step-footer">
+  <button id="step-back-btn" type="button" style="visibility:hidden;">&larr; Zurück</button>
+  <span class="spacer"></span>
+  <button id="step-next-btn" type="button">Weiter &rarr;</button>
+</div>
+
+</div>
+
+<!--EDG-DATEN-->
+<script>
+let players = [];
+let flightsByDay = { 1: [], 2: [] };
+let currentDay = 1;
+let flights = flightsByDay[currentDay];
+let history = [];
+let nextId = 1;
+let logoDataUrl = null;
+
+const STORAGE_PREFIX = 'golf_starterlisten_tool_v1';
+const DATASET_LIST_KEY = STORAGE_PREFIX + '_datasets';
+let currentDataset = 'Standard';
+
+function datasetKey(name) {
+  return STORAGE_PREFIX + '_data_' + name;
+}
+
+function getDatasetList() {
+  try {
+    const raw = localStorage.getItem(DATASET_LIST_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    return list.length ? list : ['Standard'];
+  } catch (e) {
+    return ['Standard'];
+  }
+}
+
+function saveDatasetList(list) {
+  localStorage.setItem(DATASET_LIST_KEY, JSON.stringify(list));
+}
+
+function refreshDatasetSelect() {
+  const sel = document.getElementById('dataset-select');
+  if (!sel) return;
+  const list = getDatasetList();
+  sel.innerHTML = '';
+  list.forEach(name => {
+    const opt = document.createElement('option');
+    opt.value = name;
+    opt.textContent = name;
+    if (name === currentDataset) opt.selected = true;
+    sel.appendChild(opt);
+  });
+}
+
+function buildCurrentState() {
+  const tournament = {
+    titel: document.getElementById('t-titel').value,
+    startTime: document.getElementById('t-start-time').value,
+    startDate: document.getElementById('t-start-date').value,
+    standDate: document.getElementById('t-stand-date').value,
+    standTime: document.getElementById('t-stand-time').value,
+    spielform: document.getElementById('t-spielform').value,
+    loecher: document.getElementById('t-loecher').value,
+    spielleitung: document.getElementById('t-spielleitung').value,
+    platz: document.getElementById('t-platz').value
+  };
+  const flightSettings = {
+    size: document.getElementById('f-size').value,
+    tees: document.getElementById('f-tees').value,
+    interval: document.getElementById('f-interval').value
+  };
+  return {
+    players, flightsByDay, history, nextId, logoDataUrl, currentDay, tournament, flightSettings,
+    showKlasse: document.getElementById('toggle-klasse').checked
+  };
+}
+
+function saveState() {
+  try {
+    const state = buildCurrentState();
+    localStorage.setItem(datasetKey(currentDataset), JSON.stringify(state));
+    const statusEl = document.getElementById('save-status');
+    if (statusEl) {
+      const now = new Date();
+      const time = now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      statusEl.textContent = 'Automatisch gespeichert (' + currentDataset + '): ' + time;
+    }
+  } catch (e) {
+    console.warn('Speichern nicht möglich:', e);
+  }
+}
+
+function loadState() {
+  try {
+    const list = getDatasetList();
+    saveDatasetList(list);
+    const lastUsed = localStorage.getItem(STORAGE_PREFIX + '_last');
+    currentDataset = (lastUsed && list.includes(lastUsed)) ? lastUsed : list[0];
+    refreshDatasetSelect();
+
+    const raw = localStorage.getItem(datasetKey(currentDataset));
+    if (!raw) return;
+    const state = JSON.parse(raw);
+    applyState(state);
+  } catch (e) {
+    console.warn('Laden nicht möglich:', e);
+  }
+}
+
+function applyState(state) {
+  players = state.players || [];
+  flightsByDay = state.flightsByDay || { 1: [], 2: [] };
+  if (!flightsByDay[1]) flightsByDay[1] = [];
+  if (!flightsByDay[2]) flightsByDay[2] = [];
+  history = state.history || [];
+  nextId = state.nextId || 1;
+  logoDataUrl = state.logoDataUrl || null;
+  currentDay = state.currentDay || 1;
+  flights = flightsByDay[currentDay];
+
+  if (state.tournament) {
+    const t = state.tournament;
+    if (t.titel !== undefined) document.getElementById('t-titel').value = t.titel;
+    if (t.startTime !== undefined) document.getElementById('t-start-time').value = t.startTime;
+    if (t.startDate !== undefined) document.getElementById('t-start-date').value = t.startDate;
+    if (t.standDate !== undefined) document.getElementById('t-stand-date').value = t.standDate;
+    if (t.standTime !== undefined) document.getElementById('t-stand-time').value = t.standTime;
+    if (t.spielform !== undefined) document.getElementById('t-spielform').value = t.spielform;
+    if (t.loecher !== undefined) document.getElementById('t-loecher').value = t.loecher;
+    if (t.spielleitung !== undefined) document.getElementById('t-spielleitung').value = t.spielleitung;
+    if (t.platz !== undefined) document.getElementById('t-platz').value = t.platz;
+  }
+
+  if (state.flightSettings) {
+    const fs = state.flightSettings;
+    if (fs.size !== undefined) document.getElementById('f-size').value = fs.size;
+    if (fs.tees !== undefined) document.getElementById('f-tees').value = fs.tees;
+    if (fs.interval !== undefined) document.getElementById('f-interval').value = fs.interval;
+  }
+
+  document.getElementById('toggle-klasse').checked = state.showKlasse !== false;
+  document.body.classList.toggle('hide-klasse', state.showKlasse === false);
+
+  if (logoDataUrl) {
+    document.getElementById('logo-box').innerHTML = `<img src="${logoDataUrl}" alt="Vereinslogo" />`;
+  } else {
+    document.getElementById('logo-box').innerHTML = 'Logo<br/>hochladen';
+  }
+
+  document.getElementById('day1-btn').classList.toggle('day-active', currentDay === 1);
+  document.getElementById('day2-btn').classList.toggle('day-active', currentDay === 2);
+  document.getElementById('day-label').textContent = 'Tag ' + currentDay;
+  document.getElementById('takeover-flights-btn').style.display = currentDay === 2 ? 'inline-block' : 'none';
+  document.getElementById('takeover-pool-btn').style.display = currentDay === 2 ? 'inline-block' : 'none';
+}
+
+function emptyState() {
+  return {
+    players: [], flightsByDay: { 1: [], 2: [] }, history: [], nextId: 1, logoDataUrl: null, currentDay: 1,
+    tournament: {
+      titel: 'Neues Turnier', startTime: '08:00', startDate: '', standDate: '', standTime: '',
+      spielform: '', loecher: '18', spielleitung: '', platz: ''
+    },
+    flightSettings: { size: '4', tees: '1', interval: '10' },
+    showKlasse: true
+  };
+}
+
+function switchDataset(name) {
+  saveState();
+  currentDataset = name;
+  localStorage.setItem(STORAGE_PREFIX + '_last', currentDataset);
+  const raw = localStorage.getItem(datasetKey(currentDataset));
+  applyState(raw ? JSON.parse(raw) : emptyState());
+  render();
+}
+
+function createDataset() {
+  const name = prompt('Name für den neuen Datensatz (z.B. Turniername):');
+  if (!name || !name.trim()) return;
+  const trimmed = name.trim();
+  const list = getDatasetList();
+  if (list.includes(trimmed)) {
+    alert('Ein Datensatz mit diesem Namen existiert bereits.');
+    return;
+  }
+  saveState();
+  list.push(trimmed);
+  saveDatasetList(list);
+  currentDataset = trimmed;
+  localStorage.setItem(STORAGE_PREFIX + '_last', currentDataset);
+  applyState(emptyState());
+  refreshDatasetSelect();
+  render();
+}
+
+function deleteDataset() {
+  const list = getDatasetList();
+  if (list.length <= 1) {
+    alert('Der letzte verbleibende Datensatz kann nicht gelöscht werden.');
+    return;
+  }
+  if (!confirm('Datensatz "' + currentDataset + '" wirklich unwiderruflich löschen?')) return;
+  localStorage.removeItem(datasetKey(currentDataset));
+  const newList = list.filter(n => n !== currentDataset);
+  saveDatasetList(newList);
+  currentDataset = newList[0];
+  localStorage.setItem(STORAGE_PREFIX + '_last', currentDataset);
+  const raw = localStorage.getItem(datasetKey(currentDataset));
+  applyState(raw ? JSON.parse(raw) : emptyState());
+  refreshDatasetSelect();
+  render();
+}
+
+function duplicateDataset() {
+  const name = prompt('Name für die Kopie von "' + currentDataset + '":', currentDataset + ' (Kopie)');
+  if (!name || !name.trim()) return;
+  const trimmed = name.trim();
+  const list = getDatasetList();
+  if (list.includes(trimmed)) {
+    alert('Ein Datensatz mit diesem Namen existiert bereits.');
+    return;
+  }
+  saveState();
+  const stateCopy = JSON.parse(JSON.stringify(buildCurrentState()));
+  list.push(trimmed);
+  saveDatasetList(list);
+  localStorage.setItem(datasetKey(trimmed), JSON.stringify(stateCopy));
+  currentDataset = trimmed;
+  localStorage.setItem(STORAGE_PREFIX + '_last', currentDataset);
+  applyState(stateCopy);
+  refreshDatasetSelect();
+  render();
+}
+
+function exportDatasetJSON() {
+  saveState();
+  const state = buildCurrentState();
+  const payload = { datasetName: currentDataset, data: state };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  const safeName = currentDataset.replace(/[^a-z0-9äöüß_\- ]/gi, '').replace(/\s+/g, '_');
+  a.download = 'Starterlisten_Datensatz_' + (safeName || 'Export') + '.json';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function importDatasetJSON(file) {
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    let payload;
+    try {
+      payload = JSON.parse(e.target.result);
+    } catch (err) {
+      alert('Die Datei konnte nicht gelesen werden. Ist es eine gültige JSON-Datei aus diesem Tool?');
+      return;
+    }
+    if (!payload || !payload.data) {
+      alert('Die Datei enthält keinen gültigen Datensatz.');
+      return;
+    }
+    let name = payload.datasetName || 'Importiert';
+    const list = getDatasetList();
+    let finalName = name;
+    let counter = 2;
+    while (list.includes(finalName)) {
+      finalName = name + ' (' + counter + ')';
+      counter++;
+    }
+    saveState();
+    list.push(finalName);
+    saveDatasetList(list);
+    localStorage.setItem(datasetKey(finalName), JSON.stringify(payload.data));
+    currentDataset = finalName;
+    localStorage.setItem(STORAGE_PREFIX + '_last', currentDataset);
+    applyState(payload.data);
+    refreshDatasetSelect();
+    render();
+    alert('Datensatz "' + finalName + '" wurde importiert.');
+  };
+  reader.readAsText(file);
+}
+
+function clearAllFlights() {
+  const hasFlights = flights.some(f => f.players.length > 0);
+  if (!hasFlights) return;
+  if (!confirm('Alle Flights von Tag ' + currentDay + ' auflösen und alle Spieler zurück in den Pool legen?')) return;
+  flights.forEach(flight => {
+    players.push(...flight.players);
+  });
+  flights.length = 0;
+  render();
+}
+
+function clearState() {
+  if (!confirm('Wirklich alle Daten dieses Datensatzes ("' + currentDataset + '") löschen? Dies kann nicht rückgängig gemacht werden.')) return;
+  localStorage.removeItem(datasetKey(currentDataset));
+  applyState(emptyState());
+  render();
+}
+
+const poolList = document.getElementById('pool-list');
+const flightsContainer = document.getElementById('flights-container');
+const poolCount = document.getElementById('pool-count');
+const flightCount = document.getElementById('flight-count');
+const screenView = document.getElementById('screen-view');
+
+function classBadgeClass(klasse) {
+  const valid = ['Herren','Damen','AK30','AK50','Jugend'];
+  return valid.includes(klasse) ? 'badge-' + klasse : 'badge-Herren';
+}
+
+document.getElementById('toggle-klasse').addEventListener('change', (e) => {
+  document.body.classList.toggle('hide-klasse', !e.target.checked);
+});
+
+function switchDay(day) {
+  currentDay = day;
+  flights = flightsByDay[currentDay];
+  document.getElementById('day1-btn').classList.toggle('day-active', day === 1);
+  document.getElementById('day2-btn').classList.toggle('day-active', day === 2);
+  document.getElementById('day-label').textContent = 'Tag ' + day;
+  document.getElementById('takeover-flights-btn').style.display = day === 2 ? 'inline-block' : 'none';
+  document.getElementById('takeover-pool-btn').style.display = day === 2 ? 'inline-block' : 'none';
+  document.getElementById('takeover-status').textContent = '';
+  render();
+}
+document.getElementById('day1-btn').addEventListener('click', () => switchDay(1));
+document.getElementById('day2-btn').addEventListener('click', () => switchDay(2));
+
+document.getElementById('takeover-flights-btn').addEventListener('click', () => {
+  const day1Flights = flightsByDay[1];
+  if (!day1Flights || !day1Flights.length) {
+    document.getElementById('takeover-status').textContent = 'Tag 1 hat noch keine Flights.';
+    return;
+  }
+  const day2Flights = flightsByDay[2];
+  const hasExisting = day2Flights.some(f => f.players.length > 0);
+  if (hasExisting && !confirm('Tag 2 hat bereits Flights mit Spielern. Diese werden ersetzt und die betroffenen Spieler zurück in den Pool gelegt. Fortfahren?')) {
+    return;
+  }
+  // return any players currently in day-2 flights to the shared pool first
+  day2Flights.forEach(f => players.push(...f.players));
+
+  // if a day-1 player is currently sitting in the shared pool (i.e. not assigned to a day-1 flight,
+  // which shouldn't normally happen but can after manual edits), remove them from the pool for day 2,
+  // since they're about to be placed into a day-2 flight. Players that live inside day-1 flights are
+  // left untouched there — the same player object is simply also referenced in the new day-2 flight.
+  const newDay2Flights = day1Flights.map(f1 => {
+    const movedPlayers = f1.players.map(p1 => {
+      const idx = players.findIndex(p => p.id === p1.id);
+      if (idx !== -1) players.splice(idx, 1);
+      return p1;
+    });
+    return {
+      players: movedPlayers,
+      tee: f1.tee,
+      teeNr: f1.teeNr,
+      targetSize: f1.targetSize,
+      repeatWarning: null
+    };
+  });
+
+  flightsByDay[2] = newDay2Flights;
+  flights = flightsByDay[currentDay];
+  document.getElementById('takeover-status').textContent = 'Flight-Einteilung von Tag 1 wurde für Tag 2 übernommen.';
+  render();
+});
+
+document.getElementById('takeover-pool-btn').addEventListener('click', () => {
+  const day1Flights = flightsByDay[1];
+  if (!day1Flights || !day1Flights.length) {
+    document.getElementById('takeover-status').textContent = 'Tag 1 hat noch keine Flights.';
+    return;
+  }
+  const day2Flights = flightsByDay[2];
+  const hasExisting = day2Flights.some(f => f.players.length > 0);
+  if (hasExisting && !confirm('Tag 2 hat bereits Flights mit Spielern. Diese werden aufgelöst, alle betroffenen Spieler kommen in den Pool. Fortfahren?')) {
+    return;
+  }
+  day2Flights.forEach(f => players.push(...f.players));
+  flightsByDay[2] = [];
+
+  // collect all day-1 players (whether still in the shared pool or sitting in day-1 flights) and ensure they're in the pool
+  const existingPoolIds = new Set(players.map(p => p.id));
+  let addedCount = 0;
+  day1Flights.forEach(f => {
+    f.players.forEach(p => {
+      if (!existingPoolIds.has(p.id)) {
+        players.push(p);
+        existingPoolIds.add(p.id);
+        addedCount++;
+      }
+    });
+  });
+
+  flights = flightsByDay[currentDay];
+  document.getElementById('takeover-status').textContent = 'Spieler von Tag 1 (' + addedCount + ' zusätzlich) stehen jetzt im Pool für Tag 2 bereit.';
+  render();
+});
+
+document.getElementById('logo-upload').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    logoDataUrl = ev.target.result;
+    document.getElementById('logo-box').innerHTML = `<img src="${logoDataUrl}" alt="Vereinslogo" />`;
+    saveState();
+  };
+  reader.readAsDataURL(file);
+});
+
+document.getElementById('toggle-team-view').addEventListener('change', (e) => {
+  document.getElementById('team-grouping').style.display = e.target.checked ? 'inline-block' : 'none';
+  document.getElementById('team-view').style.display = e.target.checked ? 'block' : 'none';
+  document.getElementById('flights-container').style.display = e.target.checked ? 'none' : 'block';
+  if (e.target.checked) renderTeamView();
+});
+document.getElementById('team-grouping').addEventListener('change', () => {
+  if (document.getElementById('toggle-team-view').checked) renderTeamView();
+});
+
+function renderTeamView() {
+  const groupBy = document.getElementById('team-grouping').value; // 'club' or 'team'
+  const groups = {};
+  flights.forEach(flight => {
+    flight.players.forEach(p => {
+      const key = groupBy === 'team' ? (p.team && p.team !== '-' ? p.team : 'Ohne Mannschaft') : (p.club || 'Unbekannt');
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(p);
+    });
+  });
+
+  const teamView = document.getElementById('team-view');
+  let html = `<h2>Mannschaftswertung – ${groupBy === 'team' ? 'nach Mannschaft' : 'nach Heimatclub'} (Tag ${currentDay})</h2>`;
+
+  const keys = Object.keys(groups).sort();
+  if (!keys.length) {
+    html += '<p class="sub">Keine Spieler in den Flights dieser Runde.</p>';
+  }
+  keys.forEach(key => {
+    html += `<p style="font-weight:500; margin: 12px 0 4px;">${escapeHtml(key)} <span class="sub" style="font-weight:normal;">(${groups[key].length} Spieler)</span></p>`;
+    html += '<table class="export-table"><thead><tr><th>Name</th><th>Heimatclub</th><th>HCPI/ HCP</th><th>Vorgabe</th><th>Ergebnis</th></tr></thead><tbody>';
+    groups[key].forEach(p => {
+      html += `<tr><td style="font-weight:500;">${escapeHtml(p.name)}</td><td>${escapeHtml(p.club)}</td><td>${escapeHtml(p.hcpi)}/ ${escapeHtml(p.hcp)}</td><td>${escapeHtml(p.vorgabe)}</td><td></td></tr>`;
+    });
+    html += '</tbody></table>';
+  });
+
+  teamView.innerHTML = html;
+}
+
+// Accepts "12,4" and "12.4". Unchanged or unreadable input keeps the stored value, empty means none.
+function editedNumber(input, previous) {
+  const value = String(input).trim();
+  if (value === '') return '-';
+  if (value === String(previous)) return previous;
+  if (!/^[+-]?\d+([.,]\d+)?$/.test(value)) return previous;
+  return parseFloat(value.replace(',', '.')).toFixed(1);
+}
+
+function splitLine(line) {
+  if (line.indexOf('\t') !== -1) return line.split('\t').map(s => s.trim());
+  if (line.indexOf(';') !== -1) return line.split(';').map(s => s.trim());
+  return line.split(',').map(s => s.trim());
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+let selectedPoolIds = new Set();
+let editingPlayerId = null;
+
+function renderPoolOnly() {
+  poolCount.textContent = players.length;
+
+  const searchTerm = (document.getElementById('pool-search').value || '').toLowerCase().trim();
+  const matches = (p) => {
+    const haystack = [p.name, p.club, p.team, p.klasse].map(v => (v || '').toLowerCase()).join(' ');
+    return haystack.includes(searchTerm);
+  };
+  const filteredPlayers = searchTerm ? players.filter(matches) : players;
+
+  // also find matches currently sitting in a flight (not removable here, but shown for visibility)
+  let flightMatches = [];
+  if (searchTerm) {
+    flights.forEach((flight, fi) => {
+      flight.players.forEach(p => {
+        if (matches(p)) flightMatches.push({ p, fi });
+      });
+    });
+  }
+
+  // prune selection to players still in pool
+  const poolIds = new Set(players.map(p => p.id));
+  selectedPoolIds.forEach(id => { if (!poolIds.has(id)) selectedPoolIds.delete(id); });
+
+  poolList.innerHTML = '';
+  if (searchTerm && !filteredPlayers.length && !flightMatches.length) {
+    const msg = document.createElement('p');
+    msg.className = 'sub';
+    msg.style.margin = '6px 0';
+    msg.textContent = 'Keine Spieler gefunden für "' + searchTerm + '" (weder im Pool noch in einem Flight).';
+    poolList.appendChild(msg);
+  }
+  if (searchTerm && !filteredPlayers.length && flightMatches.length) {
+    const msg = document.createElement('p');
+    msg.className = 'sub';
+    msg.style.margin = '6px 0';
+    msg.textContent = 'Im Spielerpool nicht gefunden – aber bereits in einem Flight zugeteilt (siehe unten markiert).';
+    poolList.appendChild(msg);
+  }
+
+  if (tapSelectedPlayer && tapSelectedPlayer.source !== 'pool') {
+    const insertBtn = document.createElement('button');
+    insertBtn.type = 'button';
+    insertBtn.className = 'insert-here-btn';
+    insertBtn.textContent = '↓ Hier in den Pool einfügen';
+    insertBtn.addEventListener('click', () => {
+      handleDrop(tapSelectedPlayer, { type: 'pool' });
+      tapSelectedPlayer = null;
+      render();
+    });
+    poolList.appendChild(insertBtn);
+  }
+
+  filteredPlayers.forEach(p => {
+    const row = document.createElement('div');
+    row.className = 'player-row';
+    if (tapSelectedPlayer && tapSelectedPlayer.id === p.id && tapSelectedPlayer.source === 'pool') {
+      row.classList.add('tap-selected');
+    }
+    row.dataset.id = p.id;
+    row.dataset.source = 'pool';
+
+    if (editingPlayerId === p.id) {
+      row.draggable = false;
+      row.innerHTML = `
+        <input type="text" class="edit-name" value="${escapeHtml(p.name)}" style="flex:1.4; min-width:0;" />
+        <input type="text" class="edit-club" value="${escapeHtml(p.club)}" style="flex:1.2; min-width:0;" />
+        <input type="text" inputmode="decimal" class="edit-hcp" value="${p.hcp === '-' ? '' : escapeHtml(p.hcp)}" style="flex:0.5;" />
+        <input type="text" inputmode="decimal" class="edit-hcpi" value="${p.hcpi === '-' ? '' : escapeHtml(p.hcpi)}" style="flex:0.5;" />
+        <select class="edit-tee" style="flex:0.5;">
+          <option value="Gelb" ${p.tee === 'Gelb' ? 'selected' : ''}>Gelb</option>
+          <option value="Rot" ${p.tee === 'Rot' ? 'selected' : ''}>Rot</option>
+          <option value="Blau" ${p.tee === 'Blau' ? 'selected' : ''}>Blau</option>
+          <option value="Weiss" ${p.tee === 'Weiss' ? 'selected' : ''}>Weiß</option>
+        </select>
+        <input type="text" inputmode="decimal" class="edit-vorgabe" value="${p.vorgabe === '-' ? '' : escapeHtml(p.vorgabe)}" style="flex:0.6;" />
+        <input type="text" class="edit-team" value="${escapeHtml(p.team === '-' ? '' : p.team)}" placeholder="Mannschaft" style="flex:0.6;" />
+        <label style="flex: 0 0 auto; display:flex; align-items:center; gap:4px;"><input type="checkbox" class="edit-startgeld" ${p.startgeld ? 'checked' : ''} style="width:auto;" />SG</label>
+        <select class="edit-klasse klasse-field" style="flex:0.7;">
+          <option value="" ${!p.klasse || p.klasse === '-' ? 'selected' : ''}>–</option>
+          <option value="Herren" ${p.klasse === 'Herren' ? 'selected' : ''}>Herren</option>
+          <option value="Damen" ${p.klasse === 'Damen' ? 'selected' : ''}>Damen</option>
+          <option value="AK30" ${p.klasse === 'AK30' ? 'selected' : ''}>AK 30</option>
+          <option value="AK50" ${p.klasse === 'AK50' ? 'selected' : ''}>AK 50</option>
+          <option value="Jugend" ${p.klasse === 'Jugend' ? 'selected' : ''}>Jugend</option>
+        </select>
+        <button class="rm-btn edit-save" data-id="${p.id}" title="Speichern">✓</button>
+        <button class="rm-btn edit-cancel" data-id="${p.id}" title="Abbrechen">x</button>
+      `;
+      poolList.appendChild(row);
+      return;
+    }
+
+    row.draggable = true;
+    row.innerHTML = `
+      <input type="checkbox" class="pool-select" data-id="${p.id}" style="width:auto; flex: 0 0 auto;" ${selectedPoolIds.has(p.id) ? 'checked' : ''} />
+      <span class="name">${escapeHtml(p.name)}</span>
+      <span class="club">${escapeHtml(p.club)}</span>
+      <span class="small">HCP ${escapeHtml(p.hcp)}</span>
+      <span class="small">HCPI ${escapeHtml(p.hcpi)}</span>
+      <span class="small">${escapeHtml(p.tee)}</span>
+      <span class="small2">VG ${escapeHtml(p.vorgabe)}</span>
+      <span class="small2" title="Mannschaft">${escapeHtml(p.team || '-')}</span>
+      <span class="small" title="Startgeld bezahlt" style="text-align:center;">${p.startgeld ? '✓' : '–'}</span>
+      <span class="badge klasse-field ${classBadgeClass(p.klasse)}">${escapeHtml(p.klasse)}</span>
+      <button class="rm-btn edit-pool" data-id="${p.id}" title="Bearbeiten">✎</button>
+      <button class="rm-btn rm-pool" data-id="${p.id}">x</button>
+    `;
+    poolList.appendChild(row);
+  });
+
+  if (searchTerm && flightMatches.length) {
+    flightMatches.forEach(({ p, fi }) => {
+      const row = document.createElement('div');
+      row.className = 'player-row';
+      row.style.opacity = '0.7';
+      row.style.background = 'var(--bg-secondary)';
+      row.innerHTML = `
+        <span class="name">${escapeHtml(p.name)}</span>
+        <span class="club">${escapeHtml(p.club)}</span>
+        <span class="small">HCP ${escapeHtml(p.hcp)}</span>
+        <span class="small">HCPI ${escapeHtml(p.hcpi)}</span>
+        <span class="small">${escapeHtml(p.tee)}</span>
+        <span class="small2">VG ${escapeHtml(p.vorgabe)}</span>
+        <span class="badge klasse-field ${classBadgeClass(p.klasse)}">${escapeHtml(p.klasse)}</span>
+        <span class="small2" style="font-style:italic; text-align:right;">in Flight ${fi + 1}</span>
+      `;
+      poolList.appendChild(row);
+    });
+  }
+
+  poolList.querySelectorAll('.rm-pool').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = parseInt(btn.dataset.id);
+      players = players.filter(p => p.id !== id);
+      selectedPoolIds.delete(id);
+      render();
+    });
+  });
+
+  poolList.querySelectorAll('.edit-pool').forEach(btn => {
+    btn.addEventListener('click', () => {
+      editingPlayerId = parseInt(btn.dataset.id);
+      renderPoolOnly();
+    });
+  });
+
+  poolList.querySelectorAll('.edit-cancel').forEach(btn => {
+    btn.addEventListener('click', () => {
+      editingPlayerId = null;
+      renderPoolOnly();
+    });
+  });
+
+  poolList.querySelectorAll('.edit-save').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = parseInt(btn.dataset.id);
+      const row = btn.closest('.player-row');
+      const p = players.find(pl => pl.id === id);
+      if (!p) return;
+      p.name = row.querySelector('.edit-name').value.trim() || p.name;
+      p.club = row.querySelector('.edit-club').value.trim() || '-';
+      p.hcp = editedNumber(row.querySelector('.edit-hcp').value, p.hcp);
+      p.hcpi = editedNumber(row.querySelector('.edit-hcpi').value, p.hcpi);
+      p.tee = row.querySelector('.edit-tee').value;
+      p.vorgabe = editedNumber(row.querySelector('.edit-vorgabe').value, p.vorgabe);
+      const teamVal = row.querySelector('.edit-team').value.trim();
+      p.team = teamVal || '-';
+      p.startgeld = row.querySelector('.edit-startgeld').checked;
+      p.klasse = row.querySelector('.edit-klasse').value || '-';
+      editingPlayerId = null;
+      render();
+    });
+  });
+
+  poolList.querySelectorAll('.pool-select').forEach(cb => {
+    cb.addEventListener('change', () => {
+      const id = parseInt(cb.dataset.id);
+      if (cb.checked) selectedPoolIds.add(id);
+      else selectedPoolIds.delete(id);
+      updateBulkBar();
+    });
+  });
+
+  poolList.querySelectorAll('.player-row[draggable="true"]').forEach(row => attachDragHandlers(row));
+  attachDropZone(poolList, { type: 'pool' });
+
+  updateBulkBar();
+}
+
+function updateBulkBar() {
+  const bar = document.getElementById('bulk-bar');
+  const countEl = document.getElementById('bulk-count');
+  if (selectedPoolIds.size > 0) {
+    bar.style.display = 'flex';
+    countEl.textContent = selectedPoolIds.size + ' Spieler ausgewählt';
+  } else {
+    bar.style.display = 'none';
+  }
+}
+
+
+let dragInfo = null; // { id, source: 'pool'|'flight', fi: number|null }
+let tapSelectedPlayer = null; // { id, source: 'pool'|'flight', fi: number|null } - touch-friendly alternative to drag&drop
+
+function attachDragHandlers(el) {
+  el.addEventListener('dragstart', (e) => {
+    dragInfo = {
+      id: parseInt(el.dataset.id),
+      source: el.dataset.source,
+      fi: el.dataset.fi !== undefined ? parseInt(el.dataset.fi) : null
+    };
+    el.style.opacity = '0.5';
+    e.dataTransfer.effectAllowed = 'move';
+  });
+  el.addEventListener('dragend', () => {
+    el.style.opacity = '1';
+    dragInfo = null;
+    document.querySelectorAll('.drop-hover').forEach(d => d.classList.remove('drop-hover'));
+  });
+
+  // Touch-friendly alternative: tap a player to select, then tap "Hier einfügen" elsewhere.
+  el.addEventListener('click', (e) => {
+    // ignore clicks on interactive controls inside the row (buttons, selects, checkboxes, inputs)
+    if (e.target.closest('button, select, input, .help-icon')) return;
+    const id = parseInt(el.dataset.id);
+    const source = el.dataset.source;
+    const fi = el.dataset.fi !== undefined ? parseInt(el.dataset.fi) : null;
+
+    if (tapSelectedPlayer && tapSelectedPlayer.id === id) {
+      tapSelectedPlayer = null; // tap again to deselect
+    } else {
+      tapSelectedPlayer = { id, source, fi };
+    }
+    render();
+  });
+}
+
+function attachDropZone(el, target) {
+  el.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    el.classList.add('drop-hover');
+  });
+  el.addEventListener('dragleave', () => {
+    el.classList.remove('drop-hover');
+  });
+  el.addEventListener('drop', (e) => {
+    e.preventDefault();
+    el.classList.remove('drop-hover');
+    if (!dragInfo) return;
+    handleDrop(dragInfo, target);
+    dragInfo = null;
+  });
+}
+
+function findPlayerById(id) {
+  // search pool
+  let idx = players.findIndex(p => p.id === id);
+  if (idx !== -1) return { player: players[idx], location: { source: 'pool', idx } };
+  // search flights
+  for (let fi = 0; fi < flights.length; fi++) {
+    idx = flights[fi].players.findIndex(p => p.id === id);
+    if (idx !== -1) return { player: flights[fi].players[idx], location: { source: 'flight', fi, idx } };
+  }
+  return null;
+}
+
+function handleDrop(drag, target) {
+  const found = findPlayerById(drag.id);
+  if (!found) return;
+  const { player, location } = found;
+  const globalDefaultSize = parseInt(document.getElementById('f-size').value);
+
+  if (target.type === 'pool') {
+    // move player to pool
+    if (location.source === 'pool') return; // already in pool, no-op
+    flights[location.fi].players.splice(location.idx, 1);
+    players.push(player);
+    render();
+    return;
+  }
+
+  if (target.type === 'flight') {
+    if (location.source === 'flight' && location.fi === target.fi) return; // same flight, no-op
+
+    // dropping onto a flight that's full -> offer to expand the flight size (e.g. 3er -> 4er),
+    // or fall back to swapping with the last player if the user declines / max size reached
+    const destFlight = flights[target.fi];
+    const destFlightSize = destFlight.targetSize || globalDefaultSize;
+    const MAX_FLIGHT_SIZE = 4;
+
+    if (destFlight.players.length >= destFlightSize) {
+      if (destFlightSize < MAX_FLIGHT_SIZE) {
+        const nextSize = destFlightSize + 1;
+        const wantsExpand = confirm(
+          'Flight ' + (target.fi + 1) + ' ist bereits voll (' + destFlight.players.length + '/' + destFlightSize + '). ' +
+          'Diesen Flight auf ' + nextSize + 'er erweitern, um ' + player.name + ' hinzuzufügen?'
+        );
+        if (wantsExpand) {
+          destFlight.targetSize = nextSize;
+          if (location.source === 'flight') {
+            flights[location.fi].players.splice(location.idx, 1);
+          } else {
+            players.splice(location.idx, 1);
+          }
+          destFlight.players.push(player);
+          render();
+          return;
+        }
+        // declined expansion -> fall through to swap behavior below
+      }
+
+      if (location.source === 'flight') {
+        // swap: move a player from dest flight back to source flight
+        const swapPlayer = destFlight.players.pop();
+        flights[location.fi].players.splice(location.idx, 1, swapPlayer);
+        destFlight.players.push(player);
+      } else {
+        // from pool, but dest full -> move displaced player to pool
+        const displaced = destFlight.players.pop();
+        players.splice(players.indexOf(player), 1);
+        destFlight.players.push(player);
+        players.push(displaced);
+      }
+    } else {
+      if (location.source === 'flight') {
+        flights[location.fi].players.splice(location.idx, 1);
+      } else {
+        players.splice(location.idx, 1);
+      }
+      destFlight.players.push(player);
+    }
+    render();
+  }
+}
+
+function checkDayIntegrity(dayFlights) {
+  // Returns a list of player names that appear in more than one flight on the same day,
+  // or more than once within the same flight (both should be structurally impossible,
+  // but this is a safety net so it's caught immediately if it ever happens).
+  const seenIds = new Map(); // id -> count
+  dayFlights.forEach(f => {
+    f.players.forEach(p => {
+      seenIds.set(p.id, (seenIds.get(p.id) || 0) + 1);
+    });
+  });
+  const duplicates = [];
+  seenIds.forEach((count, id) => {
+    if (count > 1) {
+      let name = null;
+      for (const f of dayFlights) {
+        const found = f.players.find(p => p.id === id);
+        if (found) { name = found.name; break; }
+      }
+      duplicates.push(name || ('Spieler-ID ' + id));
+    }
+  });
+  return duplicates;
+}
+
+function render() {
+  flightCount.textContent = flights.length;
+
+  // safety: clear tap-selection if the referenced player no longer exists at that location
+  if (tapSelectedPlayer) {
+    const stillThere = findPlayerById(tapSelectedPlayer.id);
+    if (!stillThere) {
+      tapSelectedPlayer = null;
+    }
+  }
+
+  renderPoolOnly();
+
+  // structural safety net: same player (same id) should never appear in two flights
+  // of the same day, or twice in the same flight.
+  const integrityIssues = checkDayIntegrity(flights);
+  const warningBanner = document.getElementById('integrity-warning');
+  if (integrityIssues.length) {
+    warningBanner.style.display = 'block';
+    warningBanner.innerHTML = '⚠ Achtung: ' + integrityIssues.join(', ') +
+      ' kommt heute in mehreren Flights gleichzeitig vor. ' +
+      '<button type="button" id="fix-integrity-btn" style="margin-left:8px; padding:2px 8px; font-size:11px;">Automatisch reparieren (Duplikate entfernen)</button>';
+    document.getElementById('fix-integrity-btn').addEventListener('click', () => {
+      const seenIds = new Set();
+      flights.forEach(f => {
+        f.players = f.players.filter(p => {
+          if (seenIds.has(p.id)) return false;
+          seenIds.add(p.id);
+          return true;
+        });
+      });
+      render();
+    });
+  } else {
+    warningBanner.style.display = 'none';
+    warningBanner.innerHTML = '';
+  }
+
+  flightsContainer.innerHTML = '';
+
+  // Display flights sorted by tee time ascending, but keep the real array index (fi)
+  // for all data operations (swap, edit, drag&drop), since those reference flights[fi] directly.
+  const timeToMinutes = (t) => {
+    if (!t) return 999999;
+    const [h, m] = t.split(':').map(Number);
+    return (isNaN(h) ? 9999 : h) * 60 + (isNaN(m) ? 0 : m);
+  };
+  const displayOrder = flights.map((flight, fi) => ({ flight, fi }))
+    .sort((a, b) => timeToMinutes(a.flight.tee) - timeToMinutes(b.flight.tee));
+
+  displayOrder.forEach(({ flight, fi }) => {
+    const card = document.createElement('div');
+    card.className = 'card';
+
+    let rowsHtml = '';
+    flight.players.forEach(p => {
+      let swapOptions = '<option value="">Tausch mit...</option>';
+      flights.forEach((otherFlight, ofi) => {
+        if (ofi === fi) return;
+        otherFlight.players.forEach(op => {
+          swapOptions += `<option value="${ofi}|${op.id}">F${ofi + 1}: ${escapeHtml(op.name)}</option>`;
+        });
+      });
+
+      const isTapSelected = tapSelectedPlayer && tapSelectedPlayer.id === p.id && tapSelectedPlayer.source === 'flight' && tapSelectedPlayer.fi === fi;
+      rowsHtml += `
+        <div class="flight-row${isTapSelected ? ' tap-selected' : ''}" draggable="true" data-id="${p.id}" data-source="flight" data-fi="${fi}">
+          <span class="name">${escapeHtml(p.name)}</span>
+          <span class="club">${escapeHtml(p.club)}</span>
+          <span class="small">HCP ${escapeHtml(p.hcp)}</span>
+          <span class="small">HCPI ${escapeHtml(p.hcpi)}</span>
+          <span class="small">${escapeHtml(p.tee)}</span>
+          <span class="small2">VG ${escapeHtml(p.vorgabe)}</span>
+          <span class="small2" title="Mannschaft">${escapeHtml(p.team || '-')}</span>
+          <span class="small" title="Startgeld bezahlt" style="text-align:center;">${p.startgeld ? '✓' : '–'}</span>
+          <span class="badge klasse-field ${classBadgeClass(p.klasse)}">${escapeHtml(p.klasse)}</span>
+          <select class="swap-select" data-fi="${fi}" data-id="${p.id}" style="font-size:11px; max-width:140px;">${swapOptions}</select>
+          <button class="rm-btn rm-flight" data-fi="${fi}" data-id="${p.id}">&larr;</button>
+        </div>
+      `;
+    });
+
+    let warningHtml = '';
+    const repeatWarning = repeatWarningFor(flight);
+    if (repeatWarning) {
+      warningHtml = `<div class="warning">${escapeHtml(repeatWarning)}</div>`;
+    }
+
+    const globalDefaultSize = parseInt(document.getElementById('f-size').value);
+    const targetSize = flight.targetSize || globalDefaultSize;
+    const isIncomplete = flight.players.length > 0 && flight.players.length < targetSize;
+    if (isIncomplete) {
+      card.classList.add('flight-incomplete');
+    }
+    const incompleteHtml = isIncomplete
+      ? `<div class="warning warning-incomplete">⚠ Flight unvollständig: nur ${flight.players.length} von ${targetSize} Spielern.</div>`
+      : '';
+
+    card.innerHTML = `
+      <div class="flight-header">
+        <div class="flight-title">Flight ${fi + 1} <span class="count">(${flight.players.length}/${targetSize} Spieler, Tee ${flight.teeNr || '1'})</span><span class="help-icon" tabindex="0">?<span class="help-bubble">Spieler per Drag&amp;Drop verschieben/tauschen, mit dem Pfeil zurück in den Pool legen, oder über "Tausch mit..." gezielt mit einem Spieler aus einem anderen Flight tauschen. Die Flight-Größe lässt sich pro Flight individuell ändern.</span></span></div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <select class="flight-size" data-fi="${fi}" style="width:80px;" title="Flight-Größe für diesen Flight">
+            <option value="2" ${targetSize === 2 ? 'selected' : ''}>2er</option>
+            <option value="3" ${targetSize === 3 ? 'selected' : ''}>3er</option>
+            <option value="4" ${targetSize === 4 ? 'selected' : ''}>4er</option>
+          </select>
+          <select class="flight-tee" data-fi="${fi}" style="width:90px;">
+            <option value="1" ${(flight.teeNr || '1') === '1' ? 'selected' : ''}>Tee 1</option>
+            <option value="10" ${flight.teeNr === '10' ? 'selected' : ''}>Tee 10</option>
+          </select>
+          <input type="time" class="flight-time" data-fi="${fi}" value="${flight.tee || ''}" />
+          <button class="rm-btn rm-flight-card" data-fi="${fi}">Löschen</button>
+        </div>
+      </div>
+      <div class="flight-dropzone" data-fi="${fi}">
+        ${rowsHtml || '<p class="sub" style="margin:6px 0;">Noch keine Spieler in diesem Flight. Spieler hierher ziehen.</p>'}
+        ${(tapSelectedPlayer && !(tapSelectedPlayer.source === 'flight' && tapSelectedPlayer.fi === fi)) ? `<button type="button" class="insert-here-btn insert-here-flight" data-fi="${fi}">↓ Hier in Flight ${fi + 1} einfügen</button>` : ''}
+      </div>
+      ${incompleteHtml}
+      ${warningHtml}
+    `;
+    flightsContainer.appendChild(card);
+  });
+
+  flightsContainer.querySelectorAll('.flight-row').forEach(row => attachDragHandlers(row));
+  flightsContainer.querySelectorAll('.flight-dropzone').forEach(zone => {
+    const fi = parseInt(zone.dataset.fi);
+    attachDropZone(zone, { type: 'flight', fi });
+  });
+
+  flightsContainer.querySelectorAll('.insert-here-flight').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const fi = parseInt(btn.dataset.fi);
+      if (!tapSelectedPlayer) return;
+      handleDrop(tapSelectedPlayer, { type: 'flight', fi });
+      tapSelectedPlayer = null;
+      render();
+    });
+  });
+
+  flightsContainer.querySelectorAll('.swap-select').forEach(sel => {
+    sel.addEventListener('change', () => {
+      if (!sel.value) return;
+      const fi = parseInt(sel.dataset.fi);
+      const id = parseInt(sel.dataset.id);
+      const [ofi, oid] = sel.value.split('|').map(Number);
+
+      const pIdx = flights[fi].players.findIndex(pl => pl.id === id);
+      const oIdx = flights[ofi].players.findIndex(pl => pl.id === oid);
+      if (pIdx === -1 || oIdx === -1) return;
+
+      const p = flights[fi].players[pIdx];
+      const o = flights[ofi].players[oIdx];
+
+      flights[fi].players[pIdx] = o;
+      flights[ofi].players[oIdx] = p;
+
+      render();
+    });
+  });
+
+  flightsContainer.querySelectorAll('.rm-flight').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const fi = parseInt(btn.dataset.fi);
+      const id = parseInt(btn.dataset.id);
+      const p = flights[fi].players.find(pl => pl.id === id);
+      flights[fi].players = flights[fi].players.filter(pl => pl.id !== id);
+      players.push(p);
+      render();
+    });
+  });
+
+  flightsContainer.querySelectorAll('.rm-flight-card').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const fi = parseInt(btn.dataset.fi);
+      players.push(...flights[fi].players);
+      flights.splice(fi, 1);
+      render();
+    });
+  });
+
+  flightsContainer.querySelectorAll('.flight-time').forEach(inp => {
+    inp.addEventListener('change', () => {
+      const fi = parseInt(inp.dataset.fi);
+      flights[fi].tee = inp.value;
+    });
+  });
+
+  flightsContainer.querySelectorAll('.flight-tee').forEach(sel => {
+    sel.addEventListener('change', () => {
+      const fi = parseInt(sel.dataset.fi);
+      flights[fi].teeNr = sel.value;
+      render();
+    });
+  });
+
+  flightsContainer.querySelectorAll('.flight-size').forEach(sel => {
+    sel.addEventListener('change', () => {
+      const fi = parseInt(sel.dataset.fi);
+      const newSize = parseInt(sel.value);
+      const flight = flights[fi];
+      if (flight.players.length > newSize) {
+        const overflow = flight.players.length - newSize;
+        if (!confirm('Der Flight hat aktuell ' + flight.players.length + ' Spieler. Beim Verkleinern auf ' + newSize + 'er werden ' + overflow + ' Spieler zurück in den Pool gelegt. Fortfahren?')) {
+          render();
+          return;
+        }
+        const removed = flight.players.splice(newSize, overflow);
+        players.push(...removed);
+      }
+      flight.targetSize = newSize;
+      render();
+    });
+  });
+
+  if (screenView.style.display !== 'none') {
+    renderScreenView();
+  }
+  if (document.getElementById('toggle-team-view').checked) {
+    renderTeamView();
+  }
+
+  saveState();
+}
+
+function importPlayersFromText(text) {
+  const lines = text.split('\n').map(l => l.trim()).filter(l => l.length);
+  let count = 0;
+  let skipped = 0;
+
+  // build set of existing name+club keys (pool + all flights of all days)
+  const existingKeys = new Set();
+  players.forEach(p => existingKeys.add((p.name + '|' + p.club).toLowerCase()));
+  Object.values(flightsByDay).forEach(dayFlights => {
+    dayFlights.forEach(f => f.players.forEach(p => existingKeys.add((p.name + '|' + p.club).toLowerCase())));
+  });
+
+  lines.forEach(line => {
+    const cols = splitLine(line);
+    if (cols.length < 1 || !cols[0]) return;
+    const name = cols[0] || '-';
+    const club = cols[1] || '-';
+    const key = (name + '|' + club).toLowerCase();
+    if (existingKeys.has(key)) {
+      skipped++;
+      return;
+    }
+    existingKeys.add(key);
+    players.push({
+      id: nextId++,
+      name,
+      club,
+      hcp: cols[2] || '-',
+      hcpi: cols[3] || '-',
+      tee: cols[4] || 'Gelb',
+      vorgabe: cols[5] || '-',
+      klasse: cols[6] || 'Herren',
+      team: cols[7] || '-',
+      kontakt: cols[8] || '-',
+      startgeld: (cols[9] || '').toLowerCase() === 'ja' || (cols[9] || '').toLowerCase() === 'true'
+    });
+    count++;
+  });
+  return { count, skipped };
+}
+
+function importHistoryFromText(text) {
+  const lines = text.split('\n').map(l => l.trim()).filter(l => l.length);
+  let count = 0;
+  lines.forEach(line => {
+    const cols = splitLine(line);
+    if (cols.length < 3) return;
+    const names = cols.slice(2).filter(n => n && n.length);
+    history.push({ date: cols[0], event: cols[1], names });
+    count++;
+  });
+  return count;
+}
+
+document.getElementById('add-btn').addEventListener('click', () => {
+  const name = document.getElementById('p-name').value.trim();
+  const club = document.getElementById('p-club').value.trim();
+  const hcp = document.getElementById('p-hcp').value;
+  const hcpi = document.getElementById('p-hcpi').value;
+  const tee = document.getElementById('p-tee').value;
+  const vorgabe = document.getElementById('p-vorgabe').value;
+  const klasse = document.getElementById('p-klasse').value;
+  const team = document.getElementById('p-team').value.trim();
+  const kontakt = document.getElementById('p-kontakt').value.trim();
+  const startgeld = document.getElementById('p-startgeld').checked;
+
+  if (!name) return;
+
+  players.push({
+    id: nextId++,
+    name, club,
+    hcp: hcp ? parseFloat(hcp).toFixed(1) : '-',
+    hcpi: hcpi ? parseFloat(hcpi).toFixed(1) : '-',
+    tee,
+    vorgabe: vorgabe ? parseFloat(vorgabe).toFixed(1) : '-',
+    klasse,
+    team: team || '-',
+    kontakt: kontakt || '-',
+    startgeld
+  });
+
+  document.getElementById('p-name').value = '';
+  document.getElementById('p-club').value = '';
+  document.getElementById('p-hcp').value = '';
+  document.getElementById('p-hcpi').value = '';
+  document.getElementById('p-vorgabe').value = '';
+  document.getElementById('p-team').value = '';
+  document.getElementById('p-kontakt').value = '';
+  document.getElementById('p-startgeld').checked = false;
+
+  render();
+});
+
+// Tastaturkürzel: Enter in einem der Spieler-Formularfelder fügt den Spieler hinzu
+['p-name','p-club','p-hcp','p-hcpi','p-vorgabe','p-team','p-kontakt'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) {
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('add-btn').click();
+      }
+    });
+  }
+});
+
+document.getElementById('import-players-btn').addEventListener('click', () => {
+  const fileInput = document.getElementById('player-file');
+  const status = document.getElementById('import-players-status');
+  const formatResult = (result, suffix) => {
+    let msg = result.count + ' Spieler ' + suffix + '.';
+    if (result.skipped > 0) {
+      msg += ' ' + result.skipped + ' Duplikat(e) übersprungen (gleicher Name + Verein bereits vorhanden).';
+    }
+    return msg;
+  };
+  if (fileInput.files.length) {
+    const file = fileInput.files[0];
+    const lowerName = file.name.toLowerCase();
+    if (lowerName.endsWith('.xlsx') || lowerName.endsWith('.xls')) {
+      status.textContent = 'Diese Datei ist eine Excel-Binärdatei (.xlsx/.xls) und kann hier nicht direkt gelesen werden. Bitte in Excel "Speichern als → CSV" wählen und die CSV-Datei hochladen.';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = e => {
+      const result = importPlayersFromText(e.target.result);
+      status.textContent = formatResult(result, 'aus Datei importiert');
+      render();
+    };
+    reader.readAsText(file);
+  } else {
+    const text = document.getElementById('player-import').value;
+    const result = importPlayersFromText(text);
+    status.textContent = formatResult(result, 'importiert');
+    render();
+  }
+});
+
+document.getElementById('import-history-btn').addEventListener('click', () => {
+  const fileInput = document.getElementById('history-file');
+  const status = document.getElementById('import-history-status');
+  if (fileInput.files.length) {
+    const file = fileInput.files[0];
+    const lowerName = file.name.toLowerCase();
+    if (lowerName.endsWith('.xlsx') || lowerName.endsWith('.xls')) {
+      status.textContent = 'Diese Datei ist eine Excel-Binärdatei (.xlsx/.xls) und kann hier nicht direkt gelesen werden. Bitte in Excel "Speichern als → CSV" wählen und die CSV-Datei hochladen.';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = e => {
+      const count = importHistoryFromText(e.target.result);
+      status.textContent = count + ' Runden aus Datei importiert (insgesamt ' + history.length + ').';
+      render();
+    };
+    reader.readAsText(file);
+  } else {
+    const text = document.getElementById('history-import').value;
+    const count = importHistoryFromText(text);
+    status.textContent = count + ' Runden importiert (insgesamt ' + history.length + ').';
+    render();
+  }
+});
+
+
+function havePlayedTogether(nameA, nameB) {
+  return history.some(h => h.names.includes(nameA) && h.names.includes(nameB));
+}
+
+// All pairs of a flight that, according to the loaded history, already played together.
+function repeatPairs(group) {
+  const pairs = [];
+  for (let i = 0; i < group.length; i++) {
+    for (let j = i + 1; j < group.length; j++) {
+      if (havePlayedTogether(group[i].name, group[j].name)) pairs.push(group[i].name + ' und ' + group[j].name);
+    }
+  }
+  return pairs;
+}
+
+// Computed on every display, so moving players or copying a day never leaves an old or missing warning.
+function repeatWarningFor(flight) {
+  const pairs = repeatPairs(flight.players);
+  return pairs.length ? 'Hinweis: Laut Spielhistorie bereits zusammen gespielt: ' + pairs.join('; ') + '.' : null;
+}
+
+function pairingStatus(flightsArr) {
+  if (!history.length) return 'Paarungen nicht geprüft: keine Spielhistorie geladen.';
+  return flightsArr.some(f => repeatPairs(f.players).length)
+    ? 'Laut Spielhistorie gibt es bereits gemeinsam gespielte Paarungen (siehe Hinweise bei den Flights).'
+    : 'Laut geladener Spielhistorie keine wiederholten Paarungen gefunden.';
+}
+
+document.getElementById('remove-duplicates-btn').addEventListener('click', () => {
+  const seen = new Set();
+  const deduped = [];
+  let removedCount = 0;
+  players.forEach(p => {
+    const key = (p.name + '|' + p.club).toLowerCase();
+    if (seen.has(key)) {
+      removedCount++;
+    } else {
+      seen.add(key);
+      deduped.push(p);
+    }
+  });
+  players = deduped;
+  const status = document.getElementById('dedupe-status');
+  status.textContent = removedCount > 0
+    ? removedCount + ' doppelte(r) Spieler im Pool entfernt (jeweils der erste Eintrag wurde behalten).'
+    : 'Keine Duplikate im Pool gefunden.';
+  render();
+});
+
+document.getElementById('auto-btn').addEventListener('click', () => {
+  const flightSize = parseInt(document.getElementById('f-size').value);
+  const numTees = parseInt(document.getElementById('f-tees').value);
+  const interval = parseInt(document.getElementById('f-interval').value);
+
+  const hasExistingFlights = flights.some(f => f.players.length > 0);
+  if (hasExistingFlights) {
+    if (!confirm('Es gibt bereits Flights für Tag ' + currentDay + '. Diese werden aufgelöst und alle Spieler neu nach der aktuellen Flight-Größe (' + flightSize + 'er) eingeteilt. Fortfahren?')) {
+      return;
+    }
+  }
+
+  // Put all players currently in flights back into the pool, then clear flights,
+  // so the new flight size is applied to everyone consistently.
+  flights.forEach(flight => {
+    players.push(...flight.players);
+  });
+  flights.length = 0;
+
+  // Safety check: warn if the pool contains duplicate players (same name + club),
+  // which would otherwise silently create flights with the same person twice.
+  const keyCounts = {};
+  players.forEach(p => {
+    const key = (p.name + '|' + p.club).toLowerCase();
+    keyCounts[key] = (keyCounts[key] || 0) + 1;
+  });
+  const duplicateNames = Object.entries(keyCounts)
+    .filter(([, count]) => count > 1)
+    .map(([key]) => key.split('|')[0]);
+  if (duplicateNames.length) {
+    const proceed = confirm(
+      'Achtung: Folgende Spieler kommen mehrfach im Pool vor (gleicher Name + Verein): ' +
+      duplicateNames.join(', ') +
+      '. Das führt zu doppelten Flights/Spielern. Möchtest du trotzdem fortfahren? ' +
+      '(Empfehlung: Abbrechen, dann die doppelten Einträge im Pool entfernen.)'
+    );
+    if (!proceed) {
+      // restore: nothing destructive happened yet besides moving players from flights to pool, which is fine
+      render();
+      return;
+    }
+  }
+
+  const sorted = [...players].sort((a, b) => {
+    const ha = a.hcp === '-' ? 999 : parseFloat(String(a.hcp).replace(',', '.'));
+    const hb = b.hcp === '-' ? 999 : parseFloat(String(b.hcp).replace(',', '.'));
+    return ha - hb;
+  });
+
+  const newFlights = [];
+  let remaining = [...sorted];
+
+  while (remaining.length) {
+    const group = [remaining.shift()];
+    let attempts = 0;
+    while (group.length < flightSize && remaining.length && attempts < remaining.length * 2) {
+      const candidate = remaining[0];
+      const conflict = group.some(g => havePlayedTogether(g.name, candidate.name));
+      if (!conflict || attempts >= remaining.length) {
+        group.push(candidate);
+        remaining.shift();
+        attempts = 0;
+      } else {
+        remaining.push(remaining.shift());
+        attempts++;
+      }
+    }
+    newFlights.push(group);
+  }
+
+  const teeLabels = ['1', '10'];
+  let startTimes = [480, 480]; // Tee 1 and Tee 10 both start at 08:00 by default
+
+  newFlights.forEach((group, idx) => {
+    const teeIdx = numTees > 1 ? idx % numTees : 0;
+    const startTime = startTimes[teeIdx];
+    const h = Math.floor(startTime / 60).toString().padStart(2, '0');
+    const m = (startTime % 60).toString().padStart(2, '0');
+    flights.push({ players: group, tee: `${h}:${m}`, teeNr: teeLabels[teeIdx], targetSize: flightSize });
+    startTimes[teeIdx] += interval;
+  });
+
+  players = [];
+  render();
+});
+
+function buildExportFlights(flightsArr) {
+  const arr = flightsArr || flights;
+  const cols = getActiveColumns();
+  return arr.map((flight, fi) => ({
+    nr: fi + 1,
+    tee: flight.teeNr || '1',
+    zeit: flight.tee || '-',
+    players: flight.players.map(p => {
+      const hcpParts = [];
+      if (cols.hcpi) hcpParts.push(escapeHtml(p.hcpi));
+      if (cols.hcp) hcpParts.push(escapeHtml(p.hcp));
+      return {
+        name: p.name,
+        club: p.club,
+        klasse: p.klasse,
+        vorgabe: p.vorgabe,
+        team: p.team,
+        startgeld: p.startgeld,
+        hcpLine: hcpParts.length ? hcpParts.join('/ ') : ''
+      };
+    }),
+    repeatWarning: repeatWarningFor(flight)
+  }));
+}
+
+function formatDateDE(dateStr) {
+  if (!dateStr) return '';
+  const [y, m, d] = dateStr.split('-');
+  return d + '.' + m + '.' + y;
+}
+
+function getTournamentInfo() {
+  const startTime = document.getElementById('t-start-time').value;
+  const startDate = formatDateDE(document.getElementById('t-start-date').value);
+  const standDate = formatDateDE(document.getElementById('t-stand-date').value);
+  const standTime = document.getElementById('t-stand-time').value;
+  const loecher = document.getElementById('t-loecher').value;
+
+  return {
+    titel: document.getElementById('t-titel').value,
+    start: 'Start ' + startTime + ' Uhr - ' + startDate,
+    stand: 'Stand: ' + standDate + ', ' + standTime + ' Uhr',
+    spielform: loecher + '-Loch ' + document.getElementById('t-spielform').value,
+    spielleitung: document.getElementById('t-spielleitung').value,
+    platz: document.getElementById('t-platz').value
+  };
+}
+
+function buildExportRows() {
+  const rows = [];
+  flights.forEach((flight, fi) => {
+    flight.players.forEach((p, pi) => {
+      rows.push({
+        flight: fi + 1,
+        teezeit: pi === 0 ? (flight.tee || '-') : '',
+        name: p.name,
+        verein: p.club,
+        hcp: p.hcp,
+        hcpi: p.hcpi,
+        vorgabe: p.vorgabe,
+        klasse: p.klasse,
+        team: p.team || '-',
+        kontakt: p.kontakt || '-',
+        startgeld: p.startgeld ? 'Ja' : 'Nein'
+      });
+    });
+  });
+  return rows;
+}
+
+function buildColumnHeaders(cols) {
+  let headers = '<th>Nr</th><th>Tee</th><th>Zeit</th><th>Name, Vorname</th><th>Heimatclub</th>';
+  if (cols.hcp || cols.hcpi) {
+    const label = [cols.hcpi ? 'HCPI' : null, cols.hcp ? 'HCP' : null].filter(Boolean).join('/ ');
+    headers += `<th style="text-align:right;">${label}</th>`;
+  }
+  if (cols.vorgabe) headers += '<th>Vorgabe</th>';
+  if (cols.klasse) headers += '<th>Klasse</th>';
+  if (cols.team) headers += '<th>Mannschaft</th>';
+  if (cols.startgeld) headers += '<th>Startgeld</th>';
+  if (cols.ergebnis) headers += '<th>Ergebnis</th>';
+  return headers;
+}
+
+function buildColumnRowCells(p, f, pi, cols, borderStyle) {
+  const td = (content, extra) => `<td style="${borderStyle || ''}${extra || ''}">${content}</td>`;
+  let cells = '';
+  cells += td(pi === 0 ? f.nr : '', 'vertical-align:top;');
+  cells += td(pi === 0 ? f.tee : '', 'vertical-align:top;');
+  cells += td(pi === 0 ? escapeHtml(f.zeit) : '', 'vertical-align:top;');
+  cells += td(escapeHtml(p.name));
+  cells += td(escapeHtml(p.club));
+  if (cols.hcp || cols.hcpi) cells += td(p.hcpLine, 'text-align:right;');
+  if (cols.vorgabe) cells += td(escapeHtml(p.vorgabe));
+  if (cols.klasse) cells += td(escapeHtml(p.klasse));
+  if (cols.team) cells += td(escapeHtml(p.team || '-'));
+  if (cols.startgeld) cells += td(p.startgeld ? 'Ja' : 'Nein');
+  if (cols.ergebnis) cells += td('');
+  return cells;
+}
+
+function colSpanCount(cols) {
+  let n = 5; // Nr, Tee, Zeit, Name, Heimatclub
+  if (cols.hcp || cols.hcpi) n++;
+  if (cols.vorgabe) n++;
+  if (cols.klasse) n++;
+  if (cols.team) n++;
+  if (cols.startgeld) n++;
+  if (cols.ergebnis) n++;
+  return n;
+}
+
+function renderScreenView() {
+  const info = getTournamentInfo();
+  const cols = getActiveColumns();
+  const sortedFlights = [...flights].sort((a, b) => timeToMinutesSort(a.tee) - timeToMinutesSort(b.tee));
+  const expFlights = buildExportFlights(sortedFlights);
+
+  let bodyRows = '';
+  expFlights.forEach(f => {
+    f.players.forEach((p, pi) => {
+      bodyRows += `<tr>${buildColumnRowCells(p, f, pi, cols)}</tr>`;
+    });
+    if (f.repeatWarning) {
+      bodyRows += `<tr><td colspan="${colSpanCount(cols)}"><div class="warning" style="margin:4px 0;">${escapeHtml(f.repeatWarning)}</div></td></tr>`;
+    }
+  });
+
+  const logoHtml = logoDataUrl ? `<img src="${logoDataUrl}" alt="Vereinslogo" style="max-height:60px; max-width:120px; float:right;" />` : '';
+
+  screenView.innerHTML = `
+    <div style="border-bottom: 3px solid #000; padding-bottom: 8px; margin-bottom: 8px;">
+      ${logoHtml}
+      <h2 style="font-size:20px; border:none; padding:0; margin:0; text-decoration: underline; text-decoration-color: var(--green);">${escapeHtml(info.titel)}</h2>
+      <p style="font-weight:bold; font-size:15px; margin:4px 0;">${escapeHtml(info.start)} — Tag ${currentDay}</p>
+    </div>
+    <h2 style="font-size:18px;">Startliste</h2>
+    <p class="sub" style="margin:4px 0;">${escapeHtml(info.spielform)}</p>
+    <p class="sub" style="margin:4px 0;">Spielleitung: ${escapeHtml(info.spielleitung)}</p>
+    <p class="sub" style="margin:4px 0 12px;">${escapeHtml(info.platz)}</p>
+    <p style="text-align:right; font-size:11px; color: var(--text-secondary); margin: 0 0 8px;">${escapeHtml(info.stand)}</p>
+    <table class="export-table">
+      <thead>
+        <tr>
+          ${buildColumnHeaders(cols)}
+        </tr>
+      </thead>
+      <tbody>${bodyRows}</tbody>
+    </table>
+    <p class="note">${escapeHtml(pairingStatus(sortedFlights))}</p>
+  `;
+}
+
+document.getElementById('export-screen-btn').addEventListener('click', () => {
+  screenView.style.display = screenView.style.display === 'none' ? 'block' : 'none';
+  if (screenView.style.display === 'block') renderScreenView();
+});
+
+document.getElementById('export-csv-btn').addEventListener('click', () => {
+  const rows = buildExportRows();
+  const cols = getActiveColumns();
+
+  let headers = ['Tag', 'Flight', 'Tee-Zeit', 'Name', 'Verein'];
+  if (cols.hcpi) headers.push('HCPI');
+  if (cols.hcp) headers.push('HCP');
+  if (cols.vorgabe) headers.push('Vorgabe');
+  if (cols.klasse) headers.push('Klasse');
+  if (cols.team) headers.push('Mannschaft');
+  headers.push('Kontakt');
+  if (cols.startgeld) headers.push('Startgeld');
+  if (cols.ergebnis) headers.push('Ergebnis');
+
+  let csv = headers.join(';') + '\r\n';
+  rows.forEach(r => {
+    let row = [currentDay, r.flight, r.teezeit, r.name, r.verein];
+    if (cols.hcpi) row.push(r.hcpi);
+    if (cols.hcp) row.push(r.hcp);
+    if (cols.vorgabe) row.push(r.vorgabe);
+    if (cols.klasse) row.push(r.klasse);
+    if (cols.team) row.push(r.team);
+    row.push(r.kontakt);
+    if (cols.startgeld) row.push(r.startgeld);
+    if (cols.ergebnis) row.push('');
+    csv += row.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(';') + '\r\n';
+  });
+
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'Starterliste.csv';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+});
+
+function timeToMinutesSort(t) {
+  if (!t) return 999999;
+  const [h, m] = t.split(':').map(Number);
+  return (isNaN(h) ? 9999 : h) * 60 + (isNaN(m) ? 0 : m);
+}
+
+function buildPdfBodyRows(expFlights, cols) {
+  let bodyRows = '';
+  const border = 'border-top:1px solid #ccc; padding:4px 8px;';
+  expFlights.forEach(f => {
+    f.players.forEach((p, pi) => {
+      bodyRows += `<tr>${buildColumnRowCells(p, f, pi, cols, border)}</tr>`;
+    });
+  });
+  return bodyRows;
+}
+
+const PDF_STYLE = `
+  body { font-family: Arial, sans-serif; padding: 24px; color: #222; }
+  h1 { font-size: 22px; text-decoration: underline; text-decoration-color: #E1000F; margin: 0 0 4px; }
+  .subtitle { font-weight: bold; font-size: 16px; margin: 4px 0 16px; }
+  h2 { font-size: 18px; margin: 16px 0 8px; }
+  .meta { font-size: 12px; color: #555; margin: 2px 0; }
+  .stand { text-align: right; font-size: 11px; color: #555; margin: 8px 0; }
+  table { width:100%; border-collapse: collapse; font-size: 12px; }
+  th { text-align:left; padding:6px 8px; border-bottom: 2px solid #333; }
+  .note { font-size: 11px; font-style: italic; color: #555; margin-top: 16px; }
+  .day-section { page-break-inside: avoid; margin-bottom: 24px; }
+`;
+
+document.getElementById('export-pdf-btn').addEventListener('click', () => {
+  const info = getTournamentInfo();
+  const cols = getActiveColumns();
+  const sortedFlights = [...flights].sort((a, b) => timeToMinutesSort(a.tee) - timeToMinutesSort(b.tee));
+  const expFlights = buildExportFlights(sortedFlights);
+  const bodyRows = buildPdfBodyRows(expFlights, cols);
+
+  const logoHtml = logoDataUrl ? `<img src="${logoDataUrl}" style="max-height:60px; max-width:120px; float:right;" />` : '';
+
+  const html = `
+    <html><head><title>Starterliste</title>
+    <meta charset="UTF-8" />
+    <style>${PDF_STYLE}</style></head><body>
+    ${logoHtml}
+    <h1>${escapeHtml(info.titel)}</h1>
+    <p class="subtitle">${escapeHtml(info.start)} — Tag ${currentDay}</p>
+    <h2>Startliste</h2>
+    <p class="meta">${escapeHtml(info.spielform)}</p>
+    <p class="meta">Spielleitung: ${escapeHtml(info.spielleitung)}</p>
+    <p class="meta">${escapeHtml(info.platz)}</p>
+    <p class="stand">${escapeHtml(info.stand)}</p>
+    <table>
+      <thead><tr>${buildColumnHeaders(cols)}</tr></thead>
+      <tbody>${bodyRows}</tbody>
+    </table>
+    <script>window.onload = function() { window.print(); };<\/script>
+    </body></html>
+  `;
+  const w = window.open('', '_blank');
+  w.document.write(html);
+  w.document.close();
+});
+
+document.getElementById('export-pdf-both-btn').addEventListener('click', () => {
+  const info = getTournamentInfo();
+  const cols = getActiveColumns();
+
+  let sections = '';
+  [1, 2].forEach(day => {
+    const dayFlights = flightsByDay[day] || [];
+    const sortedFlights = [...dayFlights].sort((a, b) => timeToMinutesSort(a.tee) - timeToMinutesSort(b.tee));
+    const expFlights = buildExportFlights(sortedFlights);
+    const bodyRows = buildPdfBodyRows(expFlights, cols);
+    const emptyNote = expFlights.length ? '' : '<p class="meta">Keine Flights für diesen Tag.</p>';
+
+    sections += `
+      <div class="day-section">
+        <h2>Startliste – Tag ${day}</h2>
+        ${emptyNote}
+        ${expFlights.length ? `
+        <table>
+          <thead><tr>${buildColumnHeaders(cols)}</tr></thead>
+          <tbody>${bodyRows}</tbody>
+        </table>` : ''}
+      </div>
+    `;
+  });
+
+  const logoHtml = logoDataUrl ? `<img src="${logoDataUrl}" style="max-height:60px; max-width:120px; float:right;" />` : '';
+
+  const html = `
+    <html><head><title>Starterliste – beide Tage</title>
+    <meta charset="UTF-8" />
+    <style>${PDF_STYLE}</style></head><body>
+    ${logoHtml}
+    <h1>${escapeHtml(info.titel)}</h1>
+    <p class="subtitle">${escapeHtml(info.start)}</p>
+    <p class="meta">${escapeHtml(info.spielform)}</p>
+    <p class="meta">Spielleitung: ${escapeHtml(info.spielleitung)}</p>
+    <p class="meta">${escapeHtml(info.platz)}</p>
+    <p class="stand">${escapeHtml(info.stand)}</p>
+    ${sections}
+    <script>window.onload = function() { window.print(); };<\/script>
+    </body></html>
+  `;
+  const w = window.open('', '_blank');
+  w.document.write(html);
+  w.document.close();
+});
+
+let currentWizardStep = 1;
+const TOTAL_STEPS = 3;
+
+function goToStep(step) {
+  currentWizardStep = Math.max(1, Math.min(TOTAL_STEPS, step));
+
+  document.querySelectorAll('.step-section').forEach(sec => {
+    sec.classList.toggle('active', parseInt(sec.dataset.step) === currentWizardStep);
+  });
+
+  document.querySelectorAll('.step-nav-item').forEach(item => {
+    const n = parseInt(item.dataset.stepNav);
+    item.classList.remove('active', 'done');
+    if (n === currentWizardStep) item.classList.add('active');
+    else if (n < currentWizardStep) item.classList.add('done');
+  });
+
+  const backBtn = document.getElementById('step-back-btn');
+  const nextBtn = document.getElementById('step-next-btn');
+  backBtn.style.visibility = currentWizardStep === 1 ? 'hidden' : 'visible';
+  nextBtn.style.visibility = currentWizardStep === TOTAL_STEPS ? 'hidden' : 'visible';
+
+  const dayLabelExport = document.getElementById('day-label-export');
+  if (dayLabelExport) dayLabelExport.textContent = 'Tag ' + currentDay;
+
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+document.getElementById('step-back-btn').addEventListener('click', () => goToStep(currentWizardStep - 1));
+document.getElementById('step-next-btn').addEventListener('click', () => goToStep(currentWizardStep + 1));
+document.querySelectorAll('.step-nav-item').forEach(item => {
+  item.style.cursor = 'pointer';
+  item.addEventListener('click', () => goToStep(parseInt(item.dataset.stepNav)));
+});
+
+goToStep(1);
+
+loadState();
+render();
+
+document.getElementById('pool-search').addEventListener('input', () => {
+  renderPoolOnly();
+});
+document.getElementById('clear-storage-btn').addEventListener('click', clearState);
+document.getElementById('dataset-select').addEventListener('change', (e) => switchDataset(e.target.value));
+document.getElementById('new-dataset-btn').addEventListener('click', createDataset);
+document.getElementById('delete-dataset-btn').addEventListener('click', deleteDataset);
+document.getElementById('duplicate-dataset-btn').addEventListener('click', duplicateDataset);
+document.getElementById('export-json-btn').addEventListener('click', exportDatasetJSON);
+document.getElementById('import-json-trigger').addEventListener('click', () => {
+  document.getElementById('import-json').click();
+});
+document.getElementById('import-json').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const lowerName = file.name.toLowerCase();
+  if (lowerName.endsWith('.xlsx') || lowerName.endsWith('.xls')) {
+    alert('Diese Datei ist eine Excel-Binärdatei (.xlsx/.xls) und kann hier nicht direkt gelesen werden. Bitte in Excel "Speichern als → CSV" wählen und die CSV-Datei hochladen.');
+    e.target.value = '';
+    return;
+  }
+  if (lowerName.endsWith('.json')) {
+    importDatasetJSON(file);
+  } else {
+    // CSV/TXT -> interpret as Spielerstamm import into the current dataset
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const result = importPlayersFromText(ev.target.result);
+      let msg = result.count + ' Spieler aus CSV-Datei in Datensatz "' + currentDataset + '" importiert.';
+      if (result.skipped > 0) {
+        msg += ' ' + result.skipped + ' Duplikat(e) übersprungen.';
+      }
+      render();
+      alert(msg);
+    };
+    reader.readAsText(file);
+  }
+  e.target.value = '';
+});
+document.getElementById('clear-flights-btn').addEventListener('click', clearAllFlights);
+
+document.getElementById('toggle-columns-btn').addEventListener('click', () => {
+  const panel = document.getElementById('columns-panel');
+  panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+});
+
+document.querySelectorAll('.col-toggle').forEach(cb => {
+  cb.addEventListener('change', () => {
+    if (screenView.style.display !== 'none') renderScreenView();
+  });
+});
+
+function getActiveColumns() {
+  const cols = {};
+  document.querySelectorAll('.col-toggle').forEach(cb => {
+    cols[cb.dataset.col] = cb.checked;
+  });
+  return cols;
+}
+
+document.getElementById('bulk-startgeld-on').addEventListener('click', () => {
+  players.forEach(p => { if (selectedPoolIds.has(p.id)) p.startgeld = true; });
+  render();
+});
+document.getElementById('bulk-startgeld-off').addEventListener('click', () => {
+  players.forEach(p => { if (selectedPoolIds.has(p.id)) p.startgeld = false; });
+  render();
+});
+document.getElementById('bulk-team-apply').addEventListener('click', () => {
+  const val = document.getElementById('bulk-team-input').value.trim();
+  if (!val) return;
+  players.forEach(p => { if (selectedPoolIds.has(p.id)) p.team = val; });
+  document.getElementById('bulk-team-input').value = '';
+  render();
+});
+document.getElementById('bulk-delete').addEventListener('click', () => {
+  if (!confirm(selectedPoolIds.size + ' Spieler aus dem Pool entfernen?')) return;
+  players = players.filter(p => !selectedPoolIds.has(p.id));
+  selectedPoolIds.clear();
+  render();
+});
+document.getElementById('bulk-clear-selection').addEventListener('click', () => {
+  selectedPoolIds.clear();
+  renderPoolOnly();
+});
+
+['t-titel','t-start-time','t-start-date','t-stand-date','t-stand-time','t-spielform','t-loecher','t-spielleitung','t-platz','f-size','f-tees','f-interval'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('change', saveState);
+  if (el) el.addEventListener('input', saveState);
+});
+
+// ── Members area: the server puts the tournament and everybody with a place into #edg-start ──
+(function edgStart() {
+  const source = document.getElementById('edg-start');
+  if (!source) return;
+  const hint = document.getElementById('edg-hinweis');
+  const key = name => String(name).trim().toLowerCase();
+  const allLists = () => [players, ...Object.values(flightsByDay).flatMap(day => day.map(f => f.players))];
+
+  // a player in flights on both days keeps one id, so count ids, not entries
+  const everyone = () => {
+    const byId = new Map();
+    allLists().forEach(list => list.forEach(p => byId.set(p.id, p)));
+    return [...byId.values()];
+  };
+  const countNames = items => items.reduce((map, item) => map.set(key(item.name), (map.get(key(item.name)) || 0) + 1), new Map());
+
+  // one dataset per tournament, found again by its number even if the name changed
+  function openDataset(turnier) {
+    const suffix = ' #' + turnier.id;
+    const list = getDatasetList();
+    const existing = list.find(n => n.endsWith(suffix));
+    if (existing) {
+      if (existing !== currentDataset) switchDataset(existing);
+    } else {
+      // history and logo come along, otherwise every new tournament starts without the pairing check
+      let carriedHistory = history.slice();
+      let carriedLogo = logoDataUrl;
+      if (!carriedHistory.length) {
+        list.forEach(n => {
+          const saved = JSON.parse(localStorage.getItem(datasetKey(n)) || 'null');
+          if (saved && saved.history && saved.history.length > carriedHistory.length) {
+            carriedHistory = saved.history;
+            carriedLogo = carriedLogo || saved.logoDataUrl;
+          }
+        });
+      }
+      saveState();
+      currentDataset = turnier.name + ' (' + turnier.datum.split('-').reverse().join('.') + ')' + suffix;
+      list.push(currentDataset);
+      saveDatasetList(list);
+      const state = emptyState();
+      state.history = carriedHistory;
+      state.logoDataUrl = carriedLogo;
+      state.tournament.titel = [turnier.name, turnier.ort].filter(Boolean).join(', ');
+      state.tournament.startDate = turnier.datum;
+      applyState(state);
+      refreshDatasetSelect();
+      render();
+    }
+    localStorage.setItem(STORAGE_PREFIX + '_last', currentDataset);
+  }
+
+  function takeRegistrations(csv) {
+    const rows = csv.split('\n').map(l => l.trim()).filter(Boolean).map(line => {
+      const cols = splitLine(line);
+      return { line, name: cols[0], hcpi: cols[3] || '' };
+    });
+    const registered = countNames(rows);
+
+    // a name already in the tool is not imported again, even if its club was edited meanwhile
+    const present = countNames(everyone());
+    const fresh = rows.filter(r => {
+      const n = present.get(key(r.name)) || 0;
+      if (n) present.set(key(r.name), n - 1);
+      return !n;
+    });
+    const added = importPlayersFromText(fresh.map(r => r.line).join('\n')).count;
+
+    // handicaps follow the members area, unless two people share the name
+    const inTool = countNames(everyone());
+    rows.filter(r => r.hcpi && registered.get(key(r.name)) === 1 && inTool.get(key(r.name)) === 1).forEach(r => {
+      allLists().forEach(list => list.forEach(p => { if (key(p.name) === key(r.name)) p.hcpi = r.hcpi; }));
+    });
+
+    // report, never delete: guests and late cancellations are for the person in charge to decide
+    const open = new Map(registered);
+    const extra = everyone().filter(p => {
+      const n = open.get(key(p.name)) || 0;
+      if (n) open.set(key(p.name), n - 1);
+      return !n;
+    }).map(p => p.name);
+    const missing = rows.filter(r => (open.get(key(r.name)) || 0) > 0).map(r => r.name);
+    render();
+
+    const parts = [rows.length + ' mit Platz angemeldet, ' + added + ' neu übernommen.'];
+    if (extra.length) parts.push('Im Tool, aber nicht angemeldet: ' + extra.join('; ') + '.');
+    if (missing.length) parts.push('Gleicher Name mehrfach angemeldet, bitte von Hand ergänzen: ' + [...new Set(missing)].join('; ') + '.');
+    return parts.join(' ');
+  }
+
+  try {
+    const data = JSON.parse(source.textContent);
+    openDataset(data.turnier);
+    hint.textContent = takeRegistrations(data.csv);
+  } catch (e) {
+    console.error(e);
+    hint.textContent = 'Die Anmeldungen konnten nicht übernommen werden. Bitte die Seite neu öffnen oder die CSV-Datei von Hand importieren.';
+  }
+})();
+</script>
+</body>
+</html>

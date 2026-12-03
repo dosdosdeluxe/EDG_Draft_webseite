@@ -32,6 +32,7 @@ function expectedAccess(): array {
         'GET my-tournaments' => $self, 'POST tournament-join' => $self, 'POST tournament-leave' => $self, 'POST tournament-entry-remove' => $captain404,
         'POST tournament-invite' => $captain404, 'POST tournament-remind' => $captain404,
         'POST tournament-csv' => $captain404,
+        'POST tournament-flights' => $captain404,
         'GET posts' => $self,
         'GET media-library' => ['redakteur' => 'ok', 'admin' => 'ok'] + ['anon' => 'login', 'mitglied' => 'no', 'spielfuehrer' => 'no', 'vorstand' => 'no'], 'POST media-delete' => $writer404,
         // no published post and no photo has the id of a member

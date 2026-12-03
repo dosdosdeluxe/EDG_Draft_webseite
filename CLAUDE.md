@@ -83,7 +83,7 @@ Jede davon steht hier, weil sie schon einmal gebrochen wurde.
     Jeder neue Weg, die Entwurfsseite zu bauen, muss es ebenfalls setzen.
     Platzhalterdaten dürfen nicht in die Google-Suche.
 
-## Mitglieder-Prototyp (`app/`, PHP + SQLite, ohne JavaScript)
+## Mitglieder-Prototyp (`app/`, PHP + SQLite, ohne JavaScript bis auf das Starterlisten-Tool)
 
 Plan: `.planning/PLAN-PHASE2.md`, Fahrplan in `.planning/2026-12-01-entscheidungen.md`.
 Fertig sind Etappe 1 (Testpostfach, Mitgliederverwaltung), Etappe 2 (Profil,
@@ -144,6 +144,17 @@ die Punkte unter "Risiken" im Plan.
   Motivnamen nicht mehr (Migration 009), das macht die App.
 - Vorlagen nur mit dem Write-Werkzeug neu anlegen, nicht per Shell: `message.php` ist die
   allgemeine Meldungsvorlage und wurde einmal versehentlich überschrieben.
+- Starterlisten-Tool (`app/starterliste/starterliste.html`, Route `tournament-flights`, Plan
+  `.planning/2026-12-03-plan-starterliste.md`): abgeleitete Kopie von
+  `~/Claude/Projects/Golf Starterlisten Tool` V1.4. Fehler zuerst dort beheben, dann hier. Ergänzt sind
+  nur der Start-Haken am Skriptende und die Platzhalter `<!--EDG-...-->`. **Nie Namen, Demodaten oder
+  Vereinstexte** hinein (`starterToolTest.php`). Es ist die einzige Seite mit JavaScript: `StarterTool`
+  erlaubt genau ihre Skripte per Hash (aus der Datei berechnet), nie `unsafe-inline` oder externe
+  Quellen. Daten liegen nur im `localStorage` des Browsers. Nicht für Handy und Barrierefreiheit
+  geprüft.
+- Browser-Tests teilen sich eine Datenbank: Keine Konten wiederverwenden, deren Adresse oder
+  Passwort ein früherer Test ändert, und Vorstandskonten nicht zu oft anmelden (Anmeldungen sind
+  je Konto begrenzt). Einzeln grün heißt nicht in der Suite grün.
 
 ## Prüfen vor dem Abhaken
 
@@ -224,11 +235,12 @@ Offen:
 - **Satzung** steht als Entwurf auf der Seite (Wortlaut Stand 2021), gültige Fassung
   vom Vorstand bestätigen lassen. Fristen in `organisatorisches.json` dagegen prüfen.
 - **`public/bilder/` ist leer**, die Galerie zeigt nichts.
-- **Mitgliederbereich:** Prototyp bis Fahrplan-Schritt 6 (Anmeldung, Verwaltung, Avatar,
-  Turniere, Beiträge) gebaut und lokal geprüft, auf Alfahosting **noch ungetestet**
-  (`probe.php`). Schritt 7 ist die Browser-Rechtschreibprüfung in den Beitragsfeldern (keine KI, Entwurf
-  `.planning/2026-12-01-design-schritt-7-ki-korrektur.md` zurückgestellt). Offen: Schritt 8
-  (Matchplay-Ergebnisse), Beiträge löschen.
+- **Mitgliederbereich:** Prototyp mit Fahrplan-Schritt 1 bis 8 (Anmeldung, Verwaltung, Avatar,
+  Turniere, Beiträge, Matchplay-Ergebnisse) und Flights im Starterlisten-Tool. Seit 2026-12-02 auf
+  dev26 in der Testphase (Flights seit 2026-12-03). Schritt 7 ist die
+  Browser-Rechtschreibprüfung in den Beitragsfeldern (keine KI, Entwurf
+  `.planning/2026-12-01-design-schritt-7-ki-korrektur.md` zurückgestellt). Nicht gebaut:
+  Benachrichtigungen, Matchplay-Auslosung, Trostrunde. Offen: echte Mails, Cron, juristische Prüfung.
   Die Vorschauseiten bleiben Attrappen. Die echten Daten werden
   derzeit in einer Eingabemaske ausserhalb des Repositories gepflegt und von
   Hand in die JSON-Dateien übernommen.

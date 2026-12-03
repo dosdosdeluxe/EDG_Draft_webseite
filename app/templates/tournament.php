@@ -54,6 +54,10 @@ $counts = array_count_values(array_column($entries, 'state'));
       </tbody>
     </table>
   </div>
+  <form method="post" action="?r=tournament-flights&amp;id=<?= $id ?>" class="app-knoepfe">
+    <?= $csrfField ?><button class="btn btn--primary" type="submit">Flights einteilen</button>
+    <span class="hilfe">Öffnet das Starterlisten-Tool mit allen, die einen Platz haben. Die Einteilung wird nur in diesem Browser gespeichert.</span>
+  </form>
   <form method="post" action="?r=tournament-csv&amp;id=<?= $id ?>" class="app-knoepfe">
     <?= $csrfField ?><button class="btn btn--ghost" type="submit">Starterliste als CSV herunterladen</button>
     <span class="hilfe">Alle mit Platz, nach Vorgabe sortiert, zum Import ins Starterlisten-Tool.</span>

@@ -40,7 +40,7 @@ export function appPacken(ziel) {
   for (const datei of ['index.php', '.htaccess']) cpSync(join(APP, 'public', datei), join(ziel, datei));
   cpSync(join(RAHMEN, 'assets'), join(ziel, 'assets'), { recursive: true });
   const intern = join(ziel, 'intern');
-  for (const teil of ['src', 'templates', 'migrations', 'seed']) cpSync(join(APP, teil), join(intern, teil), { recursive: true });
+  for (const teil of ['src', 'templates', 'migrations', 'seed', 'starterliste']) cpSync(join(APP, teil), join(intern, teil), { recursive: true });
   cpSync(join(RAHMEN, 'frame.html'), join(intern, 'templates', 'frame.html'));
   // die erfundenen Testmitglieder
   cpSync(join(PROJEKT, 'src', 'data', 'mitglieder.json'), join(intern, 'seed', 'mitglieder.json'));

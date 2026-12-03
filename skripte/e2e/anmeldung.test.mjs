@@ -346,6 +346,123 @@ test('the starter CSV imports into the real starter list tool', { skip: !process
   await tool.context().close();
 });
 
+// The starter list tool inside the members area: the only page with JavaScript.
+
+/** Script errors and policy violations of every page of the context, also of print windows. */
+function beobachten(kontext) {
+  const probleme = [];
+  kontext.on('console', (m) => { if (/Content Security Policy|Refused to/i.test(m.text())) probleme.push(m.text()); });
+  kontext.on('weberror', (e) => probleme.push(e.error().message));
+  return probleme;
+}
+
+async function turnierKlick(email, name, knopf, ziel) {
+  const m = await neueSeite();
+  await anmelden(m.seite, app.url, email);
+  await m.seite.goto(`${app.url}?r=my-tournaments`);
+  await m.seite.locator('article', { hasText: name }).getByRole('button', { name: knopf }).click();
+  await m.seite.waitForURL(ziel);
+  await m.kontext.close();
+}
+
+async function turnierMitAnmeldungen(seite, name, datum, emails) {
+  await seite.goto(`${app.url}?r=tournament-edit`);
+  await seite.fill('#name', name);
+  await seite.fill('#play_date', datum);
+  await seite.fill('#venue', 'Testplatz');
+  await seite.fill('#capacity', '8');
+  await seite.fill('#deadline_on', '2027-04-25');
+  await seite.selectOption('#status', 'offen');
+  await seite.getByRole('button', { name: 'Turnier speichern' }).click();
+  await seite.waitForURL(/r=tournament&id=\d+/);
+  const turnier = seite.url();
+  for (const email of emails) await turnierKlick(email, name, /^Anmelden/, /ok=platz/);
+  return turnier;
+}
+
+async function flightsOeffnen(seite, turnier) {
+  await seite.goto(turnier);
+  await seite.getByRole('button', { name: 'Flights einteilen' }).click();
+  await seite.locator('#edg-hinweis').filter({ hasText: 'angemeldet' }).waitFor({ timeout: 10000 });
+  return seite.locator('#edg-hinweis').innerText();
+}
+
+test('the flights button opens the starter list tool with the registrations, reopening adds only newcomers', async () => {
+  const { kontext, seite } = await neueSeite();
+  const probleme = beobachten(kontext);
+  await anmelden(seite, app.url, KONTEN.spielfuehrer);
+  const turnier = await turnierMitAnmeldungen(seite, 'Flighttest', '2027-05-01', ['c.engel@example.org', 'g.lang@example.org']);
+
+  assert.equal(await flightsOeffnen(seite, turnier), '2 mit Platz angemeldet, 2 neu übernommen.');
+  assert.equal(await seite.locator('#pool-count').innerText(), '2');
+  assert.equal(await seite.locator('#t-titel').inputValue(), 'Flighttest, Testplatz');
+  assert.equal(await seite.locator('#t-start-date').inputValue(), '2027-05-01');
+  assert.equal(await seite.locator('#t-spielleitung').inputValue(), '');
+  assert.match(await seite.locator('#dataset-select').inputValue(), /^Flighttest \(01\.05\.2027\) #\d+$/);
+
+  // the person in charge edits a club in the tool: reopening must not import that player again
+  await seite.evaluate(() => { players.find((p) => p.name.startsWith('Lang')).club = 'GC Neu'; render(); });
+  assert.equal(await flightsOeffnen(seite, turnier), '2 mit Platz angemeldet, 0 neu übernommen.');
+  assert.equal(await seite.locator('#pool-count').innerText(), '2');
+  assert.equal(await seite.evaluate(() => players.find((p) => p.name.startsWith('Lang')).club), 'GC Neu');
+
+  // a newcomer, a new handicap and a withdrawal
+  await turnierKlick('m.hartmann@example.org', 'Flighttest', /^Anmelden/, /ok=platz/);
+  const vorstand = await neueSeite();
+  // the second board account: the first one has used up its logins for the hour in the tests above
+  await anmelden(vorstand.seite, app.url, 'g.brandt@example.org');
+  await vorstand.seite.goto(`${app.url}?r=members&q=Engel`);
+  await vorstand.seite.locator('a', { hasText: 'Engel, C.' }).click();
+  await vorstand.seite.fill('#hcpi', '7,3');
+  await vorstand.seite.fill('#occasion', 'Test');
+  await vorstand.seite.locator('#occasion').press('Enter');
+  await vorstand.seite.waitForURL(/ok=1/);
+  await turnierKlick('g.lang@example.org', 'Flighttest', 'Absagen', /ok=abgesagt/);
+
+  const meldung = await flightsOeffnen(seite, turnier);
+  assert.match(meldung, /^2 mit Platz angemeldet, 1 neu übernommen\./);
+  assert.match(meldung, /Im Tool, aber nicht angemeldet: Lang, G\./);
+  assert.equal(await seite.locator('#pool-count').innerText(), '3');
+  assert.equal(await seite.evaluate(() => players.find((p) => p.name.startsWith('Engel')).hcpi), '7.3');
+  assert.deepEqual(probleme, [], 'CSP oder Skriptfehler');
+});
+
+test('flights, history, print and downloads work on the flights page without breaking the policy', async () => {
+  const { kontext, seite } = await neueSeite();
+  const probleme = beobachten(kontext);
+  await anmelden(seite, app.url, KONTEN.spielfuehrer);
+  const namen = ['i.lehmann@example.org', 'e.franke@example.org'];
+  const erstes = await turnierMitAnmeldungen(seite, 'Flightrunde A', '2027-05-02', namen);
+  await flightsOeffnen(seite, erstes);
+  await seite.fill('#history-import', '01.05.2026;Altrunde;Lehmann, I.;Franke, E.');
+  await seite.click('#import-history-btn');
+  assert.match(await seite.locator('#import-history-status').innerText(), /^1 Runden/);
+  await seite.click('.step-nav-item[data-step-nav="2"]');
+  await seite.click('#auto-btn');
+  const warnung = await seite.locator('.warning', { hasText: 'bereits zusammen gespielt' }).first().innerText();
+  assert.match(warnung, /Lehmann, I\./);
+  assert.match(warnung, /Franke, E\./);
+
+  await seite.click('.step-nav-item[data-step-nav="3"]');
+  const [csv] = await Promise.all([seite.waitForEvent('download'), seite.click('#export-csv-btn')]);
+  assert.match(readFileSync(await csv.path(), 'utf8'), /Lehmann/);
+  const [druck] = await Promise.all([kontext.waitForEvent('page'), seite.click('#export-pdf-btn')]);
+  await druck.waitForLoadState('load');
+  assert.match(await druck.locator('body').innerText(), /Franke/);
+  await druck.close();
+  await seite.click('.step-nav-item[data-step-nav="1"]');
+  const [json] = await Promise.all([seite.waitForEvent('download'), seite.click('#export-json-btn')]);
+  assert.match(readFileSync(await json.path(), 'utf8'), /Altrunde/);
+
+  // the next tournament starts with the imported history
+  const zweites = await turnierMitAnmeldungen(seite, 'Flightrunde B', '2027-05-03', namen);
+  await flightsOeffnen(seite, zweites);
+  await seite.click('.step-nav-item[data-step-nav="2"]');
+  await seite.click('#auto-btn');
+  await seite.locator('.warning', { hasText: 'bereits zusammen gespielt' }).first().waitFor({ timeout: 5000 });
+  assert.deepEqual(probleme, [], 'CSP oder Skriptfehler');
+});
+
 test('with mail switched off there is no mailbox', async () => {
   const aus = mkdtempSync(join(PROJECT, 'build', 'daten-'));
   await app.close();
