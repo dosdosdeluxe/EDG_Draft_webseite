@@ -14,6 +14,7 @@ final class MemberImport {
         'joined' => ['eintrittsjahr', 'eintritt', 'eintrittsdatum', 'mitglied seit'],
         'status' => ['status'],
         'hcp' => ['handicap', 'vorgabe', 'hcp', 'hcpi'],
+        'member_no' => ['mitgliedsnummer', 'vereinsnummer', 'mitgliedsnr', 'mitglieds-nr'],
     ];
     private const REQUIRED = ['first_name' => 'Vorname', 'last_name' => 'Nachname', 'email' => 'E-Mail'];
     private const TOO_BIG = 'Die Datei ist zu groß (höchstens 1 MB und 2000 Zeilen).';
@@ -48,25 +49,31 @@ final class MemberImport {
 
         $rows = [];
         $seen = [];
+        $numbers = [];
         $line = 1;
         while (($cells = fgetcsv($stream, 0, $delimiter, '"', '')) !== false) {
             $line++;
             if ($cells === [null] || trim(implode('', $cells)) === '') continue;
             if (count($rows) >= self::MAX_ROWS) return ['error' => self::TOO_BIG, 'rows' => []];
             $cell = fn (string $field): string => isset($columns[$field]) ? trim((string) ($cells[$columns[$field]] ?? '')) : '';
-            $rows[] = self::row($line, $cell, $today, $seen);
+            $rows[] = self::row($line, $cell, $today, $seen, $numbers);
         }
         fclose($stream);
         return ['error' => null, 'rows' => $rows];
     }
 
-    private static function row(int $line, callable $cell, string $today, array &$seen): array {
+    private static function row(int $line, callable $cell, string $today, array &$seen, array &$numbers): array {
         $f = ['first_name' => $cell('first_name'), 'last_name' => $cell('last_name'), 'phone' => $cell('phone')];
         $problems = MemberPages::contactErrors($f);
         $email = Config::email($cell('email'));
         if (!Config::isValidEmail($email)) $problems[] = 'Keine gültige E-Mail-Adresse.';
         elseif (isset($seen[$email])) $problems[] = 'Diese Adresse steht weiter oben schon.';
         $seen[$email] = true;
+
+        $no = $cell('member_no');
+        if (!MemberRepo::validNumber($no)) $problems[] = 'Mitgliedsnummer: höchstens 20 Zeichen aus Buchstaben, Ziffern, Punkt, Bindestrich und Schrägstrich.';
+        elseif ($no !== '' && isset($numbers[$no])) $problems[] = "Mitgliedsnummer $no steht weiter oben schon.";
+        if ($no !== '') $numbers[$no] = true;
 
         $joined = self::date($cell('joined'), $today);
         if ($joined === null) $problems[] = 'Eintritt nicht lesbar (Jahr oder TT.MM.JJJJ).';
@@ -82,7 +89,7 @@ final class MemberImport {
             }
         }
         return $f + [
-            'line' => $line, 'email' => $email, 'joined_on' => (string) $joined, 'status' => $status, 'hcpi_tenths' => $tenths,
+            'line' => $line, 'email' => $email, 'joined_on' => (string) $joined, 'status' => $status, 'hcpi_tenths' => $tenths, 'member_no' => $no,
             'state' => $problems ? 'fehler' : 'neu', 'problem' => implode(' ', $problems),
         ];
     }

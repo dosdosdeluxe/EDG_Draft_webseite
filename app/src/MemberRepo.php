@@ -68,8 +68,8 @@ final class MemberRepo {
 
     /** A new member from an import: base role only, the version starts at 1. */
     public function create(array $f): int {
-        $this->app->db->exec('INSERT INTO members (first_name, last_name, email, phone, joined_on, status, role) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            [$f['first_name'], $f['last_name'], $f['email'], $f['phone'] === '' ? null : $f['phone'], $f['joined_on'], $f['status'], 'mitglied']);
+        $this->app->db->exec('INSERT INTO members (first_name, last_name, email, phone, joined_on, status, role, member_no) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            [$f['first_name'], $f['last_name'], $f['email'], $f['phone'] === '' ? null : $f['phone'], $f['joined_on'], $f['status'], 'mitglied', self::numberOrNull($f['member_no'] ?? '')]);
         return $this->app->db->lastId();
     }
 
@@ -84,10 +84,20 @@ final class MemberRepo {
 
     /** False if somebody else has saved the record in the meantime. */
     public function update(int $id, int $version, array $f): bool {
-        return $this->app->db->exec('UPDATE members SET first_name = ?, last_name = ?, email = ?, phone = ?, joined_on = ?, status = ?, version = version + 1
+        return $this->app->db->exec('UPDATE members SET first_name = ?, last_name = ?, email = ?, phone = ?, joined_on = ?, status = ?, member_no = ?, version = version + 1
             WHERE id = ? AND version = ?',
-            [$f['first_name'], $f['last_name'], $f['email'], $f['phone'] === '' ? null : $f['phone'], $f['joined_on'], $f['status'], $id, $version]) === 1;
+            [$f['first_name'], $f['last_name'], $f['email'], $f['phone'] === '' ? null : $f['phone'], $f['joined_on'], $f['status'], self::numberOrNull($f['member_no'] ?? ''), $id, $version]) === 1;
     }
+
+    /** The format of a member number: optional, at most 20 letters, digits, dots, dashes or slashes. */
+    public static function validNumber(string $no): bool { return $no === '' || preg_match('/^[A-Za-z0-9.\/-]{1,20}$/', $no) === 1; }
+
+    /** Another member has this number. */
+    public function numberTaken(string $no, int $exceptId): bool {
+        return $no !== '' && (bool) $this->app->db->value('SELECT 1 FROM members WHERE member_no = ? AND id <> ?', [$no, $exceptId]);
+    }
+
+    private static function numberOrNull(string $no): ?string { return $no === '' ? null : $no; }
 
     /** Replaces all extra roles; members.role becomes the highest. False if the record was saved in the meantime. */
     public function setRoles(int $id, int $version, array $roles): bool {

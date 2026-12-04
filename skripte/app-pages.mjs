@@ -344,7 +344,7 @@ async function ansichten(neueSeite, url, besuche) {
   await s.setInputFiles('#datei', { name: 'mitglieder.csv', mimeType: 'text/csv', buffer: Buffer.from(
     'Vorname;Nachname;E-Mail;Status\nNeu;Person;neu.person@example.org;\nAndreas;Berger;a.berger@example.org;ruhend\nKaputt;Zeile;keine-adresse;\n') });
   await s.getByRole('button', { name: 'Datei prüfen' }).click(); await s.waitForURL(/batch=/); await besuche(s, 'vorstand: Import-Vorschau');
-  await s.getByRole('button', { name: /Mitglieder anlegen/ }).click(); await besuche(s, 'vorstand: Import erledigt');
+  await s.getByRole('button', { name: /Mitglied(er)? anlegen/ }).click(); await besuche(s, 'vorstand: Import erledigt');
   await s.goto(`${url}?r=members-import&batch=99999`); await besuche(s, 'vorstand: Import abgelaufen');
   await s.goto(`${url}?r=message-new`); await besuche(s, 'vorstand: Nachricht schreiben');
   await ungeprueftSenden(s, s.getByRole('button', { name: 'Vorschau zeigen' })); await besuche(s, 'vorstand: Nachricht unvollständig');

@@ -119,10 +119,13 @@ final class MemberPages {
         $f = [];
         foreach (['first_name', 'last_name', 'phone', 'joined_on', 'status'] as $name) $f[$name] = trim($c->request->input($name));
         $f['email'] = Config::email($c->request->input('email'));
+        $f['member_no'] = trim($c->request->input('member_no'));
 
         $errors = self::contactErrors($f);
         if (!self::isDate($f['joined_on'])) $errors[] = 'Bitte ein gültiges Eintrittsdatum angeben.';
         if (!isset(MemberRepo::STATUS[$f['status']])) $errors[] = 'Bitte einen Status wählen.';
+        if (!MemberRepo::validNumber($f['member_no'])) $errors[] = 'Die Mitgliedsnummer darf höchstens 20 Zeichen aus Buchstaben, Ziffern, Punkt, Bindestrich und Schrägstrich haben.';
+        elseif ($c->app->members->numberTaken($f['member_no'], (int) $m['id'])) $errors[] = 'Diese Mitgliedsnummer gehört schon zu einem anderen Mitglied.';
         $emailChanged = $f['email'] !== $m['email'];
         if ($emailChanged) {
             if (!Config::isValidEmail($f['email']) || !$c->app->config->isAllowedMemberEmail($f['email'])) {

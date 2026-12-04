@@ -10,7 +10,7 @@ defined('EDG_APP') || exit;
 final class DataExport {
     public const SECTIONS = [
         'members' => ['title' => 'Stammdaten', 'columns' => [
-            'id' => 'Mitgliedsnummer', 'first_name' => 'Vorname', 'last_name' => 'Nachname', 'email' => 'E-Mail-Adresse',
+            'id' => 'Interne Nummer', 'member_no' => 'Vereinsnummer', 'first_name' => 'Vorname', 'last_name' => 'Nachname', 'email' => 'E-Mail-Adresse',
             'phone' => 'Telefon', 'joined_on' => 'Eintrittsdatum', 'status' => 'Status', 'role' => 'Höchste Rolle',
             'password_set_at' => 'Passwort festgelegt am', 'color_profile' => 'Farbprofil',
         ], 'hidden' => ['version' => 'technical counter against overwriting', 'password_hash' => 'secret']],

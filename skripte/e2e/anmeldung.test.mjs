@@ -189,7 +189,7 @@ test('the board imports a member list and can invite the new members', async () 
   await seite.getByRole('button', { name: 'Datei prüfen' }).click();
   await seite.waitForURL(/batch=/);
   assert.match(await seite.locator('main').innerText(), /Grün/);
-  await seite.getByRole('button', { name: '1 Mitglieder anlegen' }).click();
+  await seite.getByRole('button', { name: '1 Mitglied anlegen' }).click();
   assert.match(await seite.locator('main').innerText(), /1 Mitglieder angelegt/);
   await seite.getByRole('link', { name: 'Jetzt einladen' }).click();
   assert.match(await seite.locator('main').innerText(), /Grün, Gerda/);

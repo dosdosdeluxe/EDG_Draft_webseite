@@ -42,7 +42,7 @@ $counts = $rows === null ? [] : array_count_values(array_column($rows, 'state'))
     <div class="app-knoepfe">
       <?php if (($counts['neu'] ?? 0) > 0): ?>
         <form method="post" action="?r=members-import-apply"><?= $csrfField ?><input type="hidden" name="batch" value="<?= (int) $batch ?>">
-          <button class="btn btn--primary" type="submit"><?= (int) $counts['neu'] ?> Mitglieder anlegen</button></form>
+          <button class="btn btn--primary" type="submit"><?= (int) $counts['neu'] === 1 ? '1 Mitglied anlegen' : (int) $counts['neu'] . ' Mitglieder anlegen' ?></button></form>
       <?php else: ?><p>Es gibt keine neuen Mitglieder in dieser Datei.</p><?php endif ?>
       <a href="?r=members-import">Andere Datei hochladen</a>
     </div>

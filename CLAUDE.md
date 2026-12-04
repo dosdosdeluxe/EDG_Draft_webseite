@@ -152,6 +152,9 @@ die Punkte unter "Risiken" im Plan.
   erlaubt genau ihre Skripte per Hash (aus der Datei berechnet), nie `unsafe-inline` oder externe
   Quellen. Daten liegen nur im `localStorage` des Browsers. Nicht für Handy und Barrierefreiheit
   geprüft.
+- Mitgliedsnummer (`members.member_no`, Migration `011.sql`): optional, eindeutig wenn gesetzt, nur Vorstand und Admin
+  pflegen sie, der Import liest die Spalte „Mitgliedsnummer“. Die interne `id` heißt im Export „Interne Nummer“.
+  Die Liste der Mitglieder (CSV) enthält sie noch nicht.
 - Archiv (`app/src/Archive.php`, `ArchivePages`, Migration `010.sql`, Entwurf `.planning/2026-12-03-design-archiv.md`):
   Hall of Fame und Ehrenträger, nur angemeldet sichtbar, gepflegt mit dem Recht `posts.publish`. Namen sind freier
   Text ohne Konto (die Datenauskunft findet sie nicht). Ein Foto je Eintrag über `Media::process`/`insert`, sichtbar

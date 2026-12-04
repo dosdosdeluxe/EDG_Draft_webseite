@@ -23,6 +23,7 @@ $locked = $identityEditable ? '' : ' readonly aria-describedby="rechte-hinweis"'
     <div class="feld"><label for="last_name">Nachname</label><input type="text" id="last_name" name="last_name" required maxlength="60" value="<?= e($form['last_name']) ?>"></div>
     <div class="feld"><label for="email">E-Mail-Adresse (Zugang)</label><input type="email" id="email" name="email" required value="<?= e($form['email']) ?>"<?= $locked ?>></div>
     <div class="feld"><label for="phone">Telefon</label><input type="tel" id="phone" name="phone" maxlength="40" value="<?= e($form['phone']) ?>"></div>
+    <div class="feld"><label for="member_no">Mitgliedsnummer (optional)</label><input type="text" id="member_no" name="member_no" maxlength="20" value="<?= e($form['member_no'] ?? '') ?>" aria-describedby="member-no-hinweis"><span class="hilfe" id="member-no-hinweis">Vereinsnummer, eindeutig. Leer lassen, wenn es keine gibt.</span></div>
     <div class="feld"><label for="joined_on">Eintrittsdatum</label><input type="date" id="joined_on" name="joined_on" required value="<?= e($form['joined_on']) ?>"></div>
     <div class="feld"><label for="m-status">Status</label>
       <?php if ($identityEditable): ?>

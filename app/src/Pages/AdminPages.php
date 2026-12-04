@@ -45,13 +45,17 @@ final class AdminPages {
         $rows = array_map(function (array $r) use ($c) {
             if ($r['state'] !== 'neu') return $r;
             $existing = $c->app->members->byEmail($r['email']);
+            // a number of another member would be given twice: the row is refused, not created
+            if ($r['member_no'] !== '' && $c->app->members->numberTaken($r['member_no'], $existing ? (int) $existing['id'] : 0)) {
+                return ['state' => 'fehler', 'problem' => 'Mitgliedsnummer ' . $r['member_no'] . ' gehört schon zu einem anderen Mitglied.'] + $r;
+            }
             return $existing ? ['state' => 'vorhanden', 'problem' => self::differences($existing, $r)] + $r : $r;
         }, $parsed['rows']);
         return Response::redirect('?r=members-import&batch=' . $c->app->imports->create((int) $c->member['id'], $rows));
     }
 
     private static function differences(array $m, array $r): string {
-        $labels = ['first_name' => 'Vorname', 'last_name' => 'Nachname', 'phone' => 'Telefon', 'status' => 'Status'];
+        $labels = ['first_name' => 'Vorname', 'last_name' => 'Nachname', 'phone' => 'Telefon', 'status' => 'Status', 'member_no' => 'Mitgliedsnummer'];
         $differ = [];
         foreach ($labels as $field => $label) if ((string) $m[$field] !== (string) $r[$field] && !($field === 'phone' && $r[$field] === '')) $differ[] = $label;
         if ($r['hcpi_tenths'] !== null && (int) $r['hcpi_tenths'] !== (int) $m['hcpi_tenths']) $differ[] = 'Vorgabe';

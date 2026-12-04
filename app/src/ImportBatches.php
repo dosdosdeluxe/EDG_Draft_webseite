@@ -5,7 +5,7 @@ defined('EDG_APP') || exit;
 /** Checked rows of an upload, kept for one hour between preview and creating. */
 final class ImportBatches {
     public const VALID = 3600;
-    private const FIELDS = ['first_name', 'last_name', 'email', 'phone', 'joined_on', 'status', 'hcpi_tenths', 'state', 'problem'];
+    private const FIELDS = ['first_name', 'last_name', 'email', 'phone', 'joined_on', 'status', 'hcpi_tenths', 'member_no', 'state', 'problem'];
     private App $app;
     public function __construct(App $app) { $this->app = $app; }
 
@@ -44,6 +44,8 @@ final class ImportBatches {
             foreach ($rows as $r) {
                 // checked again: the address may have been taken since the preview
                 if ($r['state'] !== 'neu' || $this->app->members->emailTaken($r['email'], 0)) continue;
+                // checked again too: the number may have been given to somebody else since the preview
+                if ($this->app->members->numberTaken($r['member_no'], 0)) continue;
                 $memberId = $this->app->members->create($r);
                 if ($r['hcpi_tenths'] !== null) $this->app->members->addHandicap($memberId, $this->app->today(), (int) $r['hcpi_tenths'], 'Import', $by);
                 $created++;

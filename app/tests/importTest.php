@@ -81,7 +81,7 @@ test('faulty rows are named with their line and none of them is created', functi
     foreach (['Zeile 3', 'Keine gültige E-Mail-Adresse.', 'Zeile 4', 'Status muss aktiv, ruhend oder ausgetreten sein.',
               'Zeile 5', 'Handicap nicht lesbar (zum Beispiel 18,4).', 'Zeile 6', 'Diese Adresse steht weiter oben schon.',
               'Zeile 7', 'Eintritt nicht lesbar (Jahr oder TT.MM.JJJJ).',
-              'Zeile 8', 'Bitte einen Vornamen angeben (höchstens 60 Zeichen).', '1 Mitglieder anlegen'] as $text) contains($text, $page);
+              'Zeile 8', 'Bitte einen Vornamen angeben (höchstens 60 Zeichen).', '1 Mitglied anlegen'] as $text) contains($text, $page);
     applyImport($b, $batch);
     same(31, (int) $w->value('SELECT COUNT(*) FROM members'));
     $gut = $w->member('gut@example.org');

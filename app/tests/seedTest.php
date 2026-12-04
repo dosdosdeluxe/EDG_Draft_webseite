@@ -29,5 +29,5 @@ test('the seed has one published and one waiting post without photos', function 
 });
 
 test('the schema version is recorded', function () {
-    same(10, (int) (new World())->value('PRAGMA user_version'));
+    same(11, (int) (new World())->value('PRAGMA user_version'));
 });
