@@ -48,8 +48,20 @@ import { pfad } from '../utils/url.js';
         <span aria-hidden="true">&#128101;</span> Vorstand
       </h2>
 
-      <p class="draft-note">
-        <strong>Platzhalter.</strong> Die Namen und Aufgaben des Vorstands
+      <div class="stack text-block">
+        <p>So regelt die Satzung in § 10 den Vorstand:</p>
+        <ul class="vorstand-liste">
+          <li><strong>Vorstand:</strong> Präsident und Vizepräsident. Beide vertreten den Verein allein, intern der Vizepräsident nur, wenn der Präsident verhindert ist.</li>
+          <li><strong>Erweiterter Vorstand:</strong> zusätzlich Event-Manager, Schatzmeister und Spielführer. Er führt die Geschäfte und setzt die Beschlüsse der Mitgliederversammlung um.</li>
+          <li><strong>Wahl:</strong> durch die Mitgliederversammlung für zwei Jahre, im Amt bis zur Neuwahl.</li>
+          <li><strong>Beschlüsse:</strong> mit einfacher Mehrheit, beschlussfähig ab drei Anwesenden. Bei Stimmengleichheit entscheidet der Sitzungsleiter.</li>
+          <li><strong>Ehrenamt:</strong> Die Tätigkeit im Vorstand ist ehrenamtlich.</li>
+        </ul>
+        <p><a href={pfad("/satzung/#p10")}>Vollständiger Wortlaut: Satzung, § 10</a></p>
+      </div>
+
+      <p class="draft-note" style="margin-top:24px">
+        <strong>Platzhalter.</strong> Die Namen der Vorstandsmitglieder
         werden hier eingetragen, sobald sie vorliegen.
       </p>
     </div>
@@ -88,4 +100,5 @@ import { pfad } from '../utils/url.js';
 <style>
   .einleitung { font-size: var(--fs-lg); color: var(--text2); margin-top: 16px; }
   .text-block { max-width: 70ch; }
+  .vorstand-liste { padding-left: 1.2em; display: grid; gap: 10px; }
 </style>
