@@ -57,3 +57,16 @@ test('the data export names the member number, the internal number is called so 
     contains('Interne Nummer', $html);
     lacks('>Mitgliedsnummer<', str_replace('Vereinsnummer', '', $html));
 });
+
+test('the member list as CSV ends with the member number', function () {
+    $w = new World();
+    $w->app->db->exec("UPDATE members SET member_no = 'V-55' WHERE email = ?", [MEMBER]);
+    $b = $w->browser()->loginAs(BOARD);
+    $b->refreshCsrf();
+    $lines = explode("\r\n", substr($b->post('members-csv')->body, 3));
+    yes(str_ends_with($lines[0], ';"Vorgabe";"Mitgliedsnummer"'), 'header: ' . $lines[0]);
+    $berger = current(array_filter($lines, fn ($l) => str_contains($l, 'a.berger@example.org')));
+    yes(str_ends_with($berger, ';"V-55"'), 'row: ' . $berger);
+    $neumann = current(array_filter($lines, fn ($l) => str_contains($l, 'r.neumann@example.org')));
+    yes(str_ends_with($neumann, ';""'), 'empty number: ' . $neumann);
+});

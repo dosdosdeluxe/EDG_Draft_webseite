@@ -253,13 +253,14 @@ final class MemberPages {
     }
 
     public static function csv(Context $c): Response {
-        $rows = [implode(';', array_map([self::class, 'cell'], ['Nachname', 'Vorname', 'E-Mail', 'Telefon', 'Eintritt', 'Status', 'Rolle', 'Vorgabe']))];
+        $rows = [implode(';', array_map([self::class, 'cell'], ['Nachname', 'Vorname', 'E-Mail', 'Telefon', 'Eintritt', 'Status', 'Rolle', 'Vorgabe', 'Mitgliedsnummer']))];
         foreach ($c->app->members->all() as $m) {
             $cells = array_map([self::class, 'cell'], [
                 $m['last_name'], $m['first_name'], $m['email'], (string) $m['phone'], germanDate($m['joined_on']),
                 MemberRepo::STATUS[$m['status']], Permissions::label($m),
             ]);
             $cells[] = self::cell($m['hcpi_tenths'] === null ? '' : hcpi($m['hcpi_tenths']), false);
+            $cells[] = self::cell((string) $m['member_no']);
             $rows[] = implode(';', $cells);
         }
         $c->app->audit->log('members_export', (int) $c->member['id']);
