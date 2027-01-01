@@ -251,7 +251,7 @@ test('changing the password needs the current one, keeps this session and ends t
     $other = $w->browser()->loginAs(MEMBER);
     $w->wait(1000);
     $b = $w->browser()->loginAs(MEMBER);
-    same('?r=profile&pw=1', location(changePassword($b, TEST_PASSWORD, 'Neuer Abschlag am Montag')));
+    same('?r=profile&pw=1#passwort', location(changePassword($b, TEST_PASSWORD, 'Neuer Abschlag am Montag')));
     contains('Ihr Passwort ist geändert. Auf anderen Geräten sind Sie jetzt abgemeldet.', $b->get('profile', ['pw' => '1'])->body);
     same(200, $b->get('home')->status);
     same(302, $other->get('home')->status);

@@ -7,7 +7,7 @@ function pickMotif(Browser $b, string $motif, array $query = []) {
 test('a member picks a motif and sees it on the profile and the start page', function () {
     $w = new World();
     $b = $w->browser()->loginAs(MEMBER);
-    same('?r=profile&ok=1', location(pickMotif($b, 'pokal')));
+    same('?r=profile&ok=avatar#avatar', location(pickMotif($b, 'pokal')));
     same('pokal', $w->value('SELECT motif FROM member_avatars WHERE member_id = ?', [$w->member(MEMBER)['id']]));
     $profile = $b->get('profile')->body;
     contains('data-motiv="pokal"', $profile);
@@ -30,7 +30,7 @@ test('without an avatar the initials show, and removing goes back to them', func
     lacks('Avatar entfernen', $b->get('profile')->body);
     pickMotif($b, 'fahne');
     $b->refreshCsrf();
-    same('?r=profile&ok=1', location($b->post('profile-avatar-remove')));
+    same('?r=profile&ok=avatar#avatar', location($b->post('profile-avatar-remove')));
     same(0, (int) $w->value('SELECT COUNT(*) FROM member_avatars'));
     contains('>AB</span>', $b->get('profile')->body);
 });
