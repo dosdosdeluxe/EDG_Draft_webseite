@@ -79,6 +79,10 @@
     <form method="post" action="?r=profile-photo" enctype="multipart/form-data" class="app-unterformular">
       <?= $csrfField ?>
       <h3>Oder ein eigenes Foto</h3>
+      <ol class="app-schritte">
+        <li>Foto auswählen: auf „Datei auswählen“ tippen und ein Bild aussuchen.</li>
+        <li>Danach auf „Foto hochladen“ klicken. Erst dann ist es gespeichert.</li>
+      </ol>
       <div class="feld">
         <label for="foto">Foto (JPG oder PNG)</label>
         <input type="file" id="foto" name="foto" accept="image/jpeg,image/png" required aria-describedby="foto-hilfe">

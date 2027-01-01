@@ -25,6 +25,18 @@
 .fehler { color: #8a1f11; font-weight: 600; font-size: var(--fs-sm); }
 .feld input[aria-invalid="true"] { border-color: #8a1f11; }
 
+/* Dateiauswahl: so groß und deutlich wie die übrigen Schaltflächen (Testbericht A6). */
+.feld input[type="file"] { min-height: var(--touch); font-size: var(--fs-base); }
+.feld input[type="file"]::file-selector-button {
+  min-height: var(--touch); padding: 10px 20px; margin-right: 14px;
+  font: inherit; font-weight: 600; color: var(--blue); background: var(--bg);
+  border: 2px solid var(--blue); border-radius: 10px; cursor: pointer;
+}
+.feld input[type="file"]::file-selector-button:hover { background: var(--bg2); }
+.feld input[type="file"]:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+.app-schritte { margin: 0 0 16px; padding-left: 22px; }
+.app-schritte li { margin: 4px 0; }
+
 .meldung { border: 2px solid; border-radius: var(--radius); padding: 14px 18px; margin-top: 18px; max-width: none; }
 .meldung ul { padding-left: 22px; }
 .meldung--ok       { background: #e8f3e9; color: #1f5424; border-color: #2a5c2e; }
