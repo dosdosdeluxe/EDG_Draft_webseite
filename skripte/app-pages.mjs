@@ -20,7 +20,7 @@ export async function farbprofil(seite, url, name) {
   await seite.goto(`${url}?r=profile`);
   await seite.locator('input[name="profil"]').and(seite.locator(`[value="${name}"]`)).check();
   await seite.getByRole('button', { name: 'Darstellung speichern' }).click();
-  await seite.waitForURL(/ok=1/);
+  await seite.waitForURL(/ok=darstellung/);
 }
 
 /** Welche Konten in welchem laufenden Prototyp schon ein Passwort haben. */

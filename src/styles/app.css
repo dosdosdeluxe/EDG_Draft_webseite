@@ -26,9 +26,9 @@
 .feld input[aria-invalid="true"] { border-color: #8a1f11; }
 
 /* Dateiauswahl: so groß und deutlich wie die übrigen Schaltflächen (Testbericht A6). */
-.feld input[type="file"] { min-height: var(--touch); font-size: var(--fs-base); }
+.feld input[type="file"] { width: 100%; max-width: 100%; min-height: var(--touch); font-size: var(--fs-base); }
 .feld input[type="file"]::file-selector-button {
-  min-height: var(--touch); padding: 10px 20px; margin-right: 14px;
+  min-height: var(--touch); padding: 8px 16px; margin-right: 12px;
   font: inherit; font-weight: 600; color: var(--blue); background: var(--bg);
   border: 2px solid var(--blue); border-radius: 10px; cursor: pointer;
 }
