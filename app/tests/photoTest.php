@@ -25,7 +25,7 @@ function rgbAt($img, int $x, int $y): array {
 test('a photo is turned upright, cut to a square and stored as a small JPEG without metadata', function () {
     $w = new World();
     $b = $w->browser()->loginAs(MEMBER);
-    same('?r=profile&ok=1', location(uploadPhoto($b, jpegWithExif(40, 20, 6))));
+    same('?r=profile&ok=avatar#avatar', location(uploadPhoto($b, jpegWithExif(40, 20, 6))));
     $blob = storedPhoto($w, MEMBER);
     $info = getimagesizefromstring($blob);
     same([256, 256, IMAGETYPE_JPEG], [$info[0], $info[1], $info[2]]);

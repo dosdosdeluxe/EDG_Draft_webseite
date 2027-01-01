@@ -13,12 +13,25 @@ final class ProfilePages {
             'errors' => $errors,
             'history' => $c->app->members->handicapHistory((int) $me['id']),
             'consents' => $c->app->members->consents((int) $me['id']),
-            'saved' => $c->request->param('ok') === '1',
+            'savedSection' => self::sectionParam($c),
             'mailSent' => $c->request->param('mail') === '1',
             'passwordChanged' => $c->request->param('pw') === '1',
             'avatar' => $c->app->avatars->of((int) $me['id']),
             'photosSupported' => $c->app->photosSupported(),
         ], $status);
+    }
+
+    /** The cards of the page. Only these names are accepted in the address, so nothing else is echoed. */
+    private const SECTIONS = ['daten', 'darstellung', 'avatar', 'einwilligungen'];
+
+    private static function sectionParam(Context $c): string {
+        $section = (string) $c->request->param('ok');
+        return in_array($section, self::SECTIONS, true) ? $section : '';
+    }
+
+    /** Back to the card that was changed, so the member does not have to scroll back down. */
+    private static function done(string $section): Response {
+        return Response::redirect("?r=profile&ok=$section#$section");
     }
 
     public static function show(Context $c): Response { return self::page($c); }
@@ -34,7 +47,7 @@ final class ProfilePages {
             $c->app->audit->log('profile_change', $id, $id);
             return true;
         });
-        return $saved ? Response::redirect('?r=profile&ok=1')
+        return $saved ? self::done('daten')
             : self::page($c, ['Ihre Daten wurden inzwischen geändert. Bitte prüfen Sie den neuen Stand.'], 409);
     }
 
@@ -48,7 +61,7 @@ final class ProfilePages {
         $check = self::checkCurrent($c);
         if ($check !== null) return $check;
         $mail = $c->app->auth->requestEmailChange($c->member, $email, $c->ip());
-        $response = Response::redirect('?r=profile&mail=1');
+        $response = Response::redirect('?r=profile&mail=1#mailadresse');
         if ($mail !== null) $response->after[] = fn () => $c->app->mailer->deliver($mail);
         return $response;
     }
@@ -69,7 +82,7 @@ final class ProfilePages {
         $problem = Passwords::problem($new, $c->request->input('password_repeat'), $c->member);
         if ($problem !== null) return self::page($c, [$problem], 422);
         $mail = $c->app->auth->changePassword($c->member, $new);
-        $response = Response::redirect('?r=profile&pw=1');
+        $response = Response::redirect('?r=profile&pw=1#passwort');
         if ($mail !== null) $response->after[] = fn () => $c->app->mailer->deliver($mail);
         return $response;
     }
@@ -78,14 +91,14 @@ final class ProfilePages {
         $profile = $c->request->input('profil');
         if (!isset(MemberRepo::COLOR_PROFILES[$profile])) return self::page($c, ['Dieses Farbprofil gibt es nicht.'], 422);
         $c->app->members->setColorProfile((int) $c->member['id'], $profile);
-        return Response::redirect('?r=profile&ok=1');
+        return self::done('darstellung');
     }
 
     public static function avatar(Context $c): Response {
         $motif = $c->request->input('motiv');
         if (!isset(Avatars::MOTIFS[$motif])) return self::page($c, ['Dieses Motiv gibt es nicht.'], 422);
         $c->app->avatars->setMotif((int) $c->member['id'], $motif);
-        return Response::redirect('?r=profile&ok=1');
+        return self::done('avatar');
     }
 
     public static function photo(Context $c): Response {
@@ -102,7 +115,7 @@ final class ProfilePages {
         $result = $bytes === null ? ['jpeg' => null, 'error' => $tooBig ? Avatars::TOO_BIG : Avatars::NOT_A_PHOTO] : Avatars::process($bytes);
         if ($result['error'] !== null) return self::page($c, [$result['error']], 422);
         $c->app->avatars->setPhoto((int) $c->member['id'], $result['jpeg']);
-        return Response::redirect('?r=profile&ok=1');
+        return self::done('avatar');
     }
 
     /** Only the own photo; the address carries no member id. */
@@ -115,7 +128,7 @@ final class ProfilePages {
 
     public static function removeAvatar(Context $c): Response {
         $c->app->avatars->remove((int) $c->member['id']);
-        return Response::redirect('?r=profile&ok=1');
+        return self::done('avatar');
     }
 
     public static function consent(Context $c): Response {
@@ -131,7 +144,7 @@ final class ProfilePages {
             if ($given === ($action === 'erteilt')) return;
             $c->app->members->recordOwnConsent($id, $kind, $action);
         });
-        return Response::redirect('?r=profile&ok=1');
+        return self::done('einwilligungen');
     }
 
     public static function export(Context $c): Response { return DataExport::download($c, (int) $c->member['id']); }

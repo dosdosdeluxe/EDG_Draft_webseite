@@ -1,16 +1,20 @@
 <?php namespace Edg; defined('EDG_APP') || exit;
-$messages = ['platz' => 'Ihre Anmeldung ist gespeichert.', 'warteliste' => 'Ihre Anmeldung ist gespeichert.', 'abgesagt' => 'Ihre Absage ist gespeichert.'];
 ?>
 <section class="section"><div class="wrap wrap--schmal">
   <h1>Turniere</h1>
-  <?php if ($ok !== ''): ?><p class="meldung meldung--ok" role="status"><span aria-hidden="true">&#10003;</span> <?= e($messages[$ok]) ?></p><?php endif ?>
   <?php if ($errors): ?>
     <div class="meldung meldung--fehler" role="alert"><p><span aria-hidden="true">&#9888;</span> <?= e($errors[0]) ?></p></div>
   <?php endif ?>
   <?php if (!$tournaments): ?><p class="app-einleitung">Zurzeit ist kein Turnier offen für Anmeldungen.</p><?php endif ?>
   <?php foreach ($tournaments as $t): $free = max(0, (int) $t['capacity'] - (int) $t['placed']); ?>
-    <article class="app-karte" data-tournament="<?= (int) $t['id'] ?>">
+    <article class="app-karte" data-tournament="<?= (int) $t['id'] ?>" id="turnier-<?= (int) $t['id'] ?>">
       <h2><?= e($t['name']) ?></h2>
+      <?php if ($ok !== '' && $okTournament === (int) $t['id']): ?>
+        <p class="meldung meldung--ok" role="status"><span aria-hidden="true">&#10003;</span>
+        <?php if ($ok === 'abgesagt'): ?> Ihre Absage für <?= e($t['name']) ?> ist gespeichert.
+        <?php elseif ($ok === 'warteliste'): ?> Ihre Anmeldung für <?= e($t['name']) ?> ist gespeichert. Sie stehen auf der Warteliste.
+        <?php else: ?> Ihre Anmeldung für <?= e($t['name']) ?> am <?= e(germanDate($t['play_date'])) ?> ist gespeichert.<?php endif ?></p>
+      <?php endif ?>
       <p><?= e(germanDate($t['play_date'])) ?><?= $t['end_date'] ? ' bis ' . e(germanDate($t['end_date'])) : '' ?> &middot; <?= e($t['venue']) ?><?= $t['format'] !== '' ? ' &middot; ' . e($t['format']) : '' ?></p>
       <p class="hilfe">Anmeldeschluss <?= e(germanDate($t['deadline_on'])) ?>. <?= $free > 0 ? "Noch $free von " . (int) $t['capacity'] . ' Plätzen frei.' : 'Alle Plätze vergeben, neue Anmeldungen kommen auf die Warteliste.' ?></p>
       <p>

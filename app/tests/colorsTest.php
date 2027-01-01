@@ -7,7 +7,7 @@ function chooseColors(Browser $b, string $profile) {
 test('a member chooses a color profile and every page of the member area uses it', function () {
     $w = new World();
     $b = $w->browser()->loginAs(MEMBER);
-    same('?r=profile&ok=1', location(chooseColors($b, 'grau')));
+    same('?r=profile&ok=darstellung#darstellung', location(chooseColors($b, 'grau')));
     same('grau', $w->member(MEMBER)['color_profile']);
     foreach (['home', 'profile'] as $route) contains('data-profil="grau"', $b->get($route)->body, $route);
     contains('data-profil="klassisch"', $w->browser()->loginAs(MEMBER2)->get('home')->body);

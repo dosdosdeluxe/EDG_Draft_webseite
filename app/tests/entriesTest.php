@@ -10,12 +10,12 @@ test('places are given in order, then the waiting list', function () {
     $w = new World();
     $t = newTournament($w);
     $b = $w->browser()->loginAs(MEMBER);
-    same('?r=my-tournaments&ok=platz', location(joinTournament($b, $t)));
-    contains('Sie haben einen Platz.', $b->get('my-tournaments', ['ok' => 'platz'])->body);
+    same("?r=my-tournaments&ok=platz&t=$t#turnier-$t", location(joinTournament($b, $t)));
+    contains('Sie haben einen Platz.', $b->get('my-tournaments', ['ok' => 'platz', 't' => $t])->body);
     foreach ([MEMBER2, EDITOR] as $email) joinTournament($w->browser()->loginAs($email), $t);
     $late = $w->browser()->loginAs(BOARD);
-    same('?r=my-tournaments&ok=warteliste', location(joinTournament($late, $t)));
-    contains('Sie stehen auf der Warteliste (Nummer 1).', $late->get('my-tournaments', ['ok' => 'warteliste'])->body);
+    same("?r=my-tournaments&ok=warteliste&t=$t#turnier-$t", location(joinTournament($late, $t)));
+    contains('Sie stehen auf der Warteliste (Nummer 1).', $late->get('my-tournaments', ['ok' => 'warteliste', 't' => $t])->body);
     same(['platz', 'platz', 'platz', 'warteliste'], [stateOf($w, $t, MEMBER), stateOf($w, $t, MEMBER2), stateOf($w, $t, EDITOR), stateOf($w, $t, BOARD)]);
 });
 
@@ -37,7 +37,7 @@ test('a cancellation moves the first on the waiting list up and tells only them'
     joinTournament($first, $t);
     joinTournament($w->browser()->loginAs(MEMBER2), $t);
     joinTournament($w->browser()->loginAs(EDITOR), $t);
-    same('?r=my-tournaments&ok=abgesagt', location(leaveTournament($first, $t)));
+    same("?r=my-tournaments&ok=abgesagt&t=$t#turnier-$t", location(leaveTournament($first, $t)));
     same(['abgesagt', 'platz', 'warteliste'], [stateOf($w, $t, MEMBER), stateOf($w, $t, MEMBER2), stateOf($w, $t, EDITOR)]);
     $mail = $w->lastMail(MEMBER2);
     same('tournament_promoted', $mail['kind']);
@@ -71,7 +71,7 @@ test('only active members, only open tournaments, only until the deadline', func
     // sessions last 90 days: log in again after the jump in time
     waitUntil($w, '2027-04-10 23:59:00');
     $b = $w->browser()->loginAs(MEMBER);
-    same('?r=my-tournaments&ok=platz', location(joinTournament($b, $t)), 'the deadline day counts');
+    same("?r=my-tournaments&ok=platz&t=$t#turnier-$t", location(joinTournament($b, $t)), 'the deadline day counts');
     waitUntil($w, '2027-04-11 00:01:00');
     $res = joinTournament($w->browser()->loginAs(MEMBER2), $t);
     same(422, $res->status);

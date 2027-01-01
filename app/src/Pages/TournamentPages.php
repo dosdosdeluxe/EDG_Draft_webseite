@@ -164,8 +164,11 @@ final class TournamentPages {
 
     private static function mine(Context $c, array $errors = [], int $status = 200): Response {
         $ok = $c->request->param('ok');
+        $t = (string) $c->request->param('t');
+        // the note belongs to one card: the tournament named in the address, if it is a real id
         return $c->page('my-tournaments', 'Turniere', ['tournaments' => $c->app->entries->forMember((int) $c->member['id']),
             'errors' => $errors, 'ok' => in_array($ok, ['platz', 'warteliste', 'abgesagt'], true) ? $ok : '',
+            'okTournament' => preg_match('/^[1-9]\d{0,9}$/', $t) ? (int) $t : 0,
             'today' => $c->app->today(), 'active' => $c->member['status'] === 'aktiv'], $status);
     }
 
@@ -178,13 +181,16 @@ final class TournamentPages {
 
     public static function join(Context $c): Response {
         $result = $c->app->entries->join(self::chosen($c), $c->member);
-        return $result['error'] !== null ? self::mine($c, [$result['error']], 422) : Response::redirect('?r=my-tournaments&ok=' . $result['state']);
+        if ($result['error'] !== null) return self::mine($c, [$result['error']], 422);
+        $id = self::chosen($c);
+        return Response::redirect("?r=my-tournaments&ok={$result['state']}&t=$id#turnier-$id");
     }
 
     public static function leave(Context $c): Response {
         $result = $c->app->entries->leave(self::chosen($c), (int) $c->member['id'], false);
         if ($result['error'] !== null) return self::mine($c, [$result['error']], 422);
-        $response = Response::redirect('?r=my-tournaments&ok=abgesagt');
+        $id = self::chosen($c);
+        $response = Response::redirect("?r=my-tournaments&ok=abgesagt&t=$id#turnier-$id");
         foreach (array_filter($result['mails']) as $mail) $response->after[] = fn () => $c->app->mailer->deliver($mail);
         return $response;
     }

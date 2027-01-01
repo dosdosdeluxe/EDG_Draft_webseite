@@ -2,28 +2,32 @@
 <section class="section"><div class="wrap wrap--schmal">
   <div class="app-kopf"><?= self::partial('avatar', ['member' => $m, 'avatar' => $avatar]) ?><h1>Meine Daten</h1></div>
   <p class="app-einleitung">Mitglied seit <?= e(substr($m['joined_on'], 0, 4)) ?> &middot; Aktuelle Vorgabe <?= e(hcpi($m['hcpi_tenths'])) ?></p>
-  <?php if ($saved): ?><p class="meldung meldung--ok" role="status"><span aria-hidden="true">&#10003;</span> Gespeichert.</p><?php endif ?>
-  <?php if ($passwordChanged): ?><p class="meldung meldung--ok" role="status"><span aria-hidden="true">&#10003;</span> Ihr Passwort ist geändert. Auf anderen Geräten sind Sie jetzt abgemeldet.</p><?php endif ?>
-  <?php if ($mailSent): ?><p class="meldung meldung--ok" role="status"><span aria-hidden="true">&#9993;</span> Ist die Adresse frei, ist jetzt eine E-Mail dorthin unterwegs. Bis Sie sie bestätigen, gilt die bisherige.</p><?php endif ?>
+  <?php
+  // A note sits in the card that was changed (the redirect points at its anchor), never at the top of the page.
+  $gespeichert = static fn (string $bereich): string => $savedSection === $bereich
+      ? '<p class="meldung meldung--ok" role="status"><span aria-hidden="true">&#10003;</span> Gespeichert.</p>' : '';
+  ?>
   <?php if ($errors): ?>
     <div class="meldung meldung--fehler" role="alert"><p><span aria-hidden="true">&#9888;</span> Nicht gespeichert:</p><ul>
       <?php foreach ($errors as $error): ?><li><?= e($error) ?></li><?php endforeach ?>
     </ul></div>
   <?php endif ?>
 
-  <form class="app-karte" method="post" action="?r=profile-save">
+  <form class="app-karte" method="post" action="?r=profile-save" id="daten">
     <?= $csrfField ?>
     <input type="hidden" name="version" value="<?= (int) $m['version'] ?>">
     <h2>Name und Telefon</h2>
+    <?= $gespeichert('daten') ?>
     <div class="feld"><label for="first_name">Vorname</label><input type="text" id="first_name" name="first_name" required maxlength="60" autocomplete="given-name" value="<?= e($form['first_name']) ?>"></div>
     <div class="feld"><label for="last_name">Nachname</label><input type="text" id="last_name" name="last_name" required maxlength="60" autocomplete="family-name" value="<?= e($form['last_name']) ?>"></div>
     <div class="feld"><label for="phone">Telefon (freiwillig)</label><input type="tel" id="phone" name="phone" maxlength="40" autocomplete="tel" value="<?= e($form['phone']) ?>"></div>
     <button class="btn btn--primary" type="submit">Änderungen speichern</button>
   </form>
 
-  <form class="app-karte" method="post" action="?r=profile-email">
+  <form class="app-karte" method="post" action="?r=profile-email" id="mailadresse">
     <?= $csrfField ?>
     <h2>E-Mail-Adresse</h2>
+    <?php if ($mailSent): ?><p class="meldung meldung--ok" role="status"><span aria-hidden="true">&#9993;</span> Ist die Adresse frei, ist jetzt eine E-Mail dorthin unterwegs. Bis Sie sie bestätigen, gilt die bisherige.</p><?php endif ?>
     <p class="app-einleitung">Ihr Zugang ist <strong><?= e($m['email']) ?></strong>.</p>
     <div class="feld">
       <label for="email">Neue E-Mail-Adresse</label>
@@ -37,8 +41,9 @@
     <button class="btn btn--ghost" type="submit">Bestätigungslink anfordern</button>
   </form>
 
-  <form class="app-karte" method="post" action="?r=profile-colors">
+  <form class="app-karte" method="post" action="?r=profile-colors" id="darstellung">
     <?= $csrfField ?>
+    <?= $gespeichert('darstellung') ?>
     <fieldset class="app-rollen">
       <legend><h2>Darstellung</h2></legend>
       <p class="hilfe">Gilt im Mitgliederbereich, sobald Sie angemeldet sind.</p>
@@ -51,7 +56,8 @@
     <button class="btn btn--primary" type="submit">Darstellung speichern</button>
   </form>
 
-  <div class="app-karte">
+  <div class="app-karte" id="avatar">
+    <?= $gespeichert('avatar') ?>
     <form method="post" action="?r=profile-avatar">
       <?= $csrfField ?>
       <fieldset class="app-rollen">
@@ -73,6 +79,10 @@
     <form method="post" action="?r=profile-photo" enctype="multipart/form-data" class="app-unterformular">
       <?= $csrfField ?>
       <h3>Oder ein eigenes Foto</h3>
+      <ol class="app-schritte">
+        <li>Foto auswählen: auf „Datei auswählen“ tippen und ein Bild aussuchen.</li>
+        <li>Danach auf „Foto hochladen“ klicken. Erst dann ist es gespeichert.</li>
+      </ol>
       <div class="feld">
         <label for="foto">Foto (JPG oder PNG)</label>
         <input type="file" id="foto" name="foto" accept="image/jpeg,image/png" required aria-describedby="foto-hilfe">
@@ -88,9 +98,10 @@
     <?php endif ?>
   </div>
 
-  <form class="app-karte" method="post" action="?r=profile-password">
+  <form class="app-karte" method="post" action="?r=profile-password" id="passwort">
     <?= $csrfField ?>
     <h2>Passwort ändern</h2>
+    <?php if ($passwordChanged): ?><p class="meldung meldung--ok" role="status"><span aria-hidden="true">&#10003;</span> Ihr Passwort ist geändert. Auf anderen Geräten sind Sie jetzt abgemeldet.</p><?php endif ?>
     <input type="hidden" name="username" value="<?= e($m['email']) ?>" autocomplete="username">
     <div class="feld">
       <label for="current_password">Bisheriges Passwort</label>
@@ -131,8 +142,9 @@
     <?php else: ?><p>Noch keine Vorgabe eingetragen.</p><?php endif ?>
   </div>
 
-  <div class="app-karte">
+  <div class="app-karte" id="einwilligungen">
     <h2>Meine Einwilligungen</h2>
+    <?= $gespeichert('einwilligungen') ?>
     <p>Sie entscheiden, was der Verein mit Ihren Daten tun darf. Jede Zustimmung können Sie hier zurücknehmen.</p>
     <p class="hilfe">Die Beschreibungen sind ein Entwurf und noch nicht juristisch geprüft.</p>
     <ul class="app-einwilligungen">
